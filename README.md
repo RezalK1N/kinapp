@@ -25,15 +25,15 @@ Pas besoin de niki ni du LDAP : en dev, l'appli utilise des comptes fictifs
 (`pg`, `comm`, `admin`, `zikfet`, mot de passe `kinapp`).
 
 ```bash
-# API (http://127.0.0.1:8000)
+# API (http://127.0.0.1:7746)
 cd backend
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
 python manage.py migrate
 python manage.py demo_content   # quelques actus et événements d'exemple
-python manage.py runserver
+python manage.py runserver 7746
 
-# Front (http://localhost:5173), dans un autre terminal
+# Front (http://localhost:4677), dans un autre terminal
 cd frontend
 npm install
 npm run dev

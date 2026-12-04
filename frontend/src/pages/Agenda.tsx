@@ -11,8 +11,8 @@ export default function Agenda() {
   const [selected, setSelected] = useState<string | null>(null);
   const sunday = addDays(monday, 6);
   const isThisWeek = isoDate(monday) === isoDate(mondayOf(new Date()));
-  // Cette semaine : on liste aussi la suite (4 semaines) ; sinon, la semaine choisie.
-  const to = isThisWeek ? addDays(monday, 34) : sunday;
+  // Cette semaine : on liste aussi la suite (46 jours) ; sinon, la semaine choisie.
+  const to = isThisWeek ? addDays(monday, 45) : sunday;
   const { data, error } = useApi<EventItem[]>(`events?from=${isoDate(monday)}&to=${isoDate(to)}`);
 
   const daysWithEvents = useMemo(() => new Set((data ?? []).map((e) => isoDate(new Date(e.start)))), [data]);

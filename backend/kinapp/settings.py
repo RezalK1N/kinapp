@@ -15,7 +15,7 @@ environ.Env.read_env(BASE_DIR.parent / ".env", overwrite=False)
 DEBUG = env.bool("DJANGO_DEBUG", default=True)
 SECRET_KEY = env("DJANGO_SECRET_KEY", default="dev-uniquement-a-changer-en-prod")
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
-CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=["http://localhost:5173"])
+CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=["http://localhost:4677"])
 
 if not DEBUG and SECRET_KEY.startswith("dev-"):
     raise RuntimeError("DJANGO_SECRET_KEY doit être défini en production.")
@@ -82,7 +82,7 @@ MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "media")))
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # --- Sécurité des cookies -------------------------------------------------
-SESSION_COOKIE_AGE = 60 * 60 * 24 * 30  # 30 jours : on reste connecté sur son blairal
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 46  # 46 jours : on reste connecté sur son blairal
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_SAMESITE = "Lax"

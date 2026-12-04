@@ -5,6 +5,8 @@ import { AuthProvider } from "./auth";
 import App from "./App";
 import "./styles.css";
 
+console.info("%cKinapp", "color:#e3120b;font:700 20px Georgia", "· XLVI");
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>

@@ -10,7 +10,7 @@ import Icon from "../components/Icon";
 export default function Home() {
   const me = useMe();
   const next = useApi<EventItem | null>("events/next");
-  const news = useApi<News[]>("news?limit=20");
+  const news = useApi<News[]>("news?limit=46");
   const services = useApi<Service[]>("services");
   const shortcuts = (services.data ?? []).filter((s) => s.shortcut);
 

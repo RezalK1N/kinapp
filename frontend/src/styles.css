@@ -3,13 +3,14 @@
   color-scheme: light dark;
   --bg: #ffffff;
   --ink: #121212;
-  --mute: #5d6870;
+  --mute: #5d6877;
   --red: #e3120b;
   --slate: #2e6f8e;
   --panel: #eef2f4;
   --line: #d5dde1;
   --card: #ffffff;
   --radius: 12px;
+  --fade: 0.46s;
   --nav-h: 64px;
 }
 @media (prefers-color-scheme: dark) {
@@ -77,6 +78,8 @@ a { color: inherit; }
 }
 .logo.big { width: 64px; height: 64px; border-radius: 16px; font-size: 38px; }
 
+.page { animation: arrive var(--fade) ease-out; }
+@keyframes arrive { from { opacity: 0; transform: translateY(4px); } }
 .page.narrow { max-width: 620px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px; }
 .card.soon { opacity: 0.5; border-style: dashed; }

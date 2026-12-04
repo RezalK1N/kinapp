@@ -5,13 +5,13 @@
 	encode gzip zstd
 
 	handle /api/* {
-		reverse_proxy api:8000
+		reverse_proxy api:7746
 	}
 	handle /admin* {
-		reverse_proxy api:8000
+		reverse_proxy api:7746
 	}
 	handle /static/* {
-		reverse_proxy api:8000
+		reverse_proxy api:7746
 	}
 	handle_path /media/* {
 		root * /data/media

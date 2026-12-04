@@ -28,8 +28,8 @@ class NewsSerializer(serializers.ModelSerializer):
         return R.is_admin(user) or (R.can_publish(user) and obj.author_id == user.id)
 
     def validate_image(self, image):
-        if image and image.size > 5 * 1024 * 1024:
-            raise serializers.ValidationError("Image trop lourde (5 Mo max).")
+        if image and image.size > 4_600_000:
+            raise serializers.ValidationError("Image trop lourde (4,6 Mo max).")
         return image
 
     def update(self, instance, validated_data):

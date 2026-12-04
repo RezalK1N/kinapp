@@ -2,8 +2,8 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
-// En dev, l'API Django tourne sur :8000 et Vite lui passe /api, /media et /admin.
-const backend = process.env.KINAPP_BACKEND ?? "http://127.0.0.1:8000";
+// En dev, l'API Django tourne sur :7746 et Vite lui passe /api, /media et /admin.
+const backend = process.env.KINAPP_BACKEND ?? "http://127.0.0.1:7746";
 
 export default defineConfig({
   plugins: [
@@ -12,6 +12,7 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["icon.svg", "apple-touch-icon.png"],
       manifest: {
+        id: "/?xlvi",
         name: "Kinapp",
         short_name: "Kinapp",
         description: "L'appli de la rez : actus, agenda et services.",
@@ -27,12 +28,14 @@ export default defineConfig({
         ],
       },
       workbox: {
+        cacheId: "kinapp-xlvi",
         // L'API, l'admin et les médias ne passent jamais par le cache de l'appli.
         navigateFallbackDenylist: [/^\/api\//, /^\/admin/, /^\/media\//, /^\/static\//],
       },
     }),
   ],
   server: {
+    port: 4677,
     proxy: {
       "/api": backend,
       "/media": backend,

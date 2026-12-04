@@ -26,7 +26,7 @@ class Migration(migrations.Migration):
                         verbose_name="ID",
                     ),
                 ),
-                ("title", models.CharField(max_length=200, verbose_name="titre")),
+                ("title", models.CharField(max_length=177, verbose_name="titre")),
                 ("body", models.TextField(blank=True, verbose_name="texte")),
                 ("image", models.ImageField(blank=True, upload_to="news/%Y/%m/")),
                 ("pinned", models.BooleanField(default=False, verbose_name="épinglée")),
@@ -60,11 +60,11 @@ class Migration(migrations.Migration):
                         verbose_name="ID",
                     ),
                 ),
-                ("title", models.CharField(max_length=200, verbose_name="titre")),
+                ("title", models.CharField(max_length=177, verbose_name="titre")),
                 ("description", models.TextField(blank=True)),
                 (
                     "location",
-                    models.CharField(blank=True, max_length=200, verbose_name="lieu"),
+                    models.CharField(blank=True, max_length=177, verbose_name="lieu"),
                 ),
                 ("start", models.DateTimeField(verbose_name="début")),
                 (

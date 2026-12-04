@@ -1,7 +1,7 @@
 {
   "name": "kinapp-frontend",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.77.46",
   "type": "module",
   "scripts": {
     "dev": "vite",
