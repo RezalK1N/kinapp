@@ -98,8 +98,9 @@ Un groupe peut donner plusieurs rôles avec `|` : `zt_cercle=zio|admin`.
 ## Saisi par le PG dans Kinapp
 
 Les chambres de niki ne sont pas à jour et la bucque n'y est remplie que pour une
-partie des PGs. Chaque PG peut donc saisir, depuis son profil, sa **bucque** et son
-**kgib's** (chambre), et masquer son numéro. C'est stocké dans la BDD de Kinapp
+partie des PGs. Chaque PG peut donc saisir, depuis son profil, ses propres **bucque**,
+**kgib's** (chambre), **fam's** (nombre de 1 à 999) et **prom's** (liste 2XX : l'année
+2026 donne 226), et masquer son numéro. C'est stocké dans la BDD de Kinapp
 (jamais écrit dans niki) et ça prime sur niki dans l'annuaire.
 
 ## Questions encore ouvertes

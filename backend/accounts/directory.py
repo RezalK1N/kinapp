@@ -79,9 +79,9 @@ def entries():
 
     overrides = {
         p["user__username"]: p
-        for p in Profile.objects.filter(Q(hide_phone=True) | ~Q(custom_bucque="") | ~Q(kgibs="")).values(
-            "user__username", "hide_phone", "custom_bucque", "kgibs"
-        )
+        for p in Profile.objects.filter(
+            Q(hide_phone=True) | ~Q(custom_bucque="") | ~Q(kgibs="") | ~Q(custom_fams="") | ~Q(custom_proms="")
+        ).values("user__username", "hide_phone", "custom_bucque", "kgibs", "custom_fams", "custom_proms")
     }
     if not overrides:
         return data
@@ -96,6 +96,10 @@ def entries():
                 e["bucque"] = o["custom_bucque"]
             if o["kgibs"]:
                 e["chambre"] = o["kgibs"]
+            if o["custom_fams"]:
+                e["fams"] = o["custom_fams"]
+            if o["custom_proms"]:
+                e["proms"] = o["custom_proms"]
             _with_name(e)
         out.append(e)
     if any(o["custom_bucque"] for o in overrides.values()):

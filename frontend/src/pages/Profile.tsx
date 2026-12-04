@@ -74,9 +74,15 @@ function DirectoryForm() {
   const { updateMe } = useAuth();
   const [bucque, setBucque] = useState(me.bucque);
   const [kgibs, setKgibs] = useState(me.kgibs);
+  const [fams, setFams] = useState(me.fams);
+  const [proms, setProms] = useState(me.proms);
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
-  const dirty = bucque.trim() !== me.bucque || kgibs.trim() !== me.kgibs;
+  const dirty = bucque.trim() !== me.bucque || kgibs.trim() !== me.kgibs || fams.trim() !== me.fams || proms !== me.proms;
+  // La prom's de niki peut être hors de la liste (ancienne) : on la garde proposée.
+  const promsOptions = me.proms_choices.includes(me.niki_proms) || !me.niki_proms
+    ? me.proms_choices : [...me.proms_choices, me.niki_proms];
+  const edit = <T,>(set: (v: T) => void) => (v: T) => { set(v); setState("idle"); };
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -84,7 +90,14 @@ function DirectoryForm() {
     setError(null);
     try {
       // Bucque identique à celle de niki : on n'enregistre rien de spécial.
-      await updateMe({ custom_bucque: bucque.trim() === me.niki_bucque ? "" : bucque.trim(), kgibs: kgibs.trim() });
+      // Une valeur identique à celle de niki n'est pas enregistrée à part.
+      const own = (v: string, niki: string) => (v.trim() === niki ? "" : v.trim());
+      await updateMe({
+        custom_bucque: own(bucque, me.niki_bucque),
+        kgibs: kgibs.trim(),
+        custom_fams: own(fams, me.niki_fams),
+        custom_proms: own(proms, me.niki_proms),
+      });
       setState("saved");
     } catch (err) {
       setError((err as Error).message);
@@ -101,6 +114,18 @@ function DirectoryForm() {
         <label>Kgib's<input value={kgibs} maxLength={20} placeholder="n° de chambre"
           onChange={(e) => { setKgibs(e.target.value); setState("idle"); }} /></label>
       </div>
+      <div className="row">
+        <label>Fam's<input value={fams} inputMode="numeric" pattern="[0-9]{1,3}" maxLength={3}
+          title="Un nombre entre 1 et 999" placeholder={me.niki_fams || "n°"}
+          onChange={(e) => edit(setFams)(e.target.value.replace(/\D/g, ""))} /></label>
+        <label>Prom's
+          <select value={proms} onChange={(e) => edit(setProms)(e.target.value)}>
+            {!proms && <option value="">–</option>}
+            {promsOptions.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+        </label>
+      </div>
+      <p className="muted small">Ces infos sont enregistrées dans Kinapp uniquement, niki n'est pas modifié.</p>
       <label className="check">
         <input type="checkbox" checked={me.hide_phone} onChange={(e) => updateMe({ hide_phone: e.target.checked })} />
         Masquer mon numéro dans l'annuaire

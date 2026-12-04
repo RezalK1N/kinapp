@@ -10,6 +10,25 @@ from rest_framework.throttling import AnonRateThrottle
 from . import roles as R
 
 
+def proms_choices() -> list[str]:
+    """Prom's possibles, de la plus récente à la plus ancienne : l'année 2026 donne 226."""
+    from django.utils import timezone
+
+    newest = timezone.localdate().year - 1800
+    return [str(p) for p in range(newest, newest - 15, -1)]
+
+
+def validate_field(field, value):
+    """Renvoie un message d'erreur, ou None si la valeur (déjà nettoyée) est acceptable."""
+    if not value:
+        return None  # vide = on reprend la valeur de niki
+    if field == "custom_proms" and value not in proms_choices():
+        return "Prom's à choisir dans la liste."
+    if field == "custom_fams" and not (value.isdigit() and 1 <= int(value) <= 999):
+        return "Fam's : un nombre entre 1 et 999."
+    return None
+
+
 def enforce_csrf(request):
     """DRF ne vérifie le CSRF que pour les utilisateurs déjà connectés : on le force
     sur login/logout pour qu'un site tiers ne puisse pas connecter un PG à un autre compte."""
@@ -27,8 +46,11 @@ def serialize_me(user):
         "niki_bucque": profile.bucque if profile else "",
         "kgibs": profile.kgibs if profile else "",
         "display_name": R.display_name(user),
-        "fams": profile.fams if profile else "",
-        "proms": profile.proms if profile else "",
+        "fams": profile.effective_fams if profile else "",
+        "proms": profile.effective_proms if profile else "",
+        "niki_fams": profile.fams if profile else "",
+        "niki_proms": profile.proms if profile else "",
+        "proms_choices": proms_choices(),
         "roles": sorted(roles),
         "role_labels": [R.ROLE_LABELS.get(r, r) for r in sorted(roles)],
         "can_publish": R.can_publish(user),
@@ -85,8 +107,8 @@ def logout_view(request):
 
 @api_view(["GET", "PATCH"])
 def me(request):
-    """GET : le PG connecté. PATCH : ses réglages Kinapp (hide_phone, custom_bucque, kgibs),
-    stockés dans Kinapp uniquement."""
+    """GET : le PG connecté. PATCH : ses propres infos (hide_phone, custom_bucque, kgibs,
+    custom_fams, custom_proms), stockées dans Kinapp uniquement : rien n'est écrit dans niki."""
     if request.method == "PATCH":
         from .models import Profile
 
@@ -95,12 +117,15 @@ def me(request):
         if "hide_phone" in request.data:
             profile.hide_phone = bool(request.data["hide_phone"])
             changed.append("hide_phone")
-        for field in ("custom_bucque", "kgibs"):
+        for field in ("custom_bucque", "kgibs", "custom_fams", "custom_proms"):
             if field in request.data:
                 value = str(request.data[field] or "").strip()
                 max_len = Profile._meta.get_field(field).max_length
                 if len(value) > max_len:
                     return Response({field: f"{max_len} caractères maximum."}, status=status.HTTP_400_BAD_REQUEST)
+                error = validate_field(field, value)
+                if error:
+                    return Response({field: error}, status=status.HTTP_400_BAD_REQUEST)
                 setattr(profile, field, value)
                 changed.append(field)
         if changed:

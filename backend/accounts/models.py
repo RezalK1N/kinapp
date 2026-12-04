@@ -20,10 +20,20 @@ class Profile(models.Model):
                                      help_text="Prime sur la bucque de niki (souvent vide).")
     kgibs = models.CharField("kgib's", max_length=20, blank=True,
                              help_text="Chambre saisie par le PG ; prime sur celle de niki (pas à jour).")
+    custom_fams = models.CharField("fam's saisie", max_length=3, blank=True)
+    custom_proms = models.CharField("prom's saisie", max_length=3, blank=True)
 
     @property
     def effective_bucque(self) -> str:
         return self.custom_bucque or self.bucque
+
+    @property
+    def effective_fams(self) -> str:
+        return self.custom_fams or self.fams
+
+    @property
+    def effective_proms(self) -> str:
+        return self.custom_proms or self.proms
     synced_at = models.DateTimeField(auto_now=True)
 
     class Meta:

@@ -263,3 +263,27 @@ class DefaultRoleMapTests(TestCase):
 
         user = sync_user(Identity("cercle", roles=["zio"]))
         self.assertTrue(R.is_admin(user) and R.can_publish(user) and user.is_staff)
+
+
+class FamsPromsTests(TestCase):
+    def test_constrained_values(self):
+        from django.core.cache import cache
+
+        from accounts.backends import sync_user
+        from accounts.providers.mock import MOCK_USERS
+        from accounts.views import proms_choices
+
+        cache.clear()
+        c = APIClient()
+        c.force_authenticate(sync_user(MOCK_USERS["pg"]))
+        choices = c.get("/api/me").json()["proms_choices"]
+        self.assertEqual(choices, proms_choices())
+        self.assertTrue(all(len(p) == 3 and p.startswith("2") for p in choices))
+        for bad in [{"custom_proms": "999"}, {"custom_proms": "abc"}, {"custom_fams": "0"}, {"custom_fams": "12a"}]:
+            self.assertEqual(c.patch("/api/me", bad, format="json").status_code, 400, bad)
+        r = c.patch("/api/me", {"custom_proms": choices[1], "custom_fams": "77"}, format="json").json()
+        self.assertEqual((r["proms"], r["fams"], r["niki_fams"]), (choices[1], "77", "46"))
+        mine = next(e for e in c.get("/api/annuaire").json() if e["username"] == "pg")
+        self.assertEqual((mine["proms"], mine["fams"]), (choices[1], "77"))
+        # Vider = revenir à la valeur de niki
+        self.assertEqual(c.patch("/api/me", {"custom_fams": ""}, format="json").json()["fams"], "46")

@@ -15,6 +15,9 @@ export type Me = {
   can_access_admin: boolean;
   hide_phone: boolean;
   niki_bucque: string;
+  niki_fams: string;
+  niki_proms: string;
+  proms_choices: string[];
   kgibs: string;
 };
 

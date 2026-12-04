@@ -9,7 +9,13 @@ type AuthState = {
   updateMe: (changes: MeChanges) => Promise<void>;
 };
 
-export type MeChanges = { hide_phone?: boolean; custom_bucque?: string; kgibs?: string };
+export type MeChanges = {
+  hide_phone?: boolean;
+  custom_bucque?: string;
+  kgibs?: string;
+  custom_fams?: string;
+  custom_proms?: string;
+};
 
 const AuthContext = createContext<AuthState | null>(null);
 
