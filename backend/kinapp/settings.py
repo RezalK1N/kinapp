@@ -3,14 +3,20 @@
 Tout se configure par variables d'environnement (voir `.env.example` à la racine).
 Sans aucune variable, l'appli démarre en mode dev : SQLite, DEBUG, comptes fictifs.
 """
+import sys
 from pathlib import Path
 
 import environ
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Les tests n'utilisent jamais le .env local (sinon ils tenteraient de joindre niki).
+TESTING = len(sys.argv) > 1 and sys.argv[1] == "test"
+
 env = environ.Env()
-environ.Env.read_env(BASE_DIR.parent / ".env", overwrite=False)
+if not TESTING:
+    # parse_comments : « LDAP_BIND_DN=   # vide » doit donner une valeur vide.
+    environ.Env.read_env(BASE_DIR.parent / ".env", overwrite=False, parse_comments=True)
 
 DEBUG = env.bool("DJANGO_DEBUG", default=True)
 SECRET_KEY = env("DJANGO_SECRET_KEY", default="dev-uniquement-a-changer-en-prod")
@@ -68,6 +74,8 @@ DATABASES = {"default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / '
 # uniquement SELECT sur la table des comptes.
 if env("NIKI_DATABASE_URL", default=""):
     DATABASES["niki"] = env.db("NIKI_DATABASE_URL")
+    if DATABASES["niki"]["ENGINE"] == "django.db.backends.postgresql":
+        DATABASES["niki"]["ENGINE"] = "kinapp.niki_backend"  # niki est en PostgreSQL 13
 DATABASE_ROUTERS = ["kinapp.dbrouter.NikiRouter"]
 
 LANGUAGE_CODE = "fr-fr"
@@ -107,7 +115,7 @@ REST_FRAMEWORK = {
 # KINAPP_AUTH_MODE :
 #   "mock" : comptes fictifs (dev), voir accounts/providers/mock.py
 #   "niki" : identifiants vérifiés par niki, rôles lus dans le LDAP
-KINAPP_AUTH_MODE = env("KINAPP_AUTH_MODE", default="mock")
+KINAPP_AUTH_MODE = "mock" if TESTING else env("KINAPP_AUTH_MODE", default="mock")
 if not DEBUG and KINAPP_AUTH_MODE == "mock" and not env.bool("KINAPP_ALLOW_MOCK_IN_PROD", default=False):
     raise RuntimeError("Le mode d'auth 'mock' est interdit en production (KINAPP_AUTH_MODE=niki).")
 
@@ -143,8 +151,8 @@ NIKI = {
 
 LDAP = {
     "URI": env("LDAP_URI", default=""),
-    "BIND_DN": env("LDAP_BIND_DN", default=""),
-    "BIND_PASSWORD": env("LDAP_BIND_PASSWORD", default=""),
+    "BIND_DN": env("LDAP_BIND_DN", default="").strip(),  # vide = bind anonyme
+    "BIND_PASSWORD": env("LDAP_BIND_PASSWORD", default="").strip(),
     "USER_BASE": env("LDAP_USER_BASE", default=""),
     # Annuaire de la rez : utilisateurs dans ou=users, identifiés par cn (= identifiant niki).
     "USER_FILTER": env("LDAP_USER_FILTER", default="(cn={username})"),
