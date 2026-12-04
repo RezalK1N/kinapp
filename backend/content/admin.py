@@ -12,6 +12,7 @@ class NewsAdmin(admin.ModelAdmin):
 
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
-    list_display = ("title", "start", "location", "author")
+    list_display = ("title", "start", "end", "location", "source", "author")
+    list_filter = ("source",)
     date_hierarchy = "start"
     search_fields = ("title", "location")

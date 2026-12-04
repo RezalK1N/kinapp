@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -64,3 +64,28 @@ class EventTests(TestCase):
             "/api/events", {"title": "AG", "start": start.isoformat(), "end": (start - timedelta(hours=1)).isoformat()}, format="json"
         )
         self.assertEqual(r.status_code, 400)
+
+    def test_week_range_keeps_overlapping_events(self):
+        monday = timezone.make_aware(datetime(2026, 11, 30))
+        Event.objects.create(title="veille", start=monday - timedelta(hours=3), end=monday + timedelta(hours=2))
+        Event.objects.create(title="finie avant", start=monday - timedelta(hours=5), end=monday - timedelta(hours=1))
+        Event.objects.create(title="mardi", start=monday + timedelta(days=1, hours=10))
+        Event.objects.create(title="lundi suivant", start=monday + timedelta(days=7, hours=10))
+        titles = [e["title"] for e in client_for("pg").get("/api/events?from=2026-11-30&to=2026-12-06").json()]
+        self.assertEqual(titles, ["veille", "mardi"])
+
+    def test_source_defaults_to_kinapp_and_filters(self):
+        start = timezone.now() + timedelta(days=1)
+        r = client_for("comm").post("/api/events", {"title": "AG", "start": start.isoformat(), "source": "ecole"}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(r.json()["source"], "kinapp")
+        Event.objects.create(title="Cours de méca", start=start, source="ecole", external_id="c-1")
+        c = client_for("pg")
+        self.assertEqual([e["title"] for e in c.get("/api/events?source=ecole").json()], ["Cours de méca"])
+
+    def test_imported_events_are_read_only(self):
+        ev = Event.objects.create(title="Cours", start=timezone.now() + timedelta(days=1), source="ecole", external_id="c-2")
+        c = client_for("admin")
+        self.assertFalse(c.get(f"/api/events/{ev.id}").json()["can_edit"])
+        self.assertEqual(c.patch(f"/api/events/{ev.id}", {"title": "x"}, format="json").status_code, 403)
+        self.assertEqual(c.delete(f"/api/events/{ev.id}").status_code, 403)

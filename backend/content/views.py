@@ -1,10 +1,11 @@
 from datetime import datetime, time, timedelta
 
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework import viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
@@ -40,7 +41,9 @@ def _day_start(value, name):
 
 class EventViewSet(viewsets.ModelViewSet):
     """Liste des événements. Par défaut : à venir (et en cours aujourd'hui).
-    Filtres : ?from=AAAA-MM-JJ&to=AAAA-MM-JJ (to inclus), ?mine=1."""
+    Filtres : ?from=AAAA-MM-JJ&to=AAAA-MM-JJ (to inclus), ?source=kinapp|ecole, ?mine=1.
+    La période garde les événements qui la chevauchent : une soirée commencée la veille
+    et pas encore finie fait partie de la semaine affichée."""
 
     serializer_class = EventSerializer
     permission_classes = [PublisherOrReadOnly]
@@ -55,13 +58,20 @@ class EventViewSet(viewsets.ModelViewSet):
         start = _day_start(params["from"], "from") if params.get("from") else timezone.localtime().replace(
             hour=0, minute=0, second=0, microsecond=0
         )
-        qs = qs.filter(start__gte=start)
+        qs = qs.filter(Q(start__gte=start) | Q(end__gt=start))
+        if params.get("source"):
+            qs = qs.filter(source=params["source"])
         if params.get("to"):
             qs = qs.filter(start__lt=_day_start(params["to"], "to") + timedelta(days=1))
         return qs
 
     def perform_create(self, serializer):
         serializer.save(author=self.request.user)
+
+    def check_object_permissions(self, request, obj):
+        super().check_object_permissions(request, obj)
+        if request.method not in ("GET", "HEAD", "OPTIONS") and not obj.editable_in_kinapp:
+            raise PermissionDenied("Cet événement vient d'une autre source, il se modifie là-bas.")
 
     @action(detail=False)
     def next(self, request):

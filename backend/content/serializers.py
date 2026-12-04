@@ -51,12 +51,17 @@ class EventSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Event
-        fields = ["id", "title", "description", "location", "start", "end", "author", "created_at", "updated_at", "can_edit"]
-        read_only_fields = ["author", "created_at", "updated_at"]
+        fields = [
+            "id", "source", "title", "description", "location", "start", "end",
+            "author", "created_at", "updated_at", "can_edit",
+        ]
+        read_only_fields = ["source", "author", "created_at", "updated_at"]
 
     def get_can_edit(self, obj):
         from accounts import roles as R
 
+        if not obj.editable_in_kinapp:
+            return False
         user = self.context["request"].user
         return R.is_admin(user) or (R.can_publish(user) and obj.author_id == user.id)
 

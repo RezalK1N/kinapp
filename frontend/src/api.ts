@@ -49,6 +49,8 @@ export type News = {
 
 export type EventItem = {
   id: number;
+  /** « kinapp » (publié ici) ; plus tard « ecole » (planning importé de l'école). */
+  source: "kinapp" | "ecole" | string;
   title: string;
   description: string;
   location: string;

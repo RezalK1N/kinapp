@@ -9,6 +9,7 @@ export default function EventRow({ e }: { e: EventItem }) {
         <div className="ev-title">{e.title}</div>
         <div className="muted small">
           {fmtDay(e.start)}
+          {e.end && ` · jusqu'à ${fmtTime(e.end)}`}
           {e.location && ` · ${e.location}`}
         </div>
         {e.description && <p className="ev-desc">{e.description}</p>}

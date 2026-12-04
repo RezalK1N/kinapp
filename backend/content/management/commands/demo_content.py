@@ -22,13 +22,17 @@ class Command(BaseCommand):
             title="Coupure wifi mardi 9h-10h", defaults=dict(body="Maintenance de la baie, désolé !", author=rezal)
         )
         today = timezone.localtime().replace(minute=0, second=0, microsecond=0)
-        for days, hour, title, loc in [
-            (0, 21, "Soirée Kfet", "Kfet"),
-            (2, 12, "Fin'ss du BDE", "Biffute"),
-            (5, 18, "AG Rézal", "Salle commune"),
-            (7, 20, "Ciné Plex", "Foyer"),
+        # (jour, heure, durée en heures ou None, titre, lieu)
+        for days, hour, hours, title, loc in [
+            (0, 21, 4, "Soirée Kfet", "Kfet"),
+            (1, 12, None, "Déj' des fam's", "Biffute"),
+            (1, 13, 2, "Réunion comm", "Salle commune"),
+            (2, 12, 3, "Fin'ss du BDE", "Biffute"),
+            (3, 8, 2, "Footing", "Parc"),
+            (5, 18, 2, "AG Rézal", "Salle commune"),
+            (7, 20, 3, "Ciné Plex", "Foyer"),
         ]:
-            Event.objects.get_or_create(
-                title=title, defaults=dict(start=(today + timedelta(days=days)).replace(hour=hour), location=loc, author=comm)
-            )
+            start = (today + timedelta(days=days)).replace(hour=hour)
+            end = start + timedelta(hours=hours) if hours else None
+            Event.objects.get_or_create(title=title, defaults=dict(start=start, end=end, location=loc, author=comm))
         self.stdout.write(self.style.SUCCESS("Contenu d'exemple créé."))

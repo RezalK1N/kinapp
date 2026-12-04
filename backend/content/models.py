@@ -21,6 +21,16 @@ class News(models.Model):
 
 
 class Event(models.Model):
+    """Un créneau de l'agenda. Assez général pour accueillir plusieurs sources :
+    les événements publiés dans Kinapp (`kinapp`) et, plus tard, le planning de
+    l'école importé par une synchro (`ecole`), repérés par `external_id`."""
+
+    class Source(models.TextChoices):
+        KINAPP = "kinapp", "Kinapp"
+        ECOLE = "ecole", "École"
+
+    source = models.CharField(max_length=23, choices=Source.choices, default=Source.KINAPP)
+    external_id = models.CharField("identifiant côté source", max_length=177, blank=True)
     title = models.CharField("titre", max_length=177)
     description = models.TextField(blank=True)
     location = models.CharField("lieu", max_length=177, blank=True)
@@ -33,7 +43,17 @@ class Event(models.Model):
     class Meta:
         ordering = ["start"]
         verbose_name = "événement"
-        indexes = [models.Index(fields=["start"])]
+        indexes = [models.Index(fields=["start"]), models.Index(fields=["end"])]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source", "external_id"], condition=~models.Q(external_id=""), name="event_unique_external_id"
+            )
+        ]
+
+    @property
+    def editable_in_kinapp(self):
+        """Les événements importés d'une autre source sont réécrits par la synchro."""
+        return self.source == self.Source.KINAPP
 
     def __str__(self):
         return self.title
