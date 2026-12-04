@@ -129,7 +129,14 @@ publique de la box), qui redirige http → https et relaie vers la VM machines (
 IP dans la mémoire, joignable en direct depuis le VPN, nom `.kin`). La page est un
 `index.php` rendu côté serveur (Semantic UI) : machines A, B, C (« disponible » ou « en
 cours, fin vers HHhMM ») et sèche-linge (toujours « ne peut être déterminée »). Aucune API
-JSON. D'où le PHP tire l'état (capteur, BDD, fichier) : inconnu sans accès à la VM.
+JSON.
+
+Source réelle (lue sur la machine le 2026-12-04) : c'est un Raspberry Pi (Raspbian 11,
+nginx 1.18 + PHP 7.4-fpm, SSH `pi`, site dans `/var/www/html`). Données dans un MySQL
+local, base `LavageKIN`, table `transactions (id, id_machine, date)` : une ligne = un
+paiement Lydia. `index.php` prend la dernière transaction de chaque machine (1, 2, 3 =
+A, B, C) : en cours si `date + 40 min` est dans le futur. Aucun capteur, sèche-linge
+jamais suivi. Le PHP formate l'heure avec `g\hi` (12 h sans AM/PM), d'où le bug ci-dessous.
 
 Kinapp lit cette page : `GET /api/machines` (`backend/machines/status.py`, app `machines`)
 + page `frontend/src/pages/Machines.tsx` (nav après C'vis, styles `.mc-*`).
@@ -141,20 +148,27 @@ Kinapp lit cette page : `GET /api/machines` (`backend/machines/status.py`, app `
   minute quand l'onglet est visible.
 - Parsing tolérant (`html.parser`, sans dépendance) : une `div` de classe `column` (pas
   la grille) = une machine ; nom = premier texte ; état par mots-clés (« disponible »,
-  « en cours »/« terminera », « ne peut » → `unknown`) ; heure `8h53` → `end` « 08:53 »
-  rattachée au bon jour (± minuit), `end_passed` si dépassée.
+  « en cours »/« terminera », « ne peut » → `unknown`).
+- Heure de fin : le site l'écrit **sur 12 h sans AM/PM** (« 8h59 » vu à 20h40 = 20h59,
+  trouvé par Rézal, vérifié sur la vraie page). `status.end_time` prend h ou h + 12, la
+  veille, le jour même ou le lendemain, dans la fenêtre [maintenant − 1 h, maintenant
+  + 11 h[ ; `end` = « HH:MM » sur 24 h, `end_passed` si la fin est passée (moins d'1 h).
 - Échec réseau, HTTP ≠ 200, ou aucune machine reconnue → 200 avec `available = false`
   et `reason` (`unreachable` / `not_configured`), jamais d'erreur.
 
 **Dépendance au HTML du site** : si la page change (textes, classes `column`), l'onglet
 passe en « indisponible ». Les tests (`machines/tests.py`) utilisent une copie fictive de
-la page. Constat du 2026-12-04 au soir : les heures de fin affichées par le site semblent
-fausses (8h53 puis 8h59 vues à 20 h, deux machines « en cours ») ; Kinapp affiche alors
-« devait finir vers 8h59, sans doute terminée ».
+la page.
 
-Reste à faire : trouver la vraie source de données (capteur, BDD, fichier lu par le PHP)
-avec le collègue de Rézal qui a accès à la VM machines, puis la lire directement à la
-place du HTML. Le service « Machines » (lien vers le site, migration `portal/0002`) existe
+C'est la borne de paiement : `~/prog/main.py` (écran LCD, clavier, relais) lit le QR
+Lydia, démarre la machine par relais et insère la ligne dans `transactions`. Les 40 min
+sont fixes : une machine arrêtée avant ou lancée sans paiement n'est pas vue. Petit bug
+du site sans effet pour Kinapp : la couleur d'en-tête de C suit l'état de B.
+
+Reste à faire (optionnel) : lire `LavageKIN.transactions` directement. MariaDB 10.5
+n'écoute que sur 127.0.0.1 (vérifié) : il faudrait l'ouvrir au réseau et créer un compte
+en SELECT, donc changer la prod. Le HTML donne la même information (heure à la minute
+près) : la lecture de la page suffit. Le service « Machines » (lien vers le site, migration `portal/0002`) existe
 toujours dans Services.
 
 ## Rechargement HelloAsso (2026-12-04)
