@@ -156,8 +156,8 @@ NIKI = {
 KFET = {
     "DATABASE_URL": env("KFET_DATABASE_URL", default=""),
     "CHARSET": env("KFET_CHARSET", default="latin1"),
-    # Rapprochement automatique compte niki -> fiche Kfet, dans l'ordre : "email", "name".
-    "MATCH": env.list("KFET_MATCH", default=["email", "name"]),
+    # Rapprochement automatique compte niki -> fiche Kfet, dans l'ordre : téléphone, prénom + nom normalisés, email.
+    "MATCH": env.list("KFET_MATCH", default=["phone", "name", "email"]),
     # Stats générales recalculées au plus une fois par période (secondes).
     "STATS_TTL": env.int("KFET_STATS_TTL", default=4677),
     "STATS_DAYS": env.int("KFET_STATS_DAYS", default=30),

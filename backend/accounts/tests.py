@@ -86,7 +86,7 @@ class NikiDbMethodTests(TestCase):
             )
             cur.execute(
                 "CREATE TABLE niki_utilisateur (user_ptr_id integer, bucque varchar(50), fams varchar(10),"
-                " proms varchar(10))"
+                " proms varchar(10), phone varchar(20))"
             )
             cur.execute(
                 "INSERT INTO niki_user VALUES (1, 'jdupont', %s, 'Jean', 'Dupont', 'j@x.fr', %s),"
@@ -95,7 +95,7 @@ class NikiDbMethodTests(TestCase):
                 [h, True, h, False, h, True, h, True],
             )
             cur.execute(
-                "INSERT INTO niki_utilisateur VALUES (1, 'Zgeg 42', '46', '224'), (4, 'Vieux', '77', '210')"
+                "INSERT INTO niki_utilisateur VALUES (1, 'Zgeg 42', '46', '224', '0611223344'), (4, 'Vieux', '77', '210', '')"
             )
 
     def provider(self, **overrides):
@@ -113,6 +113,7 @@ class NikiDbMethodTests(TestCase):
         p = self.provider()
         ident = p.authenticate("jdupont", "secret")
         self.assertEqual((ident.first_name, ident.bucque, ident.fams, ident.proms), ("Jean", "Zgeg 42", "46", "224"))
+        self.assertEqual(ident.phone, "0611223344")
         self.assertEqual(ident.roles, ["comm"])
         self.assertIsNone(p.authenticate("jdupont", "faux"))
         self.assertIsNone(p.authenticate("inconnu", "secret"))
@@ -157,9 +158,9 @@ class AnnuaireTests(TestCase):
         from accounts import directory
 
         with connection.cursor() as cur:
-            cur.execute("CREATE TABLE nu (id integer, username varchar(150), first_name varchar(150), last_name varchar(150), is_active bool)")
+            cur.execute("CREATE TABLE nu (id integer, username varchar(150), first_name varchar(150), last_name varchar(150), email varchar(254), is_active bool)")
             cur.execute("CREATE TABLE np (user_ptr_id integer, bucque varchar(50), fams varchar(10), proms varchar(10), chambre varchar(10), phone varchar(20))")
-            cur.execute("INSERT INTO nu VALUES (1, 'a', 'Jean', 'D', %s), (2, 'b', '', '', %s), (3, 'c', '', '', %s)", [True, False, True])
+            cur.execute("INSERT INTO nu VALUES (1, 'a', 'Jean', 'D', '', %s), (2, 'b', '', '', '', %s), (3, 'c', '', '', '', %s)", [True, False, True])
             cur.execute("INSERT INTO np VALUES (1, 'Zgeg', '46', '224', '177', '0600'), (2, 'Parti', '', '', '', ''), (3, NULL, '77', '225', '146', '')")
             cur.execute("UPDATE nu SET first_name = 'Léa', last_name = 'M' WHERE id = 3")
         conf = dict(settings.NIKI, DB_TABLE="nu", DB_PROFILE_TABLE="np")

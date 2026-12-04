@@ -45,6 +45,7 @@ def sync_user(identity):
             "fams": identity.fams,
             "proms": identity.proms,
             "roles": sorted(set(identity.roles)),
+            "niki_phone": identity.phone[:30],
         },
     )
     return user

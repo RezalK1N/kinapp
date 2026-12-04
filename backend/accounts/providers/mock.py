@@ -7,10 +7,10 @@ from .base import Identity, IdentityProvider
 MOCK_PASSWORD = "kinapp"
 
 MOCK_USERS = {
-    "pg": Identity("pg", "Jean", "Dupont", "pg@example.org", "Zgeg 42", "46", "224", []),
-    "comm": Identity("comm", "Camille", "Martin", "comm@example.org", "Kom'", "87", "224", ["comm"]),
-    "admin": Identity("admin", "Alex", "Bernard", "admin@example.org", "Rézal", "77", "223", ["admin"]),
-    "zikfet": Identity("zikfet", "Sam", "Petit", "zikfet@example.org", "Zi'Kfet", "54", "224", ["zikfet"]),
+    "pg": Identity("pg", "Jean", "Dupont", "pg@example.org", "Zgeg 42", "46", "224", [], "06 00 00 00 00"),
+    "comm": Identity("comm", "Camille", "Martin", "comm@example.org", "Kom'", "87", "224", ["comm"], "06 00 00 00 01"),
+    "admin": Identity("admin", "Alex", "Bernard", "admin@example.org", "Rézal", "77", "223", ["admin"], "06 00 00 00 02"),
+    "zikfet": Identity("zikfet", "Sam", "Petit", "zikfet@example.org", "Zi'Kfet", "54", "224", ["zikfet"], "06 00 00 00 03"),
 }
 
 

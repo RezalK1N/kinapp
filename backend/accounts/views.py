@@ -36,20 +36,22 @@ def enforce_csrf(request):
 
 
 def serialize_me(user):
-    profile = getattr(user, "profile", None)
+    from .models import Profile
+
+    profile = Profile.objects.filter(user=user).first()  # toujours frais (saisies, fiche Kfet)
     roles = R.user_roles(user)
     return {
         "username": user.get_username(),
         "first_name": user.first_name,
         "last_name": user.last_name,
         "bucque": profile.effective_bucque if profile else "",
-        "niki_bucque": profile.bucque if profile else "",
+        "niki_bucque": profile.default_bucque if profile else "",
         "kgibs": profile.kgibs if profile else "",
         "display_name": R.display_name(user),
         "fams": profile.effective_fams if profile else "",
         "proms": profile.effective_proms if profile else "",
-        "niki_fams": profile.fams if profile else "",
-        "niki_proms": profile.proms if profile else "",
+        "niki_fams": profile.default_fams if profile else "",
+        "niki_proms": profile.default_proms if profile else "",
         "proms_choices": proms_choices(),
         "roles": sorted(roles),
         "role_labels": [R.ROLE_LABELS.get(r, r) for r in sorted(roles)],
@@ -94,7 +96,25 @@ def login_view(request):
     if user is None:
         return Response({"detail": "Identifiant ou mot de passe incorrect."}, status=status.HTTP_400_BAD_REQUEST)
     login(request, user)
+    _refresh_from_kfet(user)
     return Response(serialize_me(user))
+
+
+def _refresh_from_kfet(user):
+    """Au login, recopie bucque / fam's / prom's de la fiche Kfet (sans bloquer si la
+    Kfet est injoignable)."""
+    from kfet import db as kfet_db
+    from kfet.linking import refresh_profile
+
+    if not kfet_db.enabled():
+        return
+    try:
+        refresh_profile(user)
+        user.refresh_from_db()
+    except Exception:
+        import logging
+
+        logging.getLogger(__name__).warning("fiche Kfet non relue pour %s", user, exc_info=True)
 
 
 @api_view(["POST"])

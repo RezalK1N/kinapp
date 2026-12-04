@@ -4,13 +4,16 @@ La liste vient de niki (fiche appuser_utilisateur), en lecture seule, et reste e
 cache quelques minutes : ~300 lignes, le front filtre tout seul, donc la recherche est
 instantanée. En mode mock, on renvoie des PGs fictifs.
 """
+import logging
+
 from django.conf import settings
 from django.core.cache import cache
 from django.db import connections
 
 CACHE_KEY = "kinapp:annuaire"
+log = logging.getLogger(__name__)
 
-FIELDS = ["username", "bucque", "fams", "proms", "first_name", "last_name", "chambre", "phone"]
+FIELDS = ["username", "bucque", "fams", "proms", "first_name", "last_name", "chambre", "phone", "email"]
 
 
 def _with_name(e: dict) -> dict:
@@ -24,16 +27,16 @@ def _mock_entries():
 
     rows = [
         dict(username=u.username, bucque=u.bucque, fams=u.fams, proms=u.proms, first_name=u.first_name,
-             last_name=u.last_name, chambre=f"{i + 1}{i:02d}", phone=f"06 00 00 00 {i:02d}")
+             last_name=u.last_name, chambre=f"{i + 1}{i:02d}", phone=f"06 00 00 00 {i:02d}", email=u.email)
         for i, u in enumerate(MOCK_USERS.values())
     ]
     rows += [
         dict(username="lmoreau", bucque="Pich'", fams="146", proms="225", first_name="Léa", last_name="Moreau",
-             chambre="246", phone="06 00 00 00 46"),
+             chambre="246", phone="06 00 00 00 46", email=""),
         dict(username="tgarcia", bucque="Tchoin", fams="7", proms="224", first_name="Tom", last_name="Garcia",
-             chambre="177", phone=""),
+             chambre="177", phone="", email=""),
         dict(username="nbucque", bucque="", fams="", proms="226", first_name="Nina", last_name="Roux",
-             chambre="077", phone="06 00 00 00 77"),
+             chambre="077", phone="06 00 00 00 77", email=""),
     ]
     return rows
 
@@ -51,7 +54,7 @@ def _niki_entries():
     cols = [
         col("u", c["DB_COL_USERNAME"]), col("p", c["DB_COL_BUCQUE"]), col("p", c["DB_COL_FAMS"]),
         col("p", c["DB_COL_PROMS"]), col("u", c["DB_COL_FIRST_NAME"]), col("u", c["DB_COL_LAST_NAME"]),
-        col("p", c["DB_COL_CHAMBRE"]), col("p", c["DB_COL_PHONE"]),
+        col("p", c["DB_COL_CHAMBRE"]), col("p", c["DB_COL_PHONE"]), col("u", c["DB_COL_EMAIL"]),
     ]
     where = f" WHERE u.{q(c['DB_COL_ACTIVE'])} = %s" if c["DB_COL_ACTIVE"] else ""
     sql = (
@@ -64,10 +67,37 @@ def _niki_entries():
     return [{k: str(v or "").strip() for k, v in zip(FIELDS, row)} for row in rows]
 
 
+def _merge_kfet(data):
+    """Bucque / fam's / prom's de la fiche Kfet, plus fiables que niki (prom's vides ou
+    au format « .25 » dans niki). Liens validés d'abord, sinon rapprochement par nom."""
+    from kfet import db as kfet_db
+
+    if not kfet_db.enabled():
+        return
+    try:
+        from kfet.linking import Matcher
+        from kfet.models import KfetLink
+
+        m = Matcher()
+        links = dict(KfetLink.objects.filter(status=KfetLink.LINKED).values_list("user__username", "kfet_user_id"))
+        for e in data:
+            kid = links.get(e["username"]) or m.match(e["first_name"], e["last_name"], e.get("email"), e.get("phone"))[0]
+            fiche = m.by_id.get(kid) if kid else None
+            if fiche:
+                for k in ("bucque", "fams", "proms"):
+                    if fiche[k]:
+                        e[k] = fiche[k]
+    except kfet_db.KfetUnavailable:
+        log.warning("Kfet injoignable : annuaire sans les infos Kfet")
+
+
 def entries():
     data = cache.get(CACHE_KEY)
     if data is None:
         data = _mock_entries() if settings.KINAPP_AUTH_MODE == "mock" else _niki_entries()
+        _merge_kfet(data)
+        for e in data:
+            e.pop("email", None)  # sert au rapprochement, jamais affiché
         data = [_with_name(e) for e in data]
         data.sort(key=lambda e: e["name"].casefold())
         cache.set(CACHE_KEY, data, settings.KINAPP_DIRECTORY_TTL)

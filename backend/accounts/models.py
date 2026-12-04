@@ -14,26 +14,45 @@ class Profile(models.Model):
     fams = models.CharField("fam's", max_length=20, blank=True)
     proms = models.CharField("prom's", max_length=20, blank=True)
     roles = models.JSONField(default=list, blank=True)
+    niki_phone = models.CharField("téléphone niki", max_length=30, blank=True,
+                                  help_text="Sert seulement à retrouver la fiche Kfet.")
     # Réglages propres à Kinapp, saisis par le PG lui-même (jamais écrits dans niki).
     hide_phone = models.BooleanField("masquer mon numéro", default=False)
     custom_bucque = models.CharField("bucque saisie", max_length=46, blank=True,
                                      help_text="Prime sur la bucque de niki (souvent vide).")
     kgibs = models.CharField("kgib's", max_length=20, blank=True,
                              help_text="Chambre saisie par le PG ; prime sur celle de niki (pas à jour).")
+    # Recopiés de la fiche Kfet (GestionKIN), plus fiables que niki.
+    kfet_bucque = models.CharField("bucque Kfet", max_length=100, blank=True)
+    kfet_fams = models.CharField("fam's Kfet", max_length=20, blank=True)
+    kfet_proms = models.CharField("prom's Kfet", max_length=20, blank=True)
     custom_fams = models.CharField("fam's saisie", max_length=3, blank=True)
     custom_proms = models.CharField("prom's saisie", max_length=3, blank=True)
 
+    # Priorité : saisie du PG > fiche Kfet > niki.
     @property
     def effective_bucque(self) -> str:
-        return self.custom_bucque or self.bucque
+        return self.custom_bucque or self.kfet_bucque or self.bucque
 
     @property
     def effective_fams(self) -> str:
-        return self.custom_fams or self.fams
+        return self.custom_fams or self.kfet_fams or self.fams
 
     @property
     def effective_proms(self) -> str:
-        return self.custom_proms or self.proms
+        return self.custom_proms or self.kfet_proms or self.proms
+
+    @property
+    def default_bucque(self) -> str:
+        return self.kfet_bucque or self.bucque
+
+    @property
+    def default_fams(self) -> str:
+        return self.kfet_fams or self.fams
+
+    @property
+    def default_proms(self) -> str:
+        return self.kfet_proms or self.proms
     synced_at = models.DateTimeField(auto_now=True)
 
     class Meta:

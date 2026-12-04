@@ -228,3 +228,6 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
   .desk-only { display: flex !important; }
   .me-chip { display: none; }
 }
+.seg.four { grid-template-columns: repeat(4, 1fr); }
+.seg.four button { font-size: 13px; padding: 9px 2px; }
+.claim { flex-wrap: wrap; }

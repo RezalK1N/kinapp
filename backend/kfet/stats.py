@@ -1,4 +1,11 @@
-"""Calculs Kfet. Les stats générales ne sont jamais calculées à chaque requête :
+"""Calculs Kfet.
+
+Conventions de GestionKIN : dans `consos`, montant > 0 = conso (débit), montant < 0 =
+rechargement (ex. produit HelloAsso). Dans `consos_lydia`, tous les montants sont
+négatifs (rechargements). Côté appli, on affiche du point de vue du PG : une conso en
+négatif, un rechargement en positif. Quelques lignes sont datées dans le futur
+(2033…) : on ne garde que date <= maintenant.
+ Les stats générales ne sont jamais calculées à chaque requête :
 elles sont stockées dans StatsSnapshot et recalculées au plus une fois par
 KFET_STATS_TTL (ou par la commande `manage.py kfet_stats`, à mettre en cron)."""
 import time
@@ -40,9 +47,12 @@ def _products(ids) -> dict:
 
 def compute_general() -> dict:
     days = settings.KFET["STATS_DAYS"]
-    since = int(time.time()) - days * 86400
+    now = int(time.time())
+    since = now - days * 86400
     rows = db.fetch(
-        "SELECT produits_id, montant, quantite, date FROM consos WHERE date >= %s AND produits_id IS NOT NULL", [since]
+        "SELECT produits_id, montant, quantite, date FROM consos"
+        " WHERE date >= %s AND date <= %s AND montant > 0 AND produits_id IS NOT NULL",
+        [since, now],
     )
     per_day = defaultdict(Decimal)
     per_product = Counter()
@@ -50,7 +60,7 @@ def compute_general() -> dict:
     per_hour = Counter()
     total = Decimal(0)
     for r in rows:
-        amount = abs(Decimal(str(r["montant"] or 0)))
+        amount = Decimal(str(r["montant"] or 0))
         total += amount
         per_day[_local_day(r["date"])] += amount
         per_product[r["produits_id"]] += int(r["quantite"] or 1)
@@ -96,9 +106,12 @@ def general(force=False) -> dict:
 
 def personal(kfet_id: int) -> dict:
     """Stats d'un PG : sur l'index (users_id, date), donc rapide même sur 1,8M lignes."""
-    since = int(time.time()) - 365 * 86400
+    now = int(time.time())
+    since = now - 365 * 86400
     rows = db.fetch(
-        "SELECT produits_id, montant, quantite, date FROM consos WHERE users_id = %s AND date >= %s", [kfet_id, since]
+        "SELECT produits_id, montant, quantite, date FROM consos"
+        " WHERE users_id = %s AND date >= %s AND date <= %s AND montant > 0",
+        [kfet_id, since, now],
     )
     per_month = defaultdict(Decimal)
     per_product = Counter()
@@ -106,7 +119,7 @@ def personal(kfet_id: int) -> dict:
     for r in rows:
         if not r["produits_id"]:
             continue
-        amount = abs(Decimal(str(r["montant"] or 0)))
+        amount = Decimal(str(r["montant"] or 0))
         total += amount
         per_month[_local_day(r["date"])[:7]] += amount
         per_product[r["produits_id"]] += int(r["quantite"] or 1)
@@ -127,12 +140,24 @@ def personal(kfet_id: int) -> dict:
     }
 
 
+def _names(ids) -> dict:
+    ids = sorted({i for i in ids if i})
+    if not ids:
+        return {}
+    marks = ", ".join(["%s"] * len(ids))
+    rows = db.fetch(f"SELECT id, bucque, nom, prenom FROM users WHERE id IN ({marks})", ids)
+    return {r["id"]: (r["bucque"] or f"{r['prenom'] or ''} {r['nom'] or ''}".strip()) for r in rows}
+
+
 def history(kfet_id: int, before: int | None, limit: int = 46) -> list[dict]:
-    """Consos (débits) et rechargements Lydia, du plus récent au plus ancien."""
-    before = before or 2**31
+    """Ce que le PG a payé (users_id, sur l'index) et ses rechargements Lydia, du plus
+    récent au plus ancien. Si le consommateur n'est pas le payeur (biffute, tournée),
+    on indique pour qui. Montants du point de vue du PG : conso < 0, recharge > 0."""
+    now = int(time.time())
+    before = min(before or now + 1, now + 1)
     consos = db.fetch(
-        "SELECT id, produits_id, montant, quantite, date FROM consos WHERE users_id = %s AND date < %s"
-        " ORDER BY date DESC LIMIT %s",
+        "SELECT id, consomateur_id, produits_id, montant, quantite, date FROM consos"
+        " WHERE users_id = %s AND date < %s ORDER BY date DESC LIMIT %s",
         [kfet_id, before, limit],
     )
     lydia = db.fetch(
@@ -140,20 +165,24 @@ def history(kfet_id: int, before: int | None, limit: int = 46) -> list[dict]:
         [kfet_id, before, limit],
     )
     products = _products(r["produits_id"] for r in consos)
-    items = [
-        {
-            "kind": "conso" if r["produits_id"] else "operation",
-            "id": f"c{r['id']}",
-            "date": int(r["date"]),
-            "label": (products.get(r["produits_id"]) or {}).get("name") or ("Opération" if not r["produits_id"] else f"#{r['produits_id']}"),
-            "entity": (products.get(r["produits_id"]) or {}).get("entity") or "",
-            "quantity": int(r["quantite"] or 1),
-            "amount": money(r["montant"]),
-        }
-        for r in consos
-    ] + [
-        {"kind": "lydia", "id": f"l{r['id']}", "date": int(r["date"]), "label": "Rechargement Lydia",
-         "entity": "", "quantity": 1, "amount": money(r["montant"])}
+    others = _names(r["consomateur_id"] for r in consos if r["consomateur_id"] and r["consomateur_id"] != kfet_id)
+    items = []
+    for r in consos:
+        montant = Decimal(str(r["montant"] or 0))
+        product = products.get(r["produits_id"]) or {}
+        if montant < 0:
+            kind, label = "recharge", product.get("name") or "Rechargement"
+        else:
+            kind, label = ("conso", product.get("name") or f"#{r['produits_id']}") if r["produits_id"] else ("operation", "Opération")
+        other = r["consomateur_id"] if r["consomateur_id"] and r["consomateur_id"] != kfet_id else None
+        items.append({
+            "kind": kind, "id": f"c{r['id']}", "date": int(r["date"]), "label": label,
+            "entity": product.get("entity") or "", "quantity": int(r["quantite"] or 1),
+            "amount": money(-montant), "for": others.get(other, "un autre PG") if other else "",
+        })
+    items += [
+        {"kind": "recharge", "id": f"l{r['id']}", "date": int(r["date"]), "label": "Rechargement Lydia",
+         "entity": "", "quantity": 1, "amount": money(-Decimal(str(r["montant"] or 0))), "for": ""}
         for r in lydia
     ]
     items.sort(key=lambda i: -i["date"])

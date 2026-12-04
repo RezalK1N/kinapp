@@ -13,6 +13,7 @@ class Identity:
     fams: str = ""
     proms: str = ""
     roles: list[str] = field(default_factory=list)
+    phone: str = ""  # sert seulement à retrouver la fiche Kfet, jamais affiché
 
 
 class IdentityProvider:

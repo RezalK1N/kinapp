@@ -18,7 +18,7 @@ NOW = int(time.time())
 def make_kfet_schema():
     with connection.cursor() as cur:
         cur.execute("CREATE TABLE users (id integer, bucque varchar(50), fams varchar(10), proms varchar(10),"
-                    " credit decimal(10,2), nom varchar(50), prenom varchar(50), email varchar(100), deleted integer)")
+                    " credit decimal(10,2), nom varchar(50), prenom varchar(50), email varchar(100), deleted integer, blairal varchar(30))")
         cur.execute("CREATE TABLE consos (id integer, users_id integer, consomateur_id integer, produits_id integer,"
                     " date integer, montant decimal(10,2), quantite integer)")
         cur.execute("CREATE TABLE consos_lydia (id integer, users_id integer, montant decimal(10,2), date integer)")
@@ -27,18 +27,21 @@ def make_kfet_schema():
         cur.execute("CREATE TABLE entities (id integer, name varchar(50))")
         cur.execute("INSERT INTO entities VALUES (1, 'Kfet'), (2, 'Cvis')")
         cur.execute("INSERT INTO categories VALUES (1, 'Bières', 1), (2, 'Épicerie', 2)")
-        cur.execute("INSERT INTO produits VALUES (1, 'Pinte', 1), (2, 'Chips', 2)")
+        cur.execute("INSERT INTO produits VALUES (1, 'Pinte', 1), (2, 'Chips', 2), (3, 'HelloAsso', 1)")
         cur.execute(
-            "INSERT INTO users VALUES (10, 'Zgeg 42', '46', '224', 12.50, 'Dupont', 'Jean', 'j@x.fr', 0),"
-            " (11, 'Kom''', '87', '224', -3.00, 'Martin', 'Camille', 'c@x.fr', 0),"
-            " (12, 'Homonyme', '1', '225', 0, 'Petit', 'Sam', '', 0), (13, 'Homonyme2', '2', '225', 0, 'Petit', 'Sam', '', 0),"
-            " (14, 'Vieux', '3', '210', 5, 'Ancien', 'Paul', 'old@x.fr', 1)"
+            "INSERT INTO users VALUES (10, 'Zgeg 42', '46', '224', 12.50, 'Dupont', 'Jean', 'j@x.fr', 0, '06 11 22 33 44'),"
+            " (11, 'Kom''', '87', '224', -3.00, 'Martin', 'Camille', 'c@x.fr', 0, '+33 7 00 00 00 46'),"
+            " (12, 'Homonyme', '1', '225', 0, 'Petit', 'Sam', '', 0, '0699999999'),"
+            " (13, 'Homonyme2', '2', '225', 0, 'PETIT', 'Sàm', '', 0, '06 99 99 99 99'),"
+            " (14, 'Vieux', '3', '210', 5, 'Ancien', 'Paul', 'old@x.fr', 1, '')"
         )
-        rows = [(1, 10, 10, 1, NOW - 3600, -2.5, 1), (2, 10, 10, 2, NOW - 7200, -1.2, 1), (3, 11, 11, 1, NOW - 60, -2.5, 2),
-                (4, 10, 10, 1, NOW - 40 * 86400, -2.5, 1), (5, 10, 10, None, NOW - 100, 20, 1)]
+        # montant > 0 = conso, < 0 = rechargement (HelloAsso) ; une ligne datée dans le futur.
+        rows = [(1, 10, 10, 1, NOW - 3600, 2.5, 1), (2, 10, 11, 2, NOW - 7200, 1.2, 1), (3, 11, 11, 1, NOW - 60, 2.5, 2),
+                (4, 10, 10, 1, NOW - 40 * 86400, 2.5, 1), (5, 10, 10, 3, NOW - 100, -20.57, 1),
+                (6, 10, 10, 1, NOW + 7 * 365 * 86400, 2.5, 1)]
         for r in rows:
             cur.execute("INSERT INTO consos VALUES (%s, %s, %s, %s, %s, %s, %s)", r)
-        cur.execute("INSERT INTO consos_lydia VALUES (1, 10, 15, %s)", [NOW - 30])
+        cur.execute("INSERT INTO consos_lydia VALUES (1, 10, -15, %s)", [NOW - 30])
 
 
 class KfetTests(TestCase):
@@ -56,24 +59,65 @@ class KfetTests(TestCase):
         c.force_authenticate(sync_user(ident))
         return c
 
-    def test_me_linked_by_email(self):
-        r = self.client_for().get("/api/kfet/me").json()
+    def test_norm_phone(self):
+        from .linking import norm_phone
+
+        for raw in ["06 11 22 33 44", "+33 6 11 22 33 44", "0033611223344", "33611223344", "611223344", "06.11.22.33.44"]:
+            self.assertEqual(norm_phone(raw), "0611223344", raw)
+        for bad in ["", "123", "5611223344", "+44 20 7946 0958"]:
+            self.assertEqual(norm_phone(bad), "", bad)
+
+    def test_phone_first_but_not_if_duplicated(self):
+        c = self.client_for(username="kom", first_name="X", last_name="Y", email="", phone="0700000046")
+        self.assertEqual(c.get("/api/kfet/me").json()["bucque"], "Kom'")
+        self.assertEqual(KfetLink.objects.get().method, "phone")
+        # Numéro en double côté Kfet : ignoré.
+        c = self.client_for(username="dbl", first_name="X", last_name="Z", email="", phone="0699999999")
+        self.assertFalse(c.get("/api/kfet/me").json()["linked"])
+
+    def test_me_linked_by_normalized_name_first(self):
+        r = self.client_for(first_name="JEAN", last_name="dupont", email="autre@x.fr").get("/api/kfet/me").json()
         self.assertTrue(r["linked"])
         self.assertEqual((r["bucque"], r["balance"]), ("Zgeg 42", "12.50"))
-        self.assertEqual(r["stats"]["count_year"], 3)  # consos des 365 derniers jours, sans l'opération
-        self.assertEqual(r["stats"]["top_products"][0]["name"], "Pinte")
-        self.assertEqual(KfetLink.objects.get().method, "email")
-
-    def test_linked_by_name_when_email_differs(self):
-        r = self.client_for(email="autre@x.fr").get("/api/kfet/me").json()
-        self.assertEqual(r["bucque"], "Zgeg 42")
+        self.assertEqual(r["stats"]["count_year"], 3)  # consos de l'année, sans recharge ni date future
+        self.assertEqual(r["stats"]["total_year"], "6.20")
         self.assertEqual(KfetLink.objects.get().method, "name")
 
-    def test_ambiguous_or_deleted_not_linked(self):
+    def test_linked_by_email_when_name_differs(self):
+        r = self.client_for(first_name="J.", last_name="D.").get("/api/kfet/me").json()
+        self.assertEqual(r["bucque"], "Zgeg 42")
+        self.assertEqual(KfetLink.objects.get().method, "email")
+
+    def test_kfet_values_fill_profile(self):
+        c = self.client_for(username="z", proms="")
+        c.get("/api/kfet/me")
+        me = c.get("/api/me").json()
+        self.assertEqual((me["bucque"], me["fams"], me["proms"]), ("Zgeg 42", "46", "224"))
+        c.patch("/api/me", {"custom_bucque": "Zgeg"}, format="json")
+        self.assertEqual(c.get("/api/me").json()["bucque"], "Zgeg")  # saisie > Kfet
+
+    def test_homonyms_and_deleted_not_linked(self):
         c = self.client_for(username="spetit", first_name="Sam", last_name="Petit", email="", proms="225")
         self.assertFalse(c.get("/api/kfet/me").json()["linked"])
         c = self.client_for(username="old", first_name="Paul", last_name="Ancien", email="old@x.fr", proms="210")
         self.assertFalse(c.get("/api/kfet/me").json()["linked"])
+
+    def test_claim_then_validation_by_zikfet(self):
+        pg = self.client_for(username="spetit", first_name="Sam", last_name="Petit", email="")
+        r = pg.post("/api/kfet/me/claim", {"kfet_user_id": 13}, format="json").json()
+        self.assertEqual(r["pending"]["bucque"], "Homonyme2")
+        self.assertFalse(pg.get("/api/kfet/me").json()["linked"])  # pas avant validation
+        self.assertEqual(pg.get("/api/kfet/claims").status_code, 403)
+        zk = APIClient()
+        zk.force_authenticate(sync_user(Identity("zk", roles=["zikfet"])))
+        claims = zk.get("/api/kfet/claims").json()
+        self.assertEqual(claims[0]["fiche"]["id"], 13)
+        self.assertEqual(zk.post(f"/api/kfet/claims/{claims[0]['id']}/approve").status_code, 200)
+        self.assertEqual(pg.get("/api/kfet/me").json()["bucque"], "Homonyme2")
+        # Une fiche peut avoir plusieurs comptes niki : le valideur le voit.
+        other = self.client_for(username="autre", first_name="X", last_name="Y", email="")
+        self.assertEqual(other.post("/api/kfet/me/claim", {"kfet_user_id": 13}, format="json").status_code, 200)
+        self.assertEqual(zk.get("/api/kfet/claims").json()[0]["already_linked_to"], ["spetit"])
 
     def test_manual_link_wins(self):
         c = self.client_for()
@@ -82,18 +126,21 @@ class KfetTests(TestCase):
         KfetLink.objects.create(user=get_user_model().objects.get(username="jdupont"), kfet_user_id=11, method="manual")
         self.assertEqual(c.get("/api/kfet/me").json()["bucque"], "Kom'")
 
-    def test_history_merges_lydia_and_paginates(self):
+    def test_history_signs_payer_and_future(self):
         c = self.client_for()
         items = c.get("/api/kfet/me/history").json()
-        self.assertEqual([i["kind"] for i in items[:3]], ["lydia", "operation", "conso"])
-        self.assertEqual(items[0]["amount"], "15.00")
+        self.assertEqual([(i["kind"], i["amount"]) for i in items[:3]],
+                         [("recharge", "15.00"), ("recharge", "20.57"), ("conso", "-2.50")])
+        self.assertTrue(all(i["date"] <= NOW + 5 for i in items))  # pas la ligne de 2033
+        chips = next(i for i in items if i["label"] == "Chips")
+        self.assertEqual((chips["amount"], chips["for"]), ("-1.20", "Kom'"))
         older = c.get(f"/api/kfet/me/history?before={items[2]['date']}").json()
         self.assertTrue(all(i["date"] < items[2]["date"] for i in older))
 
     def test_general_stats_cached(self):
         c = self.client_for()
         s = c.get("/api/kfet/stats").json()
-        self.assertEqual(s["count"], 3)  # 30 derniers jours, opérations exclues
+        self.assertEqual((s["count"], s["total"]), (3, "6.20"))  # 30 jours, consos seulement
         self.assertEqual(s["top_products"][0], {"name": "Pinte", "entity": "Kfet", "quantity": 3})
         self.assertEqual(len(s["per_day"]), 30)
         with connection.cursor() as cur:
@@ -109,6 +156,18 @@ class KfetTests(TestCase):
         self.assertEqual(c.get("/api/kfet/search?q=vieux").json(), [])  # supprimé
         with override_settings(KFET=dict(__import__("django.conf").conf.settings.KFET, SEARCH_SHOW_BALANCE=False)):
             self.assertIsNone(c.get("/api/kfet/search?q=zgeg").json()[0]["balance"])
+
+    def test_directory_uses_kfet_values(self):
+        from accounts import directory
+
+        with override_settings(KINAPP_AUTH_MODE="mock"), mock.patch.object(
+            directory, "_mock_entries",
+            return_value=[dict(username="jd", bucque="", fams="", proms=".24", first_name="Jean", last_name="Dupont",
+                               chambre="", phone="", email="")],
+        ):
+            e = directory.entries()[0]
+        self.assertEqual((e["name"], e["fams"], e["proms"]), ("Zgeg 42", "46", "224"))
+        self.assertNotIn("email", e)
 
 
 class TextTests(TestCase):

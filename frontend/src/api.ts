@@ -119,10 +119,13 @@ export async function api<T>(path: string, options: RequestInit & { json?: unkno
 
 export const ensureCsrf = () => api<{ ok: boolean }>("auth/csrf");
 
+export type KfetFiche = { id: number; bucque: string; fams: string; proms: string; name: string };
+
 export type KfetMe =
-  | { linked: false; detail: string }
+  | { linked: false; pending: KfetFiche | null; can_validate: boolean }
   | {
       linked: true;
+      can_validate: boolean;
       bucque: string;
       fams: string;
       proms: string;
@@ -136,13 +139,22 @@ export type KfetMe =
     };
 
 export type KfetItem = {
-  kind: "conso" | "operation" | "lydia";
+  kind: "conso" | "operation" | "recharge";
   id: string;
   date: number;
   label: string;
   entity: string;
   quantity: number;
   amount: string;
+  for: string; // consommateur, s'il n'est pas le payeur
+};
+
+export type KfetClaim = {
+  id: number;
+  account: { username: string; name: string; display: string };
+  fiche: KfetFiche | null;
+  already_linked_to: string[];
+  asked_at: string;
 };
 
 export type KfetStats = {

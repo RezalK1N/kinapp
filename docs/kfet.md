@@ -23,7 +23,7 @@ MySQL 5.5 en latin1, dates en timestamps Unix. Kinapp s'y connecte en PyMySQL (D
 colonne :
 
 ```sql
-GRANT SELECT (id, bucque, fams, proms, credit, nom, prenom, email, deleted) ON GestionKIN.users TO 'kinapp_ro'@'%';
+GRANT SELECT (id, bucque, fams, proms, credit, nom, prenom, email, deleted, blairal) ON GestionKIN.users TO 'kinapp_ro'@'%';
 GRANT SELECT (id, users_id, consomateur_id, produits_id, date, montant, quantite) ON GestionKIN.consos TO 'kinapp_ro'@'%';
 GRANT SELECT (id, users_id, montant, date) ON GestionKIN.consos_lydia TO 'kinapp_ro'@'%';
 GRANT SELECT (id, name, categorie_id) ON GestionKIN.produits TO 'kinapp_ro'@'%';
@@ -42,20 +42,37 @@ lecture.
   `KFET_STATS_TTL` secondes (4677 par défaut), sur l'index `(date)`. On peut aussi les
   recalculer en cron : `docker compose exec api python manage.py kfet_stats`.
 
+## Conventions de GestionKIN
+
+- `consos.montant` > 0 : conso (débit) ; < 0 : rechargement (ex. produit HelloAsso).
+- `consos_lydia.montant` : toujours négatif (rechargements Lydia).
+- Solde = `users.credit`.
+- Quelques lignes sont datées dans le futur (2033) : Kinapp ne lit que `date <= maintenant`.
+- `consomateur_id` peut différer de `users_id` (le payeur) : l'historique l'indique
+  (« pour Untel »). L'historique part de `users_id`, qui est indexé.
+
+Dans l'appli, les montants sont affichés du point de vue du PG : conso en négatif,
+rechargement en positif.
+
 ## Lien compte niki ↔ fiche Kfet
 
-Il n'y a pas d'identifiant commun. À la première visite, Kinapp cherche la fiche Kfet
-(`KFET_MATCH`, dans l'ordre) :
+Il n'y a pas d'identifiant commun. Kinapp essaie, dans l'ordre (`KFET_MATCH`) :
 
-1. `email` : même email, une seule fiche non supprimée ;
-2. `name` : même nom, prénom et prom's, une seule fiche.
+1. `phone` : téléphone de niki (`appuser_utilisateur.phone`) = `users.blairal`, après
+   normalisation (chiffres seuls, `+33`/`0033` → `0`, 10 chiffres). Seulement si le
+   numéro est unique côté Kfet. ~589 PGs, 0 désaccord avec le nom. Le blairal n'est
+   jamais affiché.
+2. `name` : prénom + nom sans accents ni majuscules, une seule fiche. ~549 PGs.
+3. `email` : même email, une seule fiche. ~106 PGs.
 
-Le lien trouvé est retenu dans `/admin` > Liens Kfet, où un admin peut aussi le
-corriger ou le saisir à la main (un lien manuel prime toujours). Sans lien, le PG voit
-un message lui demandant de contacter le Rézal.
+Une fiche Kfet peut être reliée à plusieurs comptes niki (cas réels). Sans
+correspondance, le PG cherche sa fiche dans l'onglet Kfet et appuie sur « C'est moi » ;
+un admin ou un ZiKfet valide la demande (onglet Demandes). Les liens sont visibles et
+corrigeables dans `/admin` > Liens Kfet.
+
+La fiche Kfet sert aussi à remplir bucque, fam's et prom's (plus fiables que niki) dans
+le profil et l'annuaire. Priorité : saisie du PG > fiche Kfet > niki.
 
 ## Questions ouvertes
 
-- Signe de `consos.montant` : les débits sont supposés négatifs, les lignes sans
-  produit sont affichées comme « Opération ».
-- Taux de rapprochement réel par email et par nom (en cours de mesure).
+- Les lignes `consos` sans produit sont affichées comme « Opération ».

@@ -1,73 +1,94 @@
+from django.conf import settings
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from django.conf import settings
+from accounts import roles as R
 
 from . import db, stats
-from .linking import kfet_id_for
+from .linking import Matcher, kfet_id_for, refresh_profile
+from .models import KfetLink
 
 
 def _unavailable(msg="La Kfet est injoignable pour l'instant."):
     return Response({"detail": msg}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
 
-def kfet_view(fn):
-    """Lecture seule, PG connecté, erreurs de la BDD Kfet transformées en 503."""
+def kfet_view(methods=("GET",)):
+    """PG connecté, erreurs de la BDD Kfet transformées en 503. Rien n'est jamais
+    écrit dans GestionKIN : les seules écritures sont les liens, dans Kinapp."""
 
-    @api_view(["GET"])
-    def wrapper(request, *args, **kwargs):
-        if not db.enabled():
-            return _unavailable("L'onglet Kfet n'est pas encore branché.")
-        try:
-            return fn(request, *args, **kwargs)
-        except db.KfetUnavailable:
-            return _unavailable()
+    def deco(fn):
+        @api_view(list(methods))
+        def wrapper(request, *args, **kwargs):
+            if not db.enabled():
+                return _unavailable("L'onglet Kfet n'est pas encore branché.")
+            try:
+                return fn(request, *args, **kwargs)
+            except db.KfetUnavailable:
+                return _unavailable()
 
-    wrapper.__name__ = fn.__name__
-    return wrapper
+        wrapper.__name__ = fn.__name__
+        return wrapper
 
-
-def _me_or_none(request):
-    return kfet_id_for(request.user)
-
-
-NOT_LINKED = {"linked": False, "detail": "On n'a pas trouvé ta fiche Kfet. Demande au Rézal de la relier à ton compte."}
+    return deco
 
 
-@kfet_view
+def can_validate(user) -> bool:
+    """Qui valide les demandes de lien : admins et ZiKfet."""
+    return R.has_any_role(user, {R.ADMIN, R.ZIKFET})
+
+
+def _fiche(kid):
+    f = Matcher().by_id.get(kid)
+    if not f:
+        return None
+    return {"id": f["id"], "bucque": f["bucque"], "fams": f["fams"], "proms": f["proms"],
+            "name": f"{f['prenom'] or ''} {f['nom'] or ''}".strip()}
+
+
+def _not_linked(user):
+    link = KfetLink.objects.filter(user=user, status=KfetLink.PENDING).first()
+    return {
+        "linked": False,
+        "pending": _fiche(link.kfet_user_id) if link else None,
+        "can_validate": can_validate(user),
+    }
+
+
+@kfet_view()
 def me(request):
-    kid = _me_or_none(request)
-    if not kid:
-        return Response(NOT_LINKED)
-    rows = db.fetch("SELECT id, bucque, fams, proms, credit, nom, prenom FROM users WHERE id = %s", [kid])
+    kid = kfet_id_for(request.user)
+    rows = db.fetch("SELECT id, bucque, fams, proms, credit FROM users WHERE id = %s", [kid]) if kid else []
     if not rows:
-        return Response(NOT_LINKED)
+        return Response(_not_linked(request.user))
+    refresh_profile(request.user)
     u = rows[0]
     return Response({
         "linked": True,
+        "can_validate": can_validate(request.user),
         "bucque": u["bucque"] or "", "fams": str(u["fams"] or ""), "proms": str(u["proms"] or ""),
         "balance": stats.money(u["credit"]),
         "stats": stats.personal(kid),
     })
 
 
-@kfet_view
+@kfet_view()
 def my_history(request):
-    kid = _me_or_none(request)
+    kid = kfet_id_for(request.user)
     if not kid:
-        return Response(NOT_LINKED)
+        return Response(_not_linked(request.user))
     before = request.query_params.get("before")
     before = int(before) if before and before.isdigit() else None
     return Response(stats.history(kid, before))
 
 
-@kfet_view
+@kfet_view()
 def general_stats(request):
     return Response(stats.general())
 
 
-@kfet_view
+@kfet_view()
 def search(request):
     q = (request.query_params.get("q") or "").strip()
     if len(q) < 2:
@@ -91,3 +112,60 @@ def search(request):
          "balance": stats.money(r["credit"]) if show else None}
         for r in rows
     ])
+
+
+@kfet_view(methods=("POST",))
+def claim(request):
+    """« C'est moi » : le PG choisit sa fiche Kfet ; un admin ou un ZiKfet valide."""
+    if kfet_id_for(request.user):
+        return Response({"detail": "Ton compte est déjà relié à une fiche Kfet."}, status=400)
+    try:
+        kid = int(request.data.get("kfet_user_id"))
+    except (TypeError, ValueError):
+        return Response({"detail": "Fiche Kfet invalide."}, status=400)
+    if not _fiche(kid):
+        return Response({"detail": "Fiche Kfet introuvable."}, status=400)
+    KfetLink.objects.update_or_create(
+        user=request.user,
+        defaults={"kfet_user_id": kid, "method": KfetLink.CLAIM, "status": KfetLink.PENDING, "validated_by": None},
+    )
+    return Response(_not_linked(request.user))
+
+
+@kfet_view()
+def claims(request):
+    if not can_validate(request.user):
+        return Response({"detail": "Réservé aux admins et aux ZiKfet."}, status=403)
+    out = []
+    for link in KfetLink.objects.filter(status=KfetLink.PENDING).select_related("user__profile"):
+        u = link.user
+        out.append({
+            "id": link.id,
+            "account": {"username": u.username, "name": f"{u.first_name} {u.last_name}".strip(), "display": R.display_name(u)},
+            "fiche": _fiche(link.kfet_user_id),
+            # Une fiche peut avoir plusieurs comptes niki (vu en vrai) : on le signale au valideur.
+            "already_linked_to": list(KfetLink.objects.filter(kfet_user_id=link.kfet_user_id, status=KfetLink.LINKED)
+                                      .values_list("user__username", flat=True)),
+            "asked_at": link.checked_at.isoformat(),
+        })
+    return Response(out)
+
+
+@kfet_view(methods=("POST",))
+def decide(request, link_id, decision):
+    if not can_validate(request.user):
+        return Response({"detail": "Réservé aux admins et aux ZiKfet."}, status=403)
+    link = KfetLink.objects.filter(id=link_id, status=KfetLink.PENDING).first()
+    if not link:
+        return Response({"detail": "Demande introuvable ou déjà traitée."}, status=404)
+    if link.user_id == request.user.id and decision == "approve":
+        return Response({"detail": "Tu ne peux pas valider ta propre demande."}, status=403)
+    if decision not in ("approve", "reject"):
+        return Response({"detail": "Décision inconnue."}, status=400)
+    if decision == "approve":
+        link.status, link.validated_by = KfetLink.LINKED, request.user
+        link.save()
+        refresh_profile(link.user)
+    else:
+        link.delete()
+    return Response({"ok": True})
