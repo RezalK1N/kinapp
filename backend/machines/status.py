@@ -29,10 +29,13 @@ log = logging.getLogger(__name__)
 CACHE_KEY = "machines:status"
 _lock = threading.Lock()
 
-# La page ne donne que « HHhMM », sans date. Un cycle dure au plus quelques heures : une
-# heure de fin plus de 4 h après maintenant est celle d'hier, et une heure plus de 20 h
-# avant est celle de demain (passage de minuit).
-MAX_AHEAD = timedelta(hours=4)
+# La page donne l'heure de fin en « HhMM » sur 12 h, sans date ni AM/PM : « 8h59 » vu à
+# 20h40 veut dire 20h59 (constaté par Rézal le 2026-12-04). On prend donc la prochaine
+# occurrence de cette heure (h ou h + 12, aujourd'hui, la veille ou le lendemain) dans la
+# fenêtre [maintenant - GRACE, maintenant + 12 h - GRACE[ : un cycle se termine dans les
+# 12 h, et une fin passée depuis moins de GRACE reste affichée comme dépassée.
+GRACE = timedelta(hours=1)
+WINDOW = timedelta(hours=12)
 END_RE = re.compile(r"(\d{1,2})\s*[h:]\s*(\d{2})")
 
 
@@ -72,6 +75,20 @@ class _Columns(HTMLParser):
             self.columns[-1].append(text)
 
 
+def end_time(h: int, minute: int, now: datetime) -> datetime:
+    """Date de fin réelle pour l'heure « h h minute » lue sur la page (format 12 h)."""
+    hours = {h % 12, h % 12 + 12} if h <= 12 else {h}  # 13h–23h : déjà sur 24 h
+    today = now.replace(minute=minute, second=0, microsecond=0)
+    candidates = sorted(
+        today.replace(hour=hh) + timedelta(days=d) for hh in hours for d in (-1, 0, 1)
+    )
+    for at in candidates:
+        if now - GRACE <= at < now - GRACE + WINDOW:
+            return at
+    # Heure sur 24 h hors fenêtre (ex. 15h lu à 2h) : la plus proche de maintenant.
+    return min(candidates, key=lambda at: abs(at - now))
+
+
 def parse(html: str, now: datetime | None = None) -> list[dict]:
     """Machines trouvées dans la page. Lève ValueError si la page n'a pas la forme attendue."""
     now = timezone.localtime(now or timezone.now())
@@ -99,11 +116,7 @@ def parse(html: str, now: datetime | None = None) -> list[dict]:
             state = "running"
             m = END_RE.search(text)
             if m and int(m[1]) < 24 and int(m[2]) < 60:
-                at = now.replace(hour=int(m[1]), minute=int(m[2]), second=0, microsecond=0)
-                if at - now > MAX_AHEAD:  # 23h50 lu à 0h10 : c'était hier
-                    at -= timedelta(days=1)
-                elif now - at > timedelta(days=1) - MAX_AHEAD:  # 0h20 lu à 23h40 : demain
-                    at += timedelta(days=1)
+                at = end_time(int(m[1]), int(m[2]), now)
                 end = at.strftime("%H:%M")
                 end_passed = at < now
         elif "disponible" in text or "libre" in text:

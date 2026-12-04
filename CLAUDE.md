@@ -141,16 +141,17 @@ Kinapp lit cette page : `GET /api/machines` (`backend/machines/status.py`, app `
   minute quand l'onglet est visible.
 - Parsing tolérant (`html.parser`, sans dépendance) : une `div` de classe `column` (pas
   la grille) = une machine ; nom = premier texte ; état par mots-clés (« disponible »,
-  « en cours »/« terminera », « ne peut » → `unknown`) ; heure `8h53` → `end` « 08:53 »
-  rattachée au bon jour (± minuit), `end_passed` si dépassée.
+  « en cours »/« terminera », « ne peut » → `unknown`).
+- Heure de fin : le site l'écrit **sur 12 h sans AM/PM** (« 8h59 » vu à 20h40 = 20h59,
+  trouvé par Rézal, vérifié sur la vraie page). `status.end_time` prend h ou h + 12, la
+  veille, le jour même ou le lendemain, dans la fenêtre [maintenant − 1 h, maintenant
+  + 11 h[ ; `end` = « HH:MM » sur 24 h, `end_passed` si la fin est passée (moins d'1 h).
 - Échec réseau, HTTP ≠ 200, ou aucune machine reconnue → 200 avec `available = false`
   et `reason` (`unreachable` / `not_configured`), jamais d'erreur.
 
 **Dépendance au HTML du site** : si la page change (textes, classes `column`), l'onglet
 passe en « indisponible ». Les tests (`machines/tests.py`) utilisent une copie fictive de
-la page. Constat du 2026-12-04 au soir : les heures de fin affichées par le site semblent
-fausses (8h53 puis 8h59 vues à 20 h, deux machines « en cours ») ; Kinapp affiche alors
-« devait finir vers 8h59, sans doute terminée ».
+la page.
 
 Reste à faire : trouver la vraie source de données (capteur, BDD, fichier lu par le PHP)
 avec le collègue de Rézal qui a accès à la VM machines, puis la lire directement à la

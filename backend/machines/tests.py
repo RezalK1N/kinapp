@@ -60,17 +60,28 @@ class ParseTests(TestCase):
         self.assertEqual(c["name"], "Machine à laver C")
         self.assertEqual((dryer["kind"], dryer["state"]), ("dryer", "unknown"))
 
-    def test_heure_de_fin_depassee(self):
-        a = status.parse(PAGE.format(end="8h53"), now=at(20, 17))[0]
-        self.assertEqual((a["end"], a["end_passed"]), ("08:53", True))
+    def test_heures_sur_12_h(self):
+        # Vu sur la vraie page le 2026-12-04 à 20h40 : 8h59 et 9h16 = 20h59 et 21h16.
+        a = status.parse(PAGE.format(end="8h59"), now=at(20, 40))[0]
+        self.assertEqual((a["end"], a["end_passed"]), ("20:59", False))
+        a = status.parse(PAGE.format(end="9h16"), now=at(20, 40))[0]
+        self.assertEqual(a["end"], "21:16")
+        a = status.parse(PAGE.format(end="10h30"), now=at(9, 0))[0]
+        self.assertEqual(a["end"], "10:30")  # le matin, c'est bien le matin
 
-    def test_fin_apres_minuit_vue_la_veille(self):
-        a = status.parse(PAGE.format(end="0h20"), now=at(23, 40))[0]
-        self.assertEqual((a["end"], a["end_passed"]), ("00:20", False))
+    def test_midi_et_minuit(self):
+        self.assertEqual(status.parse(PAGE.format(end="12h20"), now=at(11, 50))[0]["end"], "12:20")
+        self.assertEqual(status.parse(PAGE.format(end="12h20"), now=at(23, 50))[0]["end"], "00:20")
+        self.assertEqual(status.parse(PAGE.format(end="0h20"), now=at(23, 40))[0]["end"], "00:20")
 
-    def test_fin_juste_avant_minuit_vue_apres(self):
-        a = status.parse(PAGE.format(end="23h50"), now=at(0, 10))[0]
-        self.assertTrue(a["end_passed"])
+    def test_fin_juste_passee(self):
+        a = status.parse(PAGE.format(end="8h50"), now=at(21, 10))[0]
+        self.assertEqual((a["end"], a["end_passed"]), ("20:50", True))
+        a = status.parse(PAGE.format(end="11h50"), now=at(0, 10))[0]  # 23h50 la veille
+        self.assertEqual((a["end"], a["end_passed"]), ("23:50", True))
+
+    def test_heure_sur_24_h(self):
+        self.assertEqual(status.parse(PAGE.format(end="21h15"), now=at(20, 30))[0]["end"], "21:15")
 
     def test_heure_illisible(self):
         a = status.parse(PAGE.format(end="bientôt"), now=at(12, 0))[0]
