@@ -15,7 +15,7 @@ débucquage dans Kinapp pour l'instant : ce sera réservé plus tard à un group
 ## Branchement
 
 ```
-KFET_DATABASE_URL=mysql://kinapp_ro:…@172.20.0.7:3306/GestionKIN
+KFET_DATABASE_URL=mysql://kinapp_ro:…@10.77.46.14:3306/GestionKIN
 ```
 
 MySQL 5.5 en latin1, dates en timestamps Unix. Kinapp s'y connecte en PyMySQL (Django
