@@ -28,7 +28,7 @@ CONF = {
 def vm_answer(status=200, **data):
     r = mock.Mock(status_code=status)
     r.json.return_value = {"ok": True, "redirect_url": "https://www.helloasso.com/checkout/abc",
-                           "checkout_intent_id": 456, "payer_prefilled": True} | data
+                           "checkout_intent_id": 456, "order_ref": 789, "payer_prefilled": True} | data
     return r
 
 
@@ -94,20 +94,22 @@ class RechargeTests(TestCase):
         self.assertEqual(sent["request_id"], rid)
         self.assertEqual(sent["amount_cents"], 2050)
         self.assertEqual(sent["kfet_user_id"], 10)
-        self.assertEqual(sent["tel_normalized"], "0611223344")
+        self.assertNotIn("tel", sent)  # la VM retrouve le PG par son id, plus par téléphone
         self.assertEqual(sent["payer"], {"firstName": "Jean", "lastName": "Dupont", "email": "j@x.fr"})
         self.assertEqual(sent["return_url"], f"https://kinapp.test/recharger/retour/{rid}")
         self.assertEqual(sent["back_url"], f"https://kinapp.test/recharger/annule/{rid}")
         req = RechargeRequest.objects.get(pk=rid)
-        self.assertEqual((req.status, req.checkout_intent_id, req.payer_prefilled, req.amount_cents),
-                         (RechargeRequest.REDIRECTED, "456", True, 2050))
+        self.assertEqual((req.status, req.checkout_intent_id, req.order_ref, req.payer_prefilled, req.amount_cents),
+                         (RechargeRequest.REDIRECTED, "456", 789, True, 2050))
         self.assertEqual(req.kfet_label, "Zgeg 42 46-224")
 
     def test_someone_else_can_be_recharged(self):
-        with mock.patch.object(requests, "post", return_value=vm_answer()) as post:
-            r = self.post(kfet_user_id=11)
-        self.assertEqual(r.status_code, 201)
-        self.assertEqual(json.loads(post.call_args.kwargs["data"])["tel_normalized"], "0700000046")
+        # 12 et 13 ont le même téléphone : sans importance, le PG est désigné par son id.
+        for kid in (11, 12):
+            with mock.patch.object(requests, "post", return_value=vm_answer()) as post:
+                r = self.post(kfet_user_id=kid)
+            self.assertEqual(r.status_code, 201)
+            self.assertEqual(json.loads(post.call_args.kwargs["data"])["kfet_user_id"], kid)
 
     def test_refuses_non_helloasso_redirect(self):
         for url in ["https://evil.example/helloasso.com", "http://www.helloasso.com/x", "https://helloasso.com.evil.fr/"]:
@@ -132,9 +134,6 @@ class RechargeTests(TestCase):
             self.assertEqual(self.post(kfet_user_id="x").status_code, 400)
             self.assertEqual(self.post(kfet_user_id=14).status_code, 400)   # fiche supprimée
             self.assertEqual(self.post(kfet_user_id=999).status_code, 400)  # inconnue
-            r = self.post(kfet_user_id=12)  # numéro partagé avec la fiche 13
-            self.assertEqual(r.status_code, 400)
-            self.assertIn("téléphone unique", r.json()["detail"])
         post.assert_not_called()
 
     def test_rate_limit(self):

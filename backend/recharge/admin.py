@@ -7,9 +7,9 @@ from .models import RechargeRequest
 class RechargeRequestAdmin(admin.ModelAdmin):
     """Suivi des demandes faites depuis Kinapp (lecture seule : le vrai crédit est dans la Kfet)."""
 
-    list_display = ("created_at", "user", "kfet_label", "euros", "status", "payer_prefilled", "checkout_intent_id")
+    list_display = ("created_at", "user", "kfet_label", "euros", "status", "payer_prefilled", "order_ref", "checkout_intent_id")
     list_filter = ("status", "payer_prefilled")
-    search_fields = ("user__username", "kfet_label", "checkout_intent_id")
+    search_fields = ("user__username", "kfet_label", "checkout_intent_id", "order_ref")
     readonly_fields = [f.name for f in RechargeRequest._meta.fields]
 
     @admin.display(description="montant")

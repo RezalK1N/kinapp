@@ -20,7 +20,6 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--kfet-id", type=int, default=0)
-        parser.add_argument("--tel", default="0600000000")
         parser.add_argument("--amount", default="1")
         parser.add_argument("--first-name", default="Test")
         parser.add_argument("--last-name", default="Kinapp")
@@ -32,8 +31,7 @@ class Command(BaseCommand):
         base = (settings.HELLOASSO_RECHARGE["PUBLIC_URL"] or "https://kinapp.invalid").rstrip("/")
         rid = str(uuid.uuid4())
         payload = {
-            "dry_run": True, "request_id": rid, "kfet_user_id": o["kfet_id"], "tel": o["tel"],
-            "tel_normalized": o["tel"], "amount_cents": round(float(o["amount"]) * 100), "label": "Test Kinapp",
+            "dry_run": True, "request_id": rid, "kfet_user_id": o["kfet_id"] or 1, "amount_cents": round(float(o["amount"]) * 100), "label": "Test Kinapp",
             "payer": {"firstName": o["first_name"], "lastName": o["last_name"], "email": o["email"]},
             "return_url": f"{base}/recharger/retour/{rid}", "back_url": f"{base}/recharger/annule/{rid}",
             "error_url": f"{base}/recharger/erreur/{rid}",

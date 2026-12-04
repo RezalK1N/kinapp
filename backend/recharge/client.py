@@ -7,13 +7,15 @@ Contrat (version 1), décrit aussi dans `docs/recharge.md` :
     X-Kinapp-Signature: sha256=<hex HMAC-SHA256(secret, "<timestamp>.<corps brut>")>
     Content-Type: application/json
 
-    {"v": 1, "request_id": "<uuid>", "kfet_user_id": 123, "tel": "<blairal tel quel>",
-     "tel_normalized": "06…", "amount_cents": 2000, "label": "Bucque 46-224",
+    {"v": 1, "request_id": "<uuid>", "kfet_user_id": 123, "amount_cents": 2000, "label": "Bucque 46-224",
      "payer": {"firstName": "…", "lastName": "…", "email": "…"},
      "return_url": "https://…", "back_url": "https://…", "error_url": "https://…"}
 
     -> 200 {"ok": true, "redirect_url": "https://www.helloasso.com/…", "checkout_intent_id": 456,
-            "payer_prefilled": true}
+            "order_ref": 789, "payer_prefilled": true}
+
+La VM fait comme qrcode_verif.php : ligne « en attente » dans consos_lydia (order_ref),
+checkout HelloAsso avec metadata.order_ref ; le webhook existant crédite ensuite.
     -> 4xx/5xx {"ok": false, "error": "…"}
 
 Le secret partagé n'est que dans le `.env` de Kinapp et dans la config de la VM.

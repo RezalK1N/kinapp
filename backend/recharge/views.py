@@ -16,7 +16,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from kfet import db, stats
-from kfet.linking import Matcher, kfet_id_for, norm_phone
+from kfet.linking import kfet_id_for
 
 from . import client
 from .models import RechargeRequest
@@ -45,8 +45,7 @@ def fiche_label(f) -> str:
 
 
 def _fiche(kid):
-    rows = db.fetch("SELECT id, bucque, fams, proms, nom, prenom, credit, blairal FROM users WHERE id = %s AND deleted = 0",
-                    [kid])
+    rows = db.fetch("SELECT id, bucque, fams, proms, nom, prenom, credit FROM users WHERE id = %s AND deleted = 0", [kid])
     return rows[0] if rows else None
 
 
@@ -114,23 +113,16 @@ def recharge(request):
 
     try:
         f = _fiche(kid)
-        if not f:
-            return Response({"detail": "Fiche Kfet introuvable."}, status=400)
-        # La VM retrouve le PG par son téléphone (comme hello.rezal.fr) : on refuse un numéro
-        # absent ou partagé par plusieurs fiches, pour ne jamais créditer le mauvais PG.
-        tel = norm_phone(f["blairal"])
-        if not tel or len(Matcher().by_phone.get(tel, [])) != 1:
-            return Response({"detail": "Ce compte Kfet n'a pas de numéro de téléphone unique : la recharge en ligne "
-                                       "ne peut pas le retrouver à coup sûr. Passe voir un ZiKfet."}, status=400)
     except db.KfetUnavailable:
         return Response({"detail": "La Kfet est injoignable pour l'instant."}, status=503)
+    if not f:
+        return Response({"detail": "Fiche Kfet introuvable."}, status=400)
 
     r = RechargeRequest.objects.create(user=request.user, kfet_user_id=kid, kfet_label=fiche_label(f)[:200],
                                        amount_cents=cents)
     base = _base_url(request)
     payload = {
-        "request_id": str(r.id), "kfet_user_id": kid, "tel": str(f["blairal"] or "").strip(), "tel_normalized": tel,
-        "amount_cents": cents, "label": r.kfet_label, "payer": _payer(request.user),
+        "request_id": str(r.id), "kfet_user_id": kid, "amount_cents": cents, "label": r.kfet_label, "payer": _payer(request.user),
         "return_url": f"{base}/recharger/retour/{r.id}",
         "back_url": f"{base}/recharger/annule/{r.id}",
         "error_url": f"{base}/recharger/erreur/{r.id}",
@@ -146,7 +138,8 @@ def recharge(request):
     r.status = RechargeRequest.REDIRECTED
     r.checkout_intent_id = str(data.get("checkout_intent_id") or "")[:40]
     r.payer_prefilled = data.get("payer_prefilled")
-    r.save(update_fields=["status", "checkout_intent_id", "payer_prefilled"])
+    r.order_ref = data.get("order_ref") if isinstance(data.get("order_ref"), int) else None
+    r.save(update_fields=["status", "checkout_intent_id", "payer_prefilled", "order_ref"])
     return Response({"id": str(r.id), "redirect_url": data["redirect_url"]}, status=status.HTTP_201_CREATED)
 
 

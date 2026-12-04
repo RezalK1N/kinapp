@@ -24,6 +24,8 @@ class RechargeRequest(models.Model):
     amount_cents = models.PositiveIntegerField("montant (centimes)")
     status = models.CharField("état", max_length=12, choices=STATUSES, default=CREATED)
     checkout_intent_id = models.CharField("checkout HelloAsso", max_length=40, blank=True)
+    order_ref = models.PositiveIntegerField("ligne consos_lydia", null=True, blank=True,
+                                            help_text="Ligne « en attente » créée par la VM, envoyée à HelloAsso.")
     payer_prefilled = models.BooleanField("payeur prérempli", null=True)
     kfet_conso_id = models.PositiveIntegerField("ligne Kfet du crédit", null=True, blank=True,
                                                 help_text="consos.id du crédit vu dans la Kfet.")

@@ -3,13 +3,17 @@
  * Kinapp -> HelloAsso : crée un paiement (checkout) prérempli pour une recharge Kfet.
  *
  * Fichier NOUVEAU et isolé, posé à côté du site hello.rezal.fr sans rien y changer.
- * Il ne crédite rien : le crédit reste fait par le webhook existant de la VM, qui
- * reçoit la notification HelloAsso comme pour un paiement lancé depuis qrcode.php.
- * Il n'écrit ni dans la Kfet ni ailleurs (sauf son propre journal et le cache du jeton).
+ * Il fait exactement ce que fait qrcode/qrcode_verif.php (ligne « en attente » dans
+ * consos_lydia, checkout HelloAsso avec metadata.order_ref = son id), avec en plus :
+ * le payeur prérempli, des URL de retour vers Kinapp, et le PG désigné par son id Kfet.
+ * Le crédit reste fait par le webhook existant (webhook_helloasso.php), inchangé.
  *
  * Appelé seulement par le backend Kinapp, par le VPN, avec une signature HMAC
- * (contrat dans docs/recharge.md du repo Kinapp). Config hors du site :
+ * (contrat dans docs/recharge.md du repo Kinapp). Config propre hors du site :
  * /etc/kinapp-recharge/config.php (modèle : deploy/helloasso/etc/config.example.php).
+ * Identifiants HelloAsso et BDD : ceux du site, lus dans son config.php (non modifié).
+ * Seule écriture : la ligne « en attente » de consos_lydia, comme qrcode_verif.php
+ * (aucune en dry_run ni en sandbox).
  */
 
 declare(strict_types=1);
@@ -44,20 +48,18 @@ function journal(array $cfg, array $line): void
 }
 
 /** Appel HTTP (curl) ; renvoie [code HTTP, corps décodé ou null]. */
-function http(string $method, string $url, array $headers, ?string $body, int $timeout = 15): array
+function http(string $url, array $headers, string $body): array
 {
     $ch = curl_init($url);
     curl_setopt_array($ch, [
-        CURLOPT_CUSTOMREQUEST => $method,
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => $body,
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HTTPHEADER => $headers,
-        CURLOPT_TIMEOUT => $timeout,
+        CURLOPT_TIMEOUT => 15,
         CURLOPT_CONNECTTIMEOUT => 5,
         CURLOPT_FOLLOWLOCATION => false,
     ]);
-    if ($body !== null) {
-        curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
-    }
     $raw = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     curl_close($ch);
@@ -66,39 +68,6 @@ function http(string $method, string $url, array $headers, ?string $body, int $t
     }
     $data = json_decode($raw, true);
     return [$code, is_array($data) ? $data : null];
-}
-
-/** Jeton OAuth2 HelloAsso (client credentials), gardé en cache jusqu'à 1 min avant expiration. */
-function helloasso_token(array $cfg): ?string
-{
-    $cache = $cfg['token_cache'] ?? '';
-    if ($cache && is_readable($cache)) {
-        $c = json_decode((string) file_get_contents($cache), true);
-        if (is_array($c) && ($c['expires_at'] ?? 0) > time() + 60 && !empty($c['access_token'])) {
-            return $c['access_token'];
-        }
-    }
-    [$code, $data] = http('POST', rtrim($cfg['helloasso_api'], '/') . '/oauth2/token',
-        ['Content-Type: application/x-www-form-urlencoded'],
-        http_build_query([
-            'grant_type' => 'client_credentials',
-            'client_id' => $cfg['helloasso_client_id'],
-            'client_secret' => $cfg['helloasso_client_secret'],
-        ]));
-    if ($code !== 200 || empty($data['access_token'])) {
-        return null;
-    }
-    if ($cache) {
-        $tmp = $cache . '.' . getmypid();
-        if (@file_put_contents($tmp, json_encode([
-            'access_token' => $data['access_token'],
-            'expires_at' => time() + (int) ($data['expires_in'] ?? 1800),
-        ])) !== false) {
-            @chmod($tmp, 0600);
-            @rename($tmp, $cache);
-        }
-    }
-    return $data['access_token'];
 }
 
 /** Coupe à $max caractères (mbstring si présent, sinon octets). */
@@ -137,7 +106,14 @@ function url_allowed(string $url, array $prefixes): bool
     return false;
 }
 
+/** Même conversion que qrcode_verif.php (BDD Kfet en latin1 -> UTF-8 pour HelloAsso). */
+function latin1_to_utf8(string $s): string
+{
+    return function_exists('mb_convert_encoding') ? mb_convert_encoding($s, 'UTF-8', 'ISO-8859-1') : utf8_encode($s);
+}
+
 // ---------------------------------------------------------------------------------------
+// 1. Contrôles : config, IP, signature, contenu. Rien n'est écrit avant d'avoir tout vérifié.
 
 if (!is_readable(KINAPP_CONFIG)) {
     fail(503, 'not_configured');
@@ -178,7 +154,8 @@ $rid = (string) ($req['request_id'] ?? '');
 if (!preg_match('/^[0-9a-f-]{36}$/', $rid)) {
     fail(400, 'request_id');
 }
-if (!is_int($req['kfet_user_id'] ?? null) || !preg_match('/^0\d{9}$/', (string) ($req['tel_normalized'] ?? ''))) {
+$kid = $req['kfet_user_id'] ?? null;
+if (!is_int($kid) || $kid <= 0) {
     fail(400, 'account');
 }
 foreach (['return_url', 'back_url', 'error_url'] as $k) {
@@ -186,34 +163,104 @@ foreach (['return_url', 'back_url', 'error_url'] as $k) {
         fail(400, $k);
     }
 }
+$payer = build_payer(is_array($req['payer'] ?? null) ? $req['payer'] : []);
+$montant = number_format($cents / 100, 2, '.', '');
+$log = ['request_id' => $rid, 'kfet_user_id' => $kid, 'amount_cents' => $cents];
 
+// Test de bout en bout sans BDD ni HelloAsso : renvoie ce qui serait envoyé (aucun secret).
+if (!empty($cfg['dry_run']) || !empty($req['dry_run'])) {
+    journal($cfg, $log + ['result' => 'dry_run']);
+    reply(200, ['ok' => false, 'error' => 'dry_run', 'checkout' => [
+        'totalAmount' => $cents, 'initialAmount' => $cents, 'itemName' => 'Rechargement Kfet (<bucque>)',
+        'backUrl' => $req['back_url'], 'errorUrl' => $req['error_url'], 'returnUrl' => $req['return_url'],
+        'containsDonation' => true, 'metadata' => ['order_ref' => '<id consos_lydia>'], 'payer' => $payer,
+    ]]);
+}
+
+// ---------------------------------------------------------------------------------------
+// 2. Mode sandbox (test du préremplissage) : compte HelloAsso de test, AUCUNE écriture en
+//    BDD Kfet (order_ref = 0, le webhook de prod n'est jamais appelé par la sandbox).
+
+if (!empty($cfg['sandbox'])) {
+    $sb = $cfg['sandbox'];
+    $ha_client_id = $sb['client_id'];
+    $ha_client_secret = $sb['client_secret'];
+    $ha_api_url = 'https://api.helloasso-sandbox.com/v5';
+    $ha_orga_slug = $sb['orga_slug'];
+    $token_url = 'https://api.helloasso-sandbox.com/oauth2/token';
+    $user = ['bucque' => 'TEST KINAPP'];
+    $order_ref = 0;
+    $log['sandbox'] = true;
+} else {
+    // 3. Config du site (BDD Kfet + identifiants HelloAsso), la même que qrcode_verif.php.
+    //    Fournit $conn (mysqli), $ha_client_id, $ha_client_secret, $ha_api_url, $ha_orga_slug.
+    ini_set('display_errors', '0');
+    ob_start(); // le config.php du site ne doit rien ajouter à notre réponse JSON
+    require_once $cfg['site_config'];
+    ob_end_clean();
+    foreach (['ha_client_id', 'ha_client_secret', 'ha_api_url', 'ha_orga_slug'] as $v) {
+        if (empty($$v)) {
+            journal($cfg, $log + ['result' => 'site_config_' . $v]);
+            fail(503, 'site_config');
+        }
+    }
+    if (!isset($conn) || !($conn instanceof mysqli)) {
+        fail(503, 'site_db');
+    }
+    $token_url = 'https://api.helloasso.com/oauth2/token'; // comme qrcode_verif.php
+
+    // Le PG à créditer, par son id Kfet (pas de recherche par téléphone).
+    $st = $conn->prepare('SELECT id, bucque FROM users WHERE id = ? AND deleted = 0');
+    $st->bind_param('i', $kid);
+    $st->execute();
+    $user = $st->get_result()->fetch_assoc();
+    $st->close();
+    if (!$user) {
+        journal($cfg, $log + ['result' => 'unknown_account']);
+        fail(400, 'account');
+    }
+}
+
+// 4. Jeton HelloAsso (avant d'écrire quoi que ce soit en BDD).
+[$code, $auth] = http($token_url, ['Content-Type: application/x-www-form-urlencoded'],
+    http_build_query(['grant_type' => 'client_credentials', 'client_id' => $ha_client_id,
+        'client_secret' => $ha_client_secret]));
+if (empty($auth['access_token'])) {
+    journal($cfg, $log + ['result' => 'token_' . $code]);
+    fail(502, 'helloasso_token');
+}
+
+// 5. Ligne « en attente » dans consos_lydia, exactement comme qrcode_verif.php : c'est
+//    elle que le webhook retrouve grâce à metadata.order_ref pour créditer le PG.
+if (empty($cfg['sandbox'])) {
+    $neg = -1 * (float) $montant;
+    $now = time();
+    $uid = (int) $user['id'];
+    $st = $conn->prepare('INSERT INTO `consos_lydia`(montant, users_id, date) VALUES (?, ?, ?)');
+    $st->bind_param('dii', $neg, $uid, $now);
+    if (!$st->execute()) {
+        journal($cfg, $log + ['result' => 'db_insert']);
+        fail(503, 'site_db');
+    }
+    $order_ref = (int) $conn->insert_id;
+    $st->close();
+    $conn->close();
+}
+$log['order_ref'] = $order_ref;
+
+// 6. Checkout HelloAsso : mêmes champs que qrcode_verif.php + payer + retours Kinapp.
 $checkout = [
     'totalAmount' => $cents,
     'initialAmount' => $cents,
-    'itemName' => cut(($cfg['item_name'])($req), 250),
+    'itemName' => cut(latin1_to_utf8('Rechargement Kfet (' . $user['bucque'] . ')'), 250),
     'backUrl' => $req['back_url'],
     'errorUrl' => $req['error_url'],
     'returnUrl' => $req['return_url'],
-    'containsDonation' => false,
-    'metadata' => ($cfg['metadata'])($req),
+    'containsDonation' => true,
+    'metadata' => ['order_ref' => (string) $order_ref],
 ];
-$payer = build_payer(is_array($req['payer'] ?? null) ? $req['payer'] : []);
-$log = ['request_id' => $rid, 'kfet_user_id' => $req['kfet_user_id'], 'amount_cents' => $cents];
-
-// Test de bout en bout sans HelloAsso : renvoie ce qui serait envoyé (aucun secret dedans).
-if (!empty($cfg['dry_run']) || !empty($req['dry_run'])) {
-    journal($cfg, $log + ['result' => 'dry_run']);
-    reply(200, ['ok' => false, 'error' => 'dry_run', 'checkout' => $checkout + ['payer' => $payer]]);
-}
-
-$token = helloasso_token($cfg);
-if ($token === null) {
-    journal($cfg, $log + ['result' => 'token_error']);
-    fail(502, 'helloasso_token');
-}
-$url = rtrim($cfg['helloasso_api'], '/') . '/v5/organizations/' . rawurlencode($cfg['organization_slug'])
-    . '/checkout-intents';
-$headers = ['Content-Type: application/json', 'Authorization: Bearer ' . $token];
+$url = $ha_api_url . '/organizations/' . $ha_orga_slug . '/checkout-intents';
+$headers = ['Authorization: Bearer ' . $auth['access_token'], 'Content-Type: application/json'];
 
 // Payer complet ; si HelloAsso le refuse (400, ex. nom jugé invalide), mail seul, puis
 // sans payer : la recharge doit marcher même si le préremplissage échoue.
@@ -227,22 +274,24 @@ if (isset($payer['email']) && count($payer) > 1) {
 $attempts['none'] = null;
 
 foreach ($attempts as $level => $p) {
-    $bodyOut = $checkout + ($p ? ['payer' => $p] : []);
-    [$code, $data] = http('POST', $url, $headers, json_encode($bodyOut, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    $out = $checkout + ($p ? ['payer' => $p] : []);
+    [$code, $data] = http($url, $headers, (string) json_encode($out, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
     if (($code === 200 || $code === 201) && !empty($data['redirectUrl'])) {
         journal($cfg, $log + ['result' => 'ok', 'checkout_intent_id' => $data['id'] ?? null, 'payer' => $level]);
         reply(200, [
             'ok' => true,
             'redirect_url' => $data['redirectUrl'],
             'checkout_intent_id' => $data['id'] ?? null,
+            'order_ref' => $order_ref,
             'payer_prefilled' => $level === 'full',
             'payer_level' => $level,
         ]);
     }
     journal($cfg, $log + ['result' => 'helloasso_' . $code, 'payer' => $level,
-        'detail' => cut(json_encode($data['errors'] ?? $data['message'] ?? null) ?: '', 300)]);
+        'detail' => cut((string) json_encode($data['errors'] ?? $data['message'] ?? null), 300)]);
     if ($code !== 400) {
         break; // 401/403/409/5xx : réessayer sans payer ne changerait rien
     }
 }
+// La ligne « en attente » reste dans consos_lydia, comme quand qrcode_verif.php échoue.
 fail(502, 'helloasso_checkout');
