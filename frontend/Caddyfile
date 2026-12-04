@@ -1,6 +1,15 @@
 # Sert le front (fichiers statiques) et renvoie /api, /admin et /static vers Django.
-# SITE_ADDRESS = ":80" derrière un reverse proxy existant, ou "kinapp.rezal.fr" pour
-# que Caddy gère lui-même le HTTPS (Let's Encrypt).
+# SITE_ADDRESS = ":80" derrière un reverse proxy qui termine le HTTPS (cas prévu), ou
+# le nom de domaine pour que Caddy gère lui-même le HTTPS (Let's Encrypt).
+# TRUSTED_PROXIES = adresses du reverse proxy amont, dont on croit les en-têtes
+# X-Forwarded-For / X-Forwarded-Proto (sinon Django croirait la requête en http et
+# refuserait les formulaires). Par défaut : les plages privées (10/8, 172.16/12, 192.168/16…).
+{
+	servers {
+		trusted_proxies static {$TRUSTED_PROXIES:private_ranges}
+	}
+}
+
 {$SITE_ADDRESS::80} {
 	encode gzip zstd
 
@@ -20,8 +29,9 @@
 
 	handle {
 		root * /srv
-		@sw path /sw.js /registerSW.js /manifest.webmanifest
-		header @sw Cache-Control "no-cache"
+		# Tout sauf /assets (noms hachés) est revalidé : une mise à jour arrive tout de suite.
+		@fresh not path /assets/*
+		header @fresh Cache-Control "no-cache"
 		@assets path /assets/*
 		header @assets Cache-Control "public, max-age=31536000, immutable"
 		try_files {path} /index.html
@@ -30,7 +40,9 @@
 
 	header {
 		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
 		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		-Server
 	}
 }

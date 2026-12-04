@@ -248,3 +248,41 @@ Minimum RGPD, **à faire relire par le bureau** (pas un avis juridique). Registr
   toujours la personne, et « masquer mon numéro » est effacé avec le profil (dit à l'écran).
 - Conservation : `manage.py purge_profils [--dry-run] [--days N]` supprime les profils
   sans connexion depuis `KINAPP_RETENTION_DAYS` (365) ; à mettre en cron en prod.
+
+## Mise en prod en Docker (2026-12-04)
+
+Guide pas à pas : `docs/deploiement.md` (VM Proxmox, Docker, nginx/Caddy + Let's Encrypt,
+vérifications, sauvegarde, mise à jour, retour arrière). Config uniquement par `.env`,
+modèle neutre `.env.production.example` (IP en 192.0.2.x, `example.org`).
+- `docker-compose.yml` (projet `kinapp`) : `db` (postgres:17, réseau `internal` sans
+  sortie), `migrate` (one-shot, l'API attend `service_completed_successfully`), `api`
+  (gunicorn, `backend/docker/gunicorn.conf.py`), `jobs` (`backend/docker/jobs.py` :
+  kfet_stats chaque heure si la Kfet est branchée, purge_profils chaque jour), `web`
+  (Caddy, seul exposé). Logs json-file 5 × 10 Mo, `restart: unless-stopped`, healthchecks
+  (`/api/health` pour l'API, admin Caddy :2019 pour le web).
+- Images multi-stage : `backend/Dockerfile` (venv construit à part depuis
+  `requirements.lock`, versions exactes ; régénérer le lock après un changement de
+  `requirements.txt`), `frontend/Dockerfile` (build Vite puis Caddy, `caddy validate`).
+  Point d'entrée `backend/docker/entrypoint.sh` : `serve` / `migrate` / `jobs` / commande.
+  Migrations jamais lancées par `serve` sauf `KINAPP_MIGRATE_ON_START=1`.
+- Images nommées `${KINAPP_IMAGE_API}:${KINAPP_TAG}` : retour arrière = ancien tag.
+- Derrière le reverse proxy de la rez : `SITE_ADDRESS=:80` et `TRUSTED_PROXIES` = IP du
+  proxy (sinon Caddy n'en croit pas `X-Forwarded-Proto` et Django refuse le CSRF).
+- Django prod : `DJANGO_CSRF_TRUSTED_ORIGINS` vide = `https://<ALLOWED_HOSTS>` ;
+  `SECURE_SSL_REDIRECT` (défaut off, fait par le proxy), `DJANGO_HSTS_SECONDS` (défaut 0),
+  `X_FRAME_OPTIONS = DENY`, `CONN_MAX_AGE` 60 s, statiques whitenoise compressés.
+  `GET /api/health` (sans connexion) ne teste que la base Kinapp.
+- Sauvegardes : `deploy/kinapp/backup.sh` (pg_dump custom + tar des media, rotation
+  `BACKUP_KEEP_DAYS`), `deploy/kinapp/restore.sh` (sauvegarde de sécurité puis
+  remplacement, confirmation « restaurer »).
+- CI `.github/workflows/images.yml` : `docker compose config`, démarrage complet de la
+  pile avec l'exemple de `.env` (health, front, manifest, statiques, cookie Secure,
+  `check --deploy`), build des deux images ; push sur GHCR pour `main` et `v*`.
+
+Pas testé sur le PC de dev (pas d'accès au démon Docker, pas de plugin compose) : build
+des images, `docker compose config`, démarrage réel. C'est la CI de la PR qui le vérifie.
+Testé en local : réglages de prod avec gunicorn (health, Host refusé, statiques, cookie
+CSRF Secure, CSRF accepté derrière https), `entrypoint.sh migrate`, boucle `jobs`.
+
+Reste à faire : créer la VM, remplir le `.env`, DNS + reverse proxy (Rézal), autoriser
+l'IP de la VM sur niki (pg_hba) et la Kfet (`GRANT … @'<IP VM>'`), cron de `backup.sh`.

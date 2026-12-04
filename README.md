@@ -17,7 +17,7 @@ réservée en grisé dans l'appli.
 | `backend/kfet/` | Onglet Kfet en lecture seule sur la BDD GestionKIN (voir `docs/kfet.md`). |
 | `backend/portal/` | Tuiles de la page Services (éditables dans `/admin`). |
 | `frontend/` | PWA React 19 + Vite + TypeScript. Interface en français. |
-| `docker-compose.yml` | Prod sur une VM Proxmox : Postgres + API (gunicorn) + Caddy (front + reverse proxy). |
+| `docker-compose.yml` | Prod sur une VM Proxmox : Postgres + migrations + API (gunicorn) + tâches périodiques + Caddy (front + reverse proxy). |
 | `docs/` | Branchement de niki et du LDAP. |
 
 ## Lancer en dev (sans Docker)
@@ -44,17 +44,14 @@ Tests : `cd backend && python manage.py test` et `cd frontend && npm run build`.
 
 ## Déployer sur la VM
 
+Guide pas à pas (VM, Docker, reverse proxy nginx ou Caddy, sauvegardes, mise à jour,
+retour arrière) : [docs/deploiement.md](docs/deploiement.md).
+
 ```bash
-cp .env.example .env    # remplir : secret Django, mot de passe Postgres, niki, LDAP
+cp .env.production.example .env && chmod 600 .env   # remplir
 docker compose up -d --build
 docker compose exec api python manage.py createsuperuser   # compte de secours pour /admin
 ```
-
-- Derrière le reverse proxy existant de la baie : laisser `SITE_ADDRESS=:80` et faire
-  pointer le proxy sur le port `HTTP_PORT` de la VM.
-- Sans reverse proxy : mettre `SITE_ADDRESS=kinapp.rezal.fr`, Caddy obtient le
-  certificat HTTPS tout seul (ports 80 et 443 ouverts).
-- Sauvegardes : les volumes Docker `pgdata` (BDD) et `media` (images des actus).
 
 ## Qui voit quoi
 

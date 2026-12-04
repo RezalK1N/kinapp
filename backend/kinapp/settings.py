@@ -21,7 +21,15 @@ if not TESTING:
 DEBUG = env.bool("DJANGO_DEBUG", default=True)
 SECRET_KEY = env("DJANGO_SECRET_KEY", default="dev-uniquement-a-changer-en-prod")
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
-CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=["http://localhost:4677"])
+# En prod, sans DJANGO_CSRF_TRUSTED_ORIGINS : https://<chaque nom de ALLOWED_HOSTS>.
+
+
+def default_csrf_origins(debug: bool, hosts: list[str]) -> list[str]:
+    return ["http://localhost:4677"] if debug else [f"https://{h}" for h in hosts if h and h[0] not in ".*"]
+
+
+# Variable absente ou vide = valeur par défaut.
+CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[]) or default_csrf_origins(DEBUG, ALLOWED_HOSTS)
 
 if not DEBUG and SECRET_KEY.startswith("dev-"):
     raise RuntimeError("DJANGO_SECRET_KEY doit être défini en production.")
@@ -73,6 +81,8 @@ TEMPLATES = [
 WSGI_APPLICATION = "kinapp.wsgi.application"
 
 DATABASES = {"default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}")}
+DATABASES["default"]["CONN_MAX_AGE"] = env.int("DB_CONN_MAX_AGE", default=60)
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 # BDD de niki, en lecture seule (NIKI_METHOD=db). Idéalement un utilisateur SQL avec
 # uniquement SELECT sur la table des comptes.
 if env("NIKI_DATABASE_URL", default=""):
@@ -87,7 +97,12 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "/static/"
-STATIC_ROOT = BASE_DIR / "staticfiles"
+STATIC_ROOT = Path(env("STATIC_ROOT", default=str(BASE_DIR / "staticfiles")))
+# Fichiers de l'admin servis par whitenoise, compressés au collectstatic (image Docker).
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "media")))
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -102,8 +117,16 @@ SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
+# Derrière un reverse proxy qui termine le HTTPS : il doit envoyer X-Forwarded-Proto
+# (Caddy du compose le relaie s'il fait confiance au proxy, voir TRUSTED_PROXIES).
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 USE_X_FORWARDED_HOST = True
+# La redirection http -> https est faite par le reverse proxy, pas par Django.
+SECURE_SSL_REDIRECT = env.bool("DJANGO_SSL_REDIRECT", default=False)
+# HSTS : à activer (ex. 31536000) une fois le HTTPS en place et vérifié.
+SECURE_HSTS_SECONDS = env.int("DJANGO_HSTS_SECONDS", default=0)
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
 
 # --- API ------------------------------------------------------------------
 REST_FRAMEWORK = {
@@ -243,9 +266,11 @@ KINAPP_LEGAL = {
     "UPDATED": env("KINAPP_LEGAL_UPDATED", default="4 décembre 2026"),
 }
 
+# Journaux sur la sortie standard : `docker compose logs` (rotation par Docker).
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "formatters": {"std": {"format": "%(asctime)s %(levelname)s %(name)s : %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "std"}},
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
 }
