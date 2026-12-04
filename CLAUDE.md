@@ -160,7 +160,13 @@ Kinapp lit cette page : `GET /api/machines` (`backend/machines/status.py`, app `
 passe en « indisponible ». Les tests (`machines/tests.py`) utilisent une copie fictive de
 la page.
 
-Reste à faire (optionnel) : lire `LavageKIN.transactions` directement (compte MySQL
-`kinapp_ro` en SELECT sur cette table, MySQL probablement limité à localhost : à vérifier)
-pour avoir la date exacte au lieu du HTML. Le service « Machines » (lien vers le site, migration `portal/0002`) existe
+C'est la borne de paiement : `~/prog/main.py` (écran LCD, clavier, relais) lit le QR
+Lydia, démarre la machine par relais et insère la ligne dans `transactions`. Les 40 min
+sont fixes : une machine arrêtée avant ou lancée sans paiement n'est pas vue. Petit bug
+du site sans effet pour Kinapp : la couleur d'en-tête de C suit l'état de B.
+
+Reste à faire (optionnel) : lire `LavageKIN.transactions` directement. MariaDB 10.5
+n'écoute que sur 127.0.0.1 (vérifié) : il faudrait l'ouvrir au réseau et créer un compte
+en SELECT, donc changer la prod. Le HTML donne la même information (heure à la minute
+près) : la lecture de la page suffit. Le service « Machines » (lien vers le site, migration `portal/0002`) existe
 toujours dans Services.
