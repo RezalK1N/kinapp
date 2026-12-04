@@ -56,17 +56,19 @@ Hygiène…). Groupés par catégorie, recherche sans accents, filtre catégorie
 30 j » tiré de `consos`. Cache 5 min. Par défaut seuls les produits « à la carte » sont
 envoyés ; `?all=1` ajoute les ~1100 anciens (la catégorie historique « CVIS »).
 
-Droits : `kinapp_ro` ne lit que `id, name, categorie_id` de `produits`. Les colonnes
-`prix`, `deleted` et `ref` existent mais sont refusées. `cvis.readable_columns()` teste
-`prix`/`deleted` (cache 10 min) : sans `deleted`, « à la carte » = vendu dans les
-`KFET_CVIS_ACTIVE_DAYS` (180) derniers jours ; sans `prix`, pas de prix. Le stock n'est
-dans aucune colonne de `produits` : table inconnue (le compte ne peut pas lister les
-tables qu'il ne lit pas). Le front sait déjà afficher stock, « Plus que N » (≤ 3) et
-« Rupture » (≤ 0, filtre « En rupture ») ; il manque seulement `STOCK_COLUMN` côté back.
+Stock = `produits.dispos` (trouvé dans le code du site, `ConsosController` le décrémente
+à chaque conso ; -1 = stock non suivi, renvoyé `null`). Pas de table de stock à part.
+Droits : `kinapp_ro` ne lit que `id, name, categorie_id` de `produits` ; `prix`, `deleted`,
+`dispos` (et `ref`) existent mais sont refusés tant que le GRANT n'est pas fait.
+`cvis.readable_columns()` teste ces colonnes (cache 10 min) et s'en passe si refusées :
+sans `deleted`, « à la carte » = vendu dans les `KFET_CVIS_ACTIVE_DAYS` (180) derniers
+jours. Front : « N en stock », « Plus que N » (≤ 3), « Rupture » (0, filtre dédié).
+`kinapp_ro` MySQL existe pour deux hôtes (PC de dev et VM de prod), pas en `'%'` : chaque
+GRANT est à faire pour les deux.
 
-Reste à faire : obtenir de Rézal `SHOW TABLES; SHOW CREATE TABLE produits;` (compte admin
-Kfet), puis le `GRANT SELECT` du stock + `GRANT SELECT (prix, deleted) ON
-GestionKIN.produits`, et brancher le stock dans `load_products()`.
+Reste à faire : GRANT `SELECT (prix, deleted, dispos)` sur `produits` (demandé à Rézal),
+puis vérifier sur les vraies données et aligner la liste sur l'action `carte` de
+`ProduitsController` (filtres exacts du site).
 
 ## Anciens PG et arbre généalogique (exploration du 2026-12-04)
 

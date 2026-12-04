@@ -1,7 +1,7 @@
 """Onglet C'vis : la carte des produits du C'vis, lue dans GestionKIN (lecture seule).
 
 Produits = `produits` dont la catégorie appartient à l'entité C'vis. Le compte
-`kinapp_ro` ne lit que certaines colonnes : prix, statut supprimé et stock sont
+`kinapp_ro` ne lit que certaines colonnes : prix, statut supprimé et stock (`dispos`) sont
 optionnels. On teste au démarrage (puis toutes les 10 min) quelles colonnes sont
 lisibles, et l'API dit au front ce qui manque, sans jamais contourner un droit.
 """
@@ -16,9 +16,8 @@ from . import db, stats
 from .views import kfet_view
 
 # Colonnes optionnelles de `produits` : clé API -> colonne GestionKIN.
-OPTIONAL = {"price": "prix", "deleted": "deleted"}
-# Stock : emplacement à confirmer côté GestionKIN (voir CLAUDE.md).
-STOCK_COLUMN = None
+# `dispos` = stock disponible, -1 = stock non suivi (décrémenté à chaque conso par le site).
+OPTIONAL = {"price": "prix", "deleted": "deleted", "stock": "dispos"}
 
 CACHE_KEY = "cvis:products"
 CACHE_TTL = 300
@@ -75,7 +74,7 @@ def load_products() -> dict:
             "name": (r["name"] or "").strip(),
             "category": (r["category"] or "").strip(),
             "price": stats.money(r["price"]) if "price" in cols and r["price"] is not None else None,
-            "stock": None,
+            "stock": int(r["stock"]) if "stock" in cols and r["stock"] is not None and r["stock"] >= 0 else None,
             "active": active,
             "sold_30d": int(s.get("sold_30d") or 0),
             "last_sale": datetime.fromtimestamp(last, tz=timezone.utc).isoformat() if last else None,
@@ -83,7 +82,7 @@ def load_products() -> dict:
     return {
         "products": products,
         "has_price": "price" in cols,
-        "has_stock": STOCK_COLUMN is not None,
+        "has_stock": "stock" in cols,
         "active_rule": "deleted" if "deleted" in cols else "sales",
         "active_days": settings.KFET["CVIS_ACTIVE_DAYS"],
     }

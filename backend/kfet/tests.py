@@ -233,6 +233,9 @@ class CvisTests(TestCase):
         with connection.cursor() as cur:
             cur.execute("ALTER TABLE produits ADD COLUMN prix decimal(10,2)")
             cur.execute("ALTER TABLE produits ADD COLUMN deleted integer DEFAULT 0")
+            cur.execute("ALTER TABLE produits ADD COLUMN dispos integer DEFAULT -1")
+            cur.execute("UPDATE produits SET dispos = 0 WHERE id = 5")
+            cur.execute("UPDATE produits SET dispos = 12 WHERE id = 2")
             cur.execute("UPDATE produits SET prix = 1.2 WHERE id = 2")
             cur.execute("UPDATE produits SET deleted = 1 WHERE id = 4")
         r = self.c.get("/api/cvis/products?all=1").json()
@@ -242,6 +245,10 @@ class CvisTests(TestCase):
         self.assertEqual(by["Chips"]["price"], "1.20")
         self.assertFalse(by["Savon"]["active"])
         self.assertTrue(by["Vieux truc"]["active"])
+        self.assertTrue(r["has_stock"])
+        self.assertEqual(by["Chips"]["stock"], 12)
+        self.assertEqual(by["Vieux truc"]["stock"], 0)
+        self.assertIsNone(by["Savon"]["stock"])  # -1 = stock non suivi
 
     def test_requires_login(self):
         self.assertIn(APIClient().get("/api/cvis/products").status_code, (401, 403))
