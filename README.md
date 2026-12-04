@@ -12,7 +12,7 @@ réservée en grisé dans l'appli.
 | Dossier | Quoi |
 | --- | --- |
 | `backend/` | API Django 5.2 (LTS) + Django REST Framework. Admin Django sur `/admin/`. |
-| `backend/accounts/` | Connexion : fournisseurs d'identité `mock` (dev) et `niki` (prod), rôles LDAP. |
+| `backend/accounts/` | Connexion : fournisseurs d'identité `mock` (dev) et `niki` (prod), rôles LDAP, annuaire. |
 | `backend/content/` | Actus et événements de l'agenda. |
 | `backend/portal/` | Tuiles de la page Services (éditables dans `/admin`). |
 | `frontend/` | PWA React 19 + Vite + TypeScript. Interface en français. |
@@ -60,6 +60,7 @@ docker compose exec api python manage.py createsuperuser   # compte de secours p
 | | Résident | Comm | Admin | ZiKfet / ZiO |
 | --- | --- | --- | --- | --- |
 | Actus, agenda, profil | voit | voit | voit | voit |
+| Annuaire (bucque, fam's, prom's, chambre, tél.) | voit | voit | voit | voit |
 | Publier / modifier actus et événements | – | ses publications | tout | – |
 | Liens Kfet, Machines, Plex, Drive, Wifi | voit | voit | voit | voit |
 | Lien son.kin | – | – | voit | voit |

@@ -81,6 +81,10 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "media")))
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+# Durée de cache de l'annuaire (secondes) : niki n'est lu qu'une fois par période.
+KINAPP_DIRECTORY_TTL = env.int("KINAPP_DIRECTORY_TTL", default=460)
+
 # --- Sécurité des cookies -------------------------------------------------
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 46  # 46 jours : on reste connecté sur son blairal
 SESSION_COOKIE_SECURE = not DEBUG
@@ -130,11 +134,8 @@ NIKI = {
     "DB_COL_BUCQUE": env("NIKI_DB_COL_BUCQUE", default="bucque"),
     "DB_COL_FAMS": env("NIKI_DB_COL_FAMS", default="fams"),
     "DB_COL_PROMS": env("NIKI_DB_COL_PROMS", default="proms"),
-    "DB_COL_COTIZ": env("NIKI_DB_COL_COTIZ", default="has_cotiz"),
-    "DB_COL_EXPIRATION": env("NIKI_DB_COL_EXPIRATION", default="date_expiration"),
-    # Refuser la connexion sans cotiz / avec un compte expiré (désactivé tant que ce n'est pas décidé).
-    "REQUIRE_COTIZ": env.bool("NIKI_REQUIRE_COTIZ", default=False),
-    "CHECK_EXPIRATION": env.bool("NIKI_CHECK_EXPIRATION", default=False),
+    "DB_COL_CHAMBRE": env("NIKI_DB_COL_CHAMBRE", default="chambre"),
+    "DB_COL_PHONE": env("NIKI_DB_COL_PHONE", default="phone"),
     "LOGIN_URL": env("NIKI_LOGIN_URL", default=""),
     "API_TOKEN": env("NIKI_API_TOKEN", default=""),
     "TIMEOUT": env.int("NIKI_TIMEOUT", default=5),

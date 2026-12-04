@@ -8,6 +8,7 @@ export default function Layout() {
     { to: "/", label: "Accueil", icon: "home" },
     { to: "/agenda", label: "Agenda", icon: "agenda" },
     { to: "/services", label: "Services", icon: "grid" },
+    { to: "/annuaire", label: "Annuaire", icon: "book" },
     ...(me.can_publish ? [{ to: "/publier", label: "Publier", icon: "plus" }] : []),
     { to: "/profil", label: "Profil", icon: "user" },
   ];

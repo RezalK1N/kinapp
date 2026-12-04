@@ -1,0 +1,69 @@
+"""Annuaire des PGs : bucque, fam's, prom's, nom, chambre, blairal.
+
+La liste vient de niki (fiche appuser_utilisateur), en lecture seule, et reste en
+cache quelques minutes : ~300 lignes, le front filtre tout seul, donc la recherche est
+instantanée. En mode mock, on renvoie des PGs fictifs.
+"""
+from django.conf import settings
+from django.core.cache import cache
+from django.db import connections
+
+CACHE_KEY = "kinapp:annuaire"
+
+FIELDS = ["username", "bucque", "fams", "proms", "first_name", "last_name", "chambre", "phone"]
+
+
+def _mock_entries():
+    from .providers.mock import MOCK_USERS
+
+    rows = [
+        dict(username=u.username, bucque=u.bucque, fams=u.fams, proms=u.proms, first_name=u.first_name,
+             last_name=u.last_name, chambre=f"{i + 1}{i:02d}", phone=f"06 00 00 00 {i:02d}")
+        for i, u in enumerate(MOCK_USERS.values())
+    ]
+    rows += [
+        dict(username="lmoreau", bucque="Pich'", fams="146", proms="225", first_name="Léa", last_name="Moreau",
+             chambre="246", phone="06 00 00 00 46"),
+        dict(username="tgarcia", bucque="Tchoin", fams="7", proms="224", first_name="Tom", last_name="Garcia",
+             chambre="177", phone=""),
+    ]
+    return rows
+
+
+def _niki_entries():
+    c = settings.NIKI
+    if "niki" not in connections.databases or not c["DB_PROFILE_TABLE"]:
+        return []
+    conn = connections["niki"]
+    q = conn.ops.quote_name
+
+    def col(alias, name):
+        return f"{alias}.{q(name)}" if name else "NULL"
+
+    cols = [
+        col("u", c["DB_COL_USERNAME"]), col("p", c["DB_COL_BUCQUE"]), col("p", c["DB_COL_FAMS"]),
+        col("p", c["DB_COL_PROMS"]), col("u", c["DB_COL_FIRST_NAME"]), col("u", c["DB_COL_LAST_NAME"]),
+        col("p", c["DB_COL_CHAMBRE"]), col("p", c["DB_COL_PHONE"]),
+    ]
+    where = f" WHERE u.{q(c['DB_COL_ACTIVE'])} = %s" if c["DB_COL_ACTIVE"] else ""
+    sql = (
+        f"SELECT {', '.join(cols)} FROM {q(c['DB_TABLE'])} u"
+        f" JOIN {q(c['DB_PROFILE_TABLE'])} p ON p.{q(c['DB_PROFILE_FK'])} = u.{q(c['DB_COL_ID'])}{where}"
+    )
+    with conn.cursor() as cur:
+        cur.execute(sql, [True] if where else [])
+        rows = cur.fetchall()
+    return [{k: str(v or "").strip() for k, v in zip(FIELDS, row)} for row in rows]
+
+
+def entries():
+    data = cache.get(CACHE_KEY)
+    if data is None:
+        data = _mock_entries() if settings.KINAPP_AUTH_MODE == "mock" else _niki_entries()
+        data.sort(key=lambda e: (e["bucque"] or e["username"]).casefold())
+        cache.set(CACHE_KEY, data, settings.KINAPP_DIRECTORY_TTL)
+    # Appliqué à chaque appel (pas mis en cache) pour qu'un « masquer » soit immédiat.
+    from .models import Profile
+
+    hidden = set(Profile.objects.filter(hide_phone=True).values_list("user__username", flat=True))
+    return [dict(e, phone="") if e["username"] in hidden else e for e in data]

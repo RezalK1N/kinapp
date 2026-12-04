@@ -14,6 +14,8 @@ class Profile(models.Model):
     fams = models.CharField("fam's", max_length=20, blank=True)
     proms = models.CharField("prom's", max_length=20, blank=True)
     roles = models.JSONField(default=list, blank=True)
+    # Seul réglage propre à Kinapp : le PG peut masquer son numéro dans l'annuaire.
+    hide_phone = models.BooleanField("masquer mon numéro", default=False)
     synced_at = models.DateTimeField(auto_now=True)
 
     class Meta:

@@ -6,6 +6,7 @@ type AuthState = {
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  updateMe: (changes: Partial<Pick<Me, "hide_phone">>) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -41,7 +42,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMe(null);
   }, []);
 
-  return <AuthContext.Provider value={{ me, loading, login, logout }}>{children}</AuthContext.Provider>;
+  const updateMe = useCallback(async (changes: Partial<Pick<Me, "hide_phone">>) => {
+    setMe(await api<Me>("me", { method: "PATCH", json: changes }));
+  }, []);
+
+  return <AuthContext.Provider value={{ me, loading, login, logout, updateMe }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

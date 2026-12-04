@@ -7,6 +7,7 @@ import Agenda from "./pages/Agenda";
 import Services from "./pages/Services";
 import Profile from "./pages/Profile";
 import Publish from "./pages/Publish";
+import Annuaire from "./pages/Annuaire";
 
 export default function App() {
   const { me, loading } = useAuth();
@@ -18,6 +19,7 @@ export default function App() {
         <Route index element={<Home />} />
         <Route path="agenda" element={<Agenda />} />
         <Route path="services" element={<Services />} />
+        <Route path="annuaire" element={<Annuaire />} />
         <Route path="profil" element={<Profile />} />
         {me.can_publish && <Route path="publier" element={<Publish />} />}
         <Route path="*" element={<Navigate to="/" replace />} />

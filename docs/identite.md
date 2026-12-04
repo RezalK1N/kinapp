@@ -19,7 +19,7 @@ l'héritage multi-tables de Django :
 - `auth_user` : `id`, `username`, `password` (hash Django `pbkdf2_sha256$…`),
   `first_name`, `last_name`, `email`, `is_active` ;
 - `appuser_utilisateur` : `user_ptr_id` (→ `auth_user.id`), `bucque`, `fams`,
-  `proms`, `has_cotiz`, `date_expiration` (et aussi `is_gadz`, `is_conscrit`).
+  `proms`, `chambre`, `phone`.
 
 Kinapp lit ces deux tables **en lecture seule** (LEFT JOIN, donc un compte sans fiche
 PG peut quand même se connecter), vérifie le hash avec les outils de Django, refuse
@@ -33,7 +33,7 @@ CREATE USER kinapp_ro WITH PASSWORD '…';
 GRANT CONNECT ON DATABASE "nikiDB" TO kinapp_ro;
 GRANT USAGE ON SCHEMA public TO kinapp_ro;
 GRANT SELECT (id, username, password, first_name, last_name, email, is_active) ON auth_user TO kinapp_ro;
-GRANT SELECT (user_ptr_id, bucque, fams, proms, has_cotiz, date_expiration) ON appuser_utilisateur TO kinapp_ro;
+GRANT SELECT (user_ptr_id, bucque, fams, proms, chambre, phone) ON appuser_utilisateur TO kinapp_ro;
 ```
 
 Puis dans `.env` (le nom de base garde ses majuscules dans l'URL) :
@@ -43,10 +43,15 @@ NIKI_METHOD=db
 NIKI_DATABASE_URL=postgres://kinapp_ro:…@<ip>:5432/nikiDB
 ```
 
-Options, désactivées tant que le bureau n'a pas tranché :
+Kinapp ne lit **que** ces colonnes : en ajouter une dans le code demande d'élargir
+le `GRANT`, sinon PostgreSQL refuse la requête.
 
-- `NIKI_REQUIRE_COTIZ=true` : refuser les comptes sans cotiz (`has_cotiz`).
-- `NIKI_CHECK_EXPIRATION=true` : refuser les comptes dont `date_expiration` est passée.
+## Annuaire
+
+La page Annuaire liste les PGs actifs qui ont une fiche niki : bucque, fam's, prom's,
+nom, chambre, téléphone. Réservée aux PGs connectés. Chacun peut masquer son numéro
+depuis son profil (réglage stocké côté Kinapp). La liste est relue dans niki toutes
+les `KINAPP_DIRECTORY_TTL` secondes (460 par défaut).
 
 Les noms de tables et de colonnes se changent avec les `NIKI_DB_*` (voir
 `backend/kinapp/settings.py`). Si niki passe à un hasheur que Django n'a pas par

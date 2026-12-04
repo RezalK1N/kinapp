@@ -11,6 +11,18 @@ export type Me = {
   role_labels: string[];
   can_publish: boolean;
   is_admin: boolean;
+  hide_phone: boolean;
+};
+
+export type DirectoryEntry = {
+  username: string;
+  bucque: string;
+  fams: string;
+  proms: string;
+  first_name: string;
+  last_name: string;
+  chambre: string;
+  phone: string;
 };
 
 export type Author = { username: string; bucque: string } | null;

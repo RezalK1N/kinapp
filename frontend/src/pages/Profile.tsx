@@ -6,7 +6,7 @@ type InstallEvent = Event & { prompt: () => Promise<void> };
 
 export default function Profile() {
   const me = useMe();
-  const { logout } = useAuth();
+  const { logout, updateMe } = useAuth();
   const navigate = useNavigate();
   const [install, setInstall] = useState<InstallEvent | null>(null);
   const standalone = window.matchMedia("(display-mode: standalone)").matches;
@@ -40,6 +40,14 @@ export default function Profile() {
         <h2 className="h-small">Mes droits</h2>
         <div>{me.role_labels.map((r) => <span key={r} className="chip">{r}</span>)}</div>
         <p className="muted small">Ces infos viennent de niki et du LDAP, elles ne se modifient pas ici.</p>
+      </section>
+
+      <section className="card">
+        <h2 className="h-small">Annuaire</h2>
+        <label className="check">
+          <input type="checkbox" checked={me.hide_phone} onChange={(e) => updateMe({ hide_phone: e.target.checked })} />
+          Masquer mon numéro dans l'annuaire
+        </label>
       </section>
 
       <section className="card soon">

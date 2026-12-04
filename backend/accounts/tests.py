@@ -85,7 +85,7 @@ class NikiDbMethodTests(TestCase):
             )
             cur.execute(
                 "CREATE TABLE niki_utilisateur (user_ptr_id integer, bucque varchar(50), fams varchar(10),"
-                " proms varchar(10), has_cotiz bool, date_expiration date)"
+                " proms varchar(10))"
             )
             cur.execute(
                 "INSERT INTO niki_user VALUES (1, 'jdupont', %s, 'Jean', 'Dupont', 'j@x.fr', %s),"
@@ -94,9 +94,7 @@ class NikiDbMethodTests(TestCase):
                 [h, True, h, False, h, True, h, True],
             )
             cur.execute(
-                "INSERT INTO niki_utilisateur VALUES (1, 'Zgeg 42', '46', '224', %s, '2099-01-01'),"
-                " (4, 'Vieux', '77', '210', %s, '2020-01-01')",
-                [True, False],
+                "INSERT INTO niki_utilisateur VALUES (1, 'Zgeg 42', '46', '224'), (4, 'Vieux', '77', '210')"
             )
 
     def provider(self, **overrides):
@@ -122,8 +120,60 @@ class NikiDbMethodTests(TestCase):
     def test_missing_profile_falls_back_to_ldap(self):
         self.assertEqual(self.provider().authenticate("sansfiche", "secret").bucque, "ldap")
 
-    def test_cotiz_and_expiration_checks(self):
-        self.assertIsNotNone(self.provider().authenticate("expire", "secret"))  # désactivés par défaut
-        self.assertIsNone(self.provider(REQUIRE_COTIZ=True).authenticate("expire", "secret"))
-        self.assertIsNone(self.provider(CHECK_EXPIRATION=True).authenticate("expire", "secret"))
-        self.assertIsNotNone(self.provider(REQUIRE_COTIZ=True, CHECK_EXPIRATION=True).authenticate("jdupont", "secret"))
+
+class AnnuaireTests(TestCase):
+    def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
+
+    def test_requires_login(self):
+        self.assertEqual(APIClient().get("/api/annuaire").status_code, 403)
+
+    def test_mock_list_sorted(self):
+        from accounts.backends import sync_user
+        from accounts.providers.mock import MOCK_USERS
+
+        c = APIClient()
+        c.force_authenticate(sync_user(MOCK_USERS["pg"]))
+        data = c.get("/api/annuaire").json()
+        bucques = [e["bucque"] for e in data]
+        self.assertEqual(bucques, sorted(bucques, key=str.casefold))
+        self.assertTrue(all("chambre" in e and "phone" in e for e in data))
+
+    def test_niki_query(self):
+        from django.conf import settings
+        from django.db import connection
+
+        from accounts import directory
+
+        with connection.cursor() as cur:
+            cur.execute("CREATE TABLE nu (id integer, username varchar(150), first_name varchar(150), last_name varchar(150), is_active bool)")
+            cur.execute("CREATE TABLE np (user_ptr_id integer, bucque varchar(50), fams varchar(10), proms varchar(10), chambre varchar(10), phone varchar(20))")
+            cur.execute("INSERT INTO nu VALUES (1, 'a', 'Jean', 'D', %s), (2, 'b', '', '', %s), (3, 'c', '', '', %s)", [True, False, True])
+            cur.execute("INSERT INTO np VALUES (1, 'Zgeg', '46', '224', '177', '0600'), (2, 'Parti', '', '', '', '')")
+        conf = dict(settings.NIKI, DB_TABLE="nu", DB_PROFILE_TABLE="np")
+        fake = mock.MagicMock()
+        fake.databases = {"niki": {}}
+        fake.__getitem__.return_value = connection
+        with override_settings(NIKI=conf), mock.patch("accounts.directory.connections", fake):
+            rows = directory._niki_entries()
+        self.assertEqual([(r["bucque"], r["chambre"], r["phone"]) for r in rows], [("Zgeg", "177", "0600")])
+
+
+class HidePhoneTests(TestCase):
+    def test_hide_phone(self):
+        from django.core.cache import cache
+
+        from accounts.backends import sync_user
+        from accounts.providers.mock import MOCK_USERS
+
+        cache.clear()
+        c = APIClient()
+        c.force_authenticate(sync_user(MOCK_USERS["pg"]))
+        r = c.patch("/api/me", {"hide_phone": True}, format="json")
+        self.assertTrue(r.json()["hide_phone"])
+        mine = next(e for e in c.get("/api/annuaire").json() if e["username"] == "pg")
+        self.assertEqual(mine["phone"], "")
+        other = next(e for e in c.get("/api/annuaire").json() if e["username"] == "comm")
+        self.assertNotEqual(other["phone"], "")

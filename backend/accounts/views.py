@@ -30,6 +30,7 @@ def serialize_me(user):
         "role_labels": [R.ROLE_LABELS.get(r, r) for r in sorted(roles)],
         "can_publish": R.can_publish(user),
         "is_admin": R.is_admin(user),
+        "hide_phone": profile.hide_phone if profile else False,
     }
 
 
@@ -78,6 +79,29 @@ def logout_view(request):
     return Response({"ok": True})
 
 
-@api_view(["GET"])
+@api_view(["GET", "PATCH"])
 def me(request):
+    """GET : le PG connecté. PATCH : ses réglages Kinapp (pour l'instant hide_phone)."""
+    if request.method == "PATCH":
+        from .models import Profile
+
+        profile, _ = Profile.objects.get_or_create(user=request.user)
+        if "hide_phone" in request.data:
+            profile.hide_phone = bool(request.data["hide_phone"])
+            profile.save(update_fields=["hide_phone"])
+        request.user.refresh_from_db()
     return Response(serialize_me(request.user))
+
+
+@api_view(["GET"])
+def annuaire(request):
+    """Annuaire complet des PGs (le front filtre). Réservé aux PGs connectés."""
+    from .directory import entries
+
+    try:
+        return Response(entries())
+    except Exception:
+        return Response(
+            {"detail": "Annuaire indisponible pour l'instant (niki injoignable)."},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )

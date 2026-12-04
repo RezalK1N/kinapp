@@ -17,7 +17,6 @@ import requests
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.db import connections
-from django.utils import timezone
 
 from .base import Identity, IdentityProvider
 from .ldap import LdapDirectory
@@ -78,12 +77,10 @@ class NikiProvider(IdentityProvider):
                 col("p", c["DB_COL_BUCQUE"]),
                 col("p", c["DB_COL_FAMS"]),
                 col("p", c["DB_COL_PROMS"]),
-                col("p", c["DB_COL_COTIZ"]),
-                col("p", c["DB_COL_EXPIRATION"]),
             ]
             join = f" LEFT JOIN {q(pt)} p ON p.{q(c['DB_PROFILE_FK'])} = u.{q(c['DB_COL_ID'])}"
         else:
-            select += ["NULL"] * 5
+            select += ["NULL"] * 3
         sql = f"SELECT {', '.join(select)} FROM {q(c['DB_TABLE'])} u{join} WHERE u.{q(c['DB_COL_USERNAME'])} = %s"
         with conn.cursor() as cur:
             cur.execute(sql, [username])
@@ -91,19 +88,11 @@ class NikiProvider(IdentityProvider):
         if row is None:
             make_password(password)  # même durée qu'un mauvais mot de passe
             return None
-        hashed, first, last, email, active, bucque, fams, proms, cotiz, expiration = row
+        hashed, first, last, email, active, bucque, fams, proms = row
         if not hashed or not check_password(password, hashed):
             return None
         if c["DB_COL_ACTIVE"] and not active:
             return None
-        if c["REQUIRE_COTIZ"] and not cotiz:
-            log.info("connexion refusée à %s : pas de cotiz", username)
-            return None
-        if c["CHECK_EXPIRATION"] and expiration is not None:
-            exp = expiration.date() if hasattr(expiration, "date") else expiration
-            if exp < timezone.localdate():
-                log.info("connexion refusée à %s : compte expiré", username)
-                return None
         return {
             "first_name": first or "",
             "last_name": last or "",

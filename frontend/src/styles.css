@@ -177,3 +177,12 @@ a.tile:hover { border-color: var(--ink); }
 .mine { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .mine:last-child { border-bottom: 0; }
 .mine-actions { display: flex; gap: 14px; }
+
+/* --- Annuaire --- */
+.search { font-size: 17px; padding: 12px 14px; margin-bottom: 8px; }
+.dir { list-style: none; margin: 8px 0 0; padding: 0; }
+.dir-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.dir-name { font-weight: 600; }
+.dir-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+.dir-side .chip { margin: 0; }
+.dir-phone { display: inline-flex; align-items: center; gap: 4px; color: var(--slate); text-decoration: none; font-size: 14px; white-space: nowrap; }
