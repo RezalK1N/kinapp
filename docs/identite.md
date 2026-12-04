@@ -79,12 +79,19 @@ LDAP_USER_BASE=ou=users,dc=rezal,dc=fr
 LDAP_USER_FILTER=(cn={username})
 LDAP_GROUP_BASE=ou=groups,dc=rezal,dc=fr
 LDAP_GROUP_FILTER=(member={dn})
-LDAP_GROUP_ROLE_MAP=team_rezal=admin,team_kfet=zikfet,ViziO=zio   # à valider
+LDAP_GROUP_ROLE_MAP=team_rezal=admin,ZiO=admin,ViziO=admin,MT=admin,Com_int=comm,team_kfet=zikfet,zt_cercle=zio
 ```
 
 `LDAP_GROUP_ROLE_MAP` associe le `cn` d'un groupe (casse ignorée) à un rôle Kinapp
 (`comm`, `admin`, `zikfet`, `zio`). Un PG qui n'est dans aucun groupe listé est simple
 résident. Changer la correspondance ne demande qu'un redémarrage, pas de code.
+
+| Groupe LDAP | Rôle Kinapp |
+| --- | --- |
+| `team_rezal`, `ZiO`, `ViziO`, `MT` | admin |
+| `Com_int` (à créer dans le LDAP) | comm |
+| `team_kfet` | zikfet |
+| `zt_cercle` | zio |
 
 ## Saisi par le PG dans Kinapp
 
@@ -97,4 +104,3 @@ partie des PGs. Chaque PG peut donc saisir, depuis son profil, sa **bucque** et 
 
 - Quel identifiant relie le compte niki, l'entrée LDAP et la fiche PG de la BDD consos ?
   (indispensable pour la Kfet intégrée)
-- Rôle de chacun des 17 groupes LDAP (team_rezal, team_kfet, zt_cercle, ViziO, TVkin…).

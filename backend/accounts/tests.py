@@ -242,3 +242,14 @@ class LdapDirectoryTests(TestCase):
         self.assertEqual(searches[0], "(cn=jdupont)")
         self.assertEqual(searches[1], "(member=cn=jdupont,ou=users,dc=rezal,dc=fr)")
         self.assertIsNone(C.call_args.kwargs["user"])  # bind anonyme
+
+
+class DefaultRoleMapTests(TestCase):
+    def test_default_mapping(self):
+        from django.conf import settings
+
+        m = {k.lower(): v for k, v in settings.LDAP["GROUP_ROLE_MAP"].items()}
+        self.assertEqual(m["team_rezal"], "admin")
+        self.assertEqual(m["com_int"], "comm")
+        self.assertEqual(m["team_kfet"], "zikfet")
+        self.assertEqual(m["zt_cercle"], "zio")
