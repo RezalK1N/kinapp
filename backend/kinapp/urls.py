@@ -9,6 +9,7 @@ urlpatterns = [
     path("api/", include("content.urls")),
     path("api/", include("portal.urls")),
     path("api/", include("kfet.urls")),
+    path("api/", include("machines.urls")),
 ]
 
 if settings.DEBUG:

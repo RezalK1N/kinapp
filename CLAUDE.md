@@ -121,3 +121,38 @@ plusieurs fiches (bis, doublons). Prom's avec préfixe de tabagn's (« Bo225 »,
    anciens à trouver.
 5. Côté droits : `GRANT SELECT (debucquable)` sur `users` si on veut distinguer
    « supprimé » de « non-débucquable ».
+
+## Onglet Machines (2026-12-04)
+
+`machines.rezal.fr` est un CNAME public vers le reverse proxy de la rez (nginx 1.14, IP
+publique de la box), qui redirige http → https et relaie vers la VM machines (nginx 1.18,
+IP dans la mémoire, joignable en direct depuis le VPN, nom `.kin`). La page est un
+`index.php` rendu côté serveur (Semantic UI) : machines A, B, C (« disponible » ou « en
+cours, fin vers HHhMM ») et sèche-linge (toujours « ne peut être déterminée »). Aucune API
+JSON. D'où le PHP tire l'état (capteur, BDD, fichier) : inconnu sans accès à la VM.
+
+Kinapp lit cette page : `GET /api/machines` (`backend/machines/status.py`, app `machines`)
++ page `frontend/src/pages/Machines.tsx` (nav après C'vis, styles `.mc-*`).
+- Config : `MACHINES_URL` (vide = « pas encore branché »), `MACHINES_TIMEOUT` (3 s),
+  `MACHINES_TTL` (60 s). L'URL réelle (IP de la VM) est dans le `.env` seulement.
+- Lecture seule stricte : un GET sans redirection, rien d'autre.
+- Cache 60 s du résultat, succès comme échec, avec un verrou : une lecture de la page par
+  minute et par processus, quelle que soit l'affluence. Le front se rafraîchit chaque
+  minute quand l'onglet est visible.
+- Parsing tolérant (`html.parser`, sans dépendance) : une `div` de classe `column` (pas
+  la grille) = une machine ; nom = premier texte ; état par mots-clés (« disponible »,
+  « en cours »/« terminera », « ne peut » → `unknown`) ; heure `8h53` → `end` « 08:53 »
+  rattachée au bon jour (± minuit), `end_passed` si dépassée.
+- Échec réseau, HTTP ≠ 200, ou aucune machine reconnue → 200 avec `available = false`
+  et `reason` (`unreachable` / `not_configured`), jamais d'erreur.
+
+**Dépendance au HTML du site** : si la page change (textes, classes `column`), l'onglet
+passe en « indisponible ». Les tests (`machines/tests.py`) utilisent une copie fictive de
+la page. Constat du 2026-12-04 au soir : les heures de fin affichées par le site semblent
+fausses (8h53 puis 8h59 vues à 20 h, deux machines « en cours ») ; Kinapp affiche alors
+« devait finir vers 8h59, sans doute terminée ».
+
+Reste à faire : trouver la vraie source de données (capteur, BDD, fichier lu par le PHP)
+avec le collègue de Rézal qui a accès à la VM machines, puis la lire directement à la
+place du HTML. Le service « Machines » (lien vers le site, migration `portal/0002`) existe
+toujours dans Services.

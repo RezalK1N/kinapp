@@ -9,6 +9,7 @@ export default function Layout() {
     { to: "/agenda", label: "Agenda", icon: "agenda" },
     { to: "/kfet", label: "Kfet", icon: "kfet" },
     { to: "/cvis", label: "C'vis", icon: "cvis" },
+    { to: "/machines", label: "Machines", icon: "machines" },
     { to: "/services", label: "Services", icon: "grid" },
     { to: "/annuaire", label: "Annuaire", icon: "book" },
     ...(me.can_publish ? [{ to: "/publier", label: "Publier", icon: "plus" }] : []),

@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "content",
     "portal",
     "kfet",
+    "machines",
 ]
 
 MIDDLEWARE = [
@@ -171,6 +172,14 @@ KFET = {
     # Sans la colonne `produits.deleted`, un produit est « à la carte » s'il s'est vendu
     # dans ce nombre de jours.
     "CVIS_ACTIVE_DAYS": env.int("KFET_CVIS_ACTIVE_DAYS", default=180),
+}
+
+# --- Machines à laver : page du site machines, lue en GET (lecture seule) ---------
+# Vide = onglet Machines « non branché ». La page n'est relue qu'une fois par TTL.
+MACHINES = {
+    "URL": env("MACHINES_URL", default=""),
+    "TIMEOUT": env.float("MACHINES_TIMEOUT", default=3),
+    "TTL": env.int("MACHINES_TTL", default=60),
 }
 
 LDAP = {

@@ -208,3 +208,20 @@ export type CvisCatalog = {
   active_rule: "deleted" | "sales";
   active_days: number;
 };
+
+export type Machine = {
+  id: string;
+  name: string;
+  kind: "washer" | "dryer";
+  /** « unknown » : le site ne sait pas (sèche-linge) ou texte non reconnu. */
+  state: "available" | "running" | "unknown";
+  /** Heure de fin annoncée, « HH:MM » (Paris), approximative. */
+  end: string | null;
+  end_passed: boolean | null;
+};
+export type MachinesStatus = {
+  available: boolean;
+  reason: "not_configured" | "unreachable" | null;
+  machines: Machine[];
+  checked_at: string;
+};

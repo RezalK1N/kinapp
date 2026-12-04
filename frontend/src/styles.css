@@ -311,3 +311,16 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 .cv-stock.out { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
 .cv-out .dir-name { color: var(--mute); text-decoration: line-through; text-decoration-color: var(--red); }
 .cv-old { opacity: 0.55; }
+
+/* Machines à laver */
+.mc-grid { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+@media (min-width: 560px) { .mc-grid { grid-template-columns: 1fr 1fr; } }
+.mc { display: flex; align-items: center; gap: 12px; margin: 0; border-left: 4px solid var(--line); }
+.mc svg { color: var(--mute); flex: none; }
+.mc-body { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.mc-available { border-left-color: var(--slate); }
+.mc-running { border-left-color: var(--red); }
+.mc-unknown { opacity: 0.7; }
+.mc-state { font-size: 12px; border-radius: 20px; padding: 1px 10px; border: 1px solid var(--mute); color: var(--mute); white-space: nowrap; }
+.mc-state.ok { border-color: var(--slate); color: var(--slate); }
+.mc-state.busy { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
