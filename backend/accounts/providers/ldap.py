@@ -1,4 +1,8 @@
-"""Lecture de l'annuaire LDAP : groupes -> rôles Kinapp, et infos du PG.
+"""Lecture de l'annuaire LDAP : groupes -> rôles Kinapp.
+
+LDAP de la rez : base dc=rezal,dc=fr, utilisateurs ou=users (cn = identifiant niki),
+groupes groupOfNames ou=groups. Bind anonyme autorisé (LDAP_BIND_DN vide). Pas de
+bucque dans le LDAP : la fiche PG vient de niki.
 
 Tout est paramétrable par variables d'environnement LDAP_* car on ne connaît pas
 encore le schéma exact de l'annuaire de la rez.
@@ -47,7 +51,7 @@ class LdapDirectory:
 
     def lookup(self, username: str) -> dict:
         """Renvoie {"roles": [...], "bucque": ..., "fams": ..., "proms": ...}."""
-        result = {"roles": [], "bucque": "", "fams": "", "proms": ""}
+        result = {"roles": [], "groups": [], "bucque": "", "fams": "", "proms": ""}
         if not self.conf["URI"]:
             log.warning("LDAP_URI vide : aucun rôle lu pour %s", username)
             return result
@@ -64,6 +68,7 @@ class LdapDirectory:
             )
             conn.search(self.conf["GROUP_BASE"] or self.conf["USER_BASE"], flt, SUBTREE, attributes=["cn"])
             groups = {str(g.cn.value) for g in conn.entries if "cn" in g}
-        mapping = self.conf["GROUP_ROLE_MAP"]
-        result["roles"] = sorted({mapping[g] for g in groups if g in mapping})
+        mapping = {k.strip().lower(): v.strip() for k, v in self.conf["GROUP_ROLE_MAP"].items()}
+        result["groups"] = sorted(groups)
+        result["roles"] = sorted({mapping[g.lower()] for g in groups if g.lower() in mapping})
         return result

@@ -67,23 +67,34 @@ défaut (argon2, bcrypt), ajouter la lib (`argon2-cffi`, `bcrypt`).
 
 ## LDAP : rôles
 
+LDAP de la rez : base `dc=rezal,dc=fr`, utilisateurs dans `ou=users` identifiés par
+`cn` (= identifiant niki ; `uid` est numérique), groupes `groupOfNames` dans
+`ou=groups`. Le bind anonyme est autorisé, donc `LDAP_BIND_DN` peut rester vide. Le
+LDAP ne contient pas de bucque : la fiche PG vient de niki et de ce que le PG saisit
+dans Kinapp.
+
 ```
 LDAP_URI=ldap://<ip>
-LDAP_BIND_DN=cn=kinapp,ou=services,dc=…     # compte en lecture seule
-LDAP_BIND_PASSWORD=…
-LDAP_USER_BASE=ou=people,dc=…
-LDAP_USER_FILTER=(uid={username})
-LDAP_GROUP_BASE=ou=groups,dc=…
-LDAP_GROUP_FILTER=(|(member={dn})(memberUid={username}))
-LDAP_GROUP_ROLE_MAP=comm=comm,bureau=admin,zikfet=zikfet,zio=zio
-LDAP_ATTR_BUCQUE=…   # secours si la fiche niki est vide (facultatif)
+LDAP_USER_BASE=ou=users,dc=rezal,dc=fr
+LDAP_USER_FILTER=(cn={username})
+LDAP_GROUP_BASE=ou=groups,dc=rezal,dc=fr
+LDAP_GROUP_FILTER=(member={dn})
+LDAP_GROUP_ROLE_MAP=team_rezal=admin,team_kfet=zikfet,ViziO=zio   # à valider
 ```
 
-`LDAP_GROUP_ROLE_MAP` associe le `cn` d'un groupe LDAP à un rôle Kinapp. Un PG qui
-n'est dans aucun groupe listé est simple résident.
+`LDAP_GROUP_ROLE_MAP` associe le `cn` d'un groupe (casse ignorée) à un rôle Kinapp
+(`comm`, `admin`, `zikfet`, `zio`). Un PG qui n'est dans aucun groupe listé est simple
+résident. Changer la correspondance ne demande qu'un redémarrage, pas de code.
+
+## Saisi par le PG dans Kinapp
+
+Les chambres de niki ne sont pas à jour et la bucque n'y est remplie que pour une
+partie des PGs. Chaque PG peut donc saisir, depuis son profil, sa **bucque** et son
+**kgib's** (chambre), et masquer son numéro. C'est stocké dans la BDD de Kinapp
+(jamais écrit dans niki) et ça prime sur niki dans l'annuaire.
 
 ## Questions encore ouvertes
 
 - Quel identifiant relie le compte niki, l'entrée LDAP et la fiche PG de la BDD consos ?
   (indispensable pour la Kfet intégrée)
-- Liste exacte des groupes LDAP et du rôle de chacun.
+- Rôle de chacun des 17 groupes LDAP (team_rezal, team_kfet, zt_cercle, ViziO, TVkin…).

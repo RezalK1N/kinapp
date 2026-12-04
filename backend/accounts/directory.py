@@ -14,8 +14,7 @@ FIELDS = ["username", "bucque", "fams", "proms", "first_name", "last_name", "cha
 
 
 def _with_name(e: dict) -> dict:
-    """Nom affiché : bucque, sinon prénom nom (la bucque n'est remplie que pour ~280 PGs).
-    Point d'accroche pour compléter plus tard la bucque depuis le LDAP."""
+    """Nom affiché : bucque (saisie dans Kinapp ou niki), sinon prénom nom."""
     e["name"] = e["bucque"] or f"{e['first_name']} {e['last_name']}".strip() or e["username"]
     return e
 

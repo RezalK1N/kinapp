@@ -208,3 +208,37 @@ class SelfEditTests(TestCase):
         sync_user(MOCK_USERS["pg"])
         self.assertEqual(c.get("/api/me").json()["kgibs"], "4-77")
         self.assertEqual(c.patch("/api/me", {"kgibs": "x" * 21}, format="json").status_code, 400)
+
+
+class LdapDirectoryTests(TestCase):
+    def test_roles_from_groups_case_insensitive_and_anonymous_bind(self):
+        from accounts.providers import ldap as L
+
+        conf = {
+            "URI": "ldap://ldap.test", "BIND_DN": "", "BIND_PASSWORD": "", "USER_BASE": "ou=users,dc=rezal,dc=fr",
+            "USER_FILTER": "(cn={username})", "GROUP_BASE": "ou=groups,dc=rezal,dc=fr", "GROUP_FILTER": "(member={dn})",
+            "GROUP_ROLE_MAP": {"team_rezal": "admin", "vizio": "zio"}, "ATTR_BUCQUE": "", "ATTR_FAMS": "", "ATTR_PROMS": "",
+        }
+        user = mock.MagicMock(entry_dn="cn=jdupont,ou=users,dc=rezal,dc=fr")
+        user.__contains__.return_value = False
+        groups = []
+        for cn in ["team_rezal", "ViziO", "TVkin"]:
+            g = mock.MagicMock()
+            g.__contains__.return_value = True
+            g.cn.value = cn
+            groups.append(g)
+        conn = mock.MagicMock()
+        conn.__enter__.return_value = conn
+        searches = []
+
+        def search(base, flt, *a, **k):
+            searches.append(flt)
+            conn.entries = [user] if len(searches) == 1 else groups
+
+        conn.search.side_effect = search
+        with mock.patch.object(L, "Connection", return_value=conn) as C, mock.patch.object(L, "Server"):
+            info = L.LdapDirectory(conf).lookup("jdupont")
+        self.assertEqual(info["roles"], ["admin", "zio"])
+        self.assertEqual(searches[0], "(cn=jdupont)")
+        self.assertEqual(searches[1], "(member=cn=jdupont,ou=users,dc=rezal,dc=fr)")
+        self.assertIsNone(C.call_args.kwargs["user"])  # bind anonyme

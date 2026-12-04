@@ -146,10 +146,13 @@ LDAP = {
     "BIND_DN": env("LDAP_BIND_DN", default=""),
     "BIND_PASSWORD": env("LDAP_BIND_PASSWORD", default=""),
     "USER_BASE": env("LDAP_USER_BASE", default=""),
-    "USER_FILTER": env("LDAP_USER_FILTER", default="(uid={username})"),
+    # Annuaire de la rez : utilisateurs dans ou=users, identifiés par cn (= identifiant niki).
+    "USER_FILTER": env("LDAP_USER_FILTER", default="(cn={username})"),
     "GROUP_BASE": env("LDAP_GROUP_BASE", default=""),
-    "GROUP_FILTER": env("LDAP_GROUP_FILTER", default="(|(member={dn})(memberUid={username}))"),
-    # Correspondance groupe LDAP (cn) -> rôle Kinapp, ex. "comm=comm,bureau=admin,zikfet=zikfet"
+    # Groupes groupOfNames dans ou=groups.
+    "GROUP_FILTER": env("LDAP_GROUP_FILTER", default="(member={dn})"),
+    # Correspondance groupe LDAP (cn, sans tenir compte de la casse) -> rôle Kinapp,
+    # ex. "team_rezal=admin,team_kfet=zikfet". Bind anonyme possible : BIND_DN vide.
     "GROUP_ROLE_MAP": env.dict("LDAP_GROUP_ROLE_MAP", default={}),
     "ATTR_BUCQUE": env("LDAP_ATTR_BUCQUE", default=""),
     "ATTR_FAMS": env("LDAP_ATTR_FAMS", default=""),
