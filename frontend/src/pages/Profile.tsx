@@ -62,6 +62,15 @@ export default function Profile() {
         </section>
       )}
 
+      <section className="card">
+        <h2 className="h-small">Mes données</h2>
+        <p className="muted small">
+          Ce que Kinapp utilise et pourquoi : <Link to="/confidentialite">Confidentialité</Link> ·{" "}
+          <Link to="/mentions-legales">Mentions légales</Link>
+        </p>
+        <DeleteProfile />
+      </section>
+
       {me.can_access_admin && <a className="btn ghost" href="/admin/">Administration</a>}
       <button className="btn" onClick={() => logout().then(() => navigate("/", { replace: true }))}>Se déconnecter</button>
     </div>
@@ -136,5 +145,47 @@ function DirectoryForm() {
         {state === "saved" && !dirty && <span className="muted small">Enregistré.</span>}
       </div>
     </form>
+  );
+}
+
+/** Suppression du profil Kinapp : ne touche jamais niki ni la Kfet. */
+function DeleteProfile() {
+  const { deleteMe } = useAuth();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function confirm() {
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteMe();
+      navigate("/", { replace: true });
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  if (!open) return <button className="btn ghost sm" onClick={() => setOpen(true)}>Supprimer mon profil Kinapp</button>;
+  return (
+    <div className="danger-box">
+      <p className="small">
+        Kinapp efface ce qu'elle garde sur toi : tes saisies (bucque, kgib's, fam's, prom's), « masquer mon
+        numéro », le lien vers ta fiche Kfet et tes sessions. Tes actus restent, sans auteur ; la trace de tes
+        rechargements reste pour la compta.
+      </p>
+      <p className="small">
+        <b>niki et la Kfet ne sont pas modifiés</b> : l'annuaire, lu dans niki, t'affichera encore (avec ton
+        numéro, puisque le réglage est effacé). Pour en sortir, écris au bureau. Si tu te reconnectes, un
+        profil neuf est recréé.
+      </p>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="row">
+        <button className="btn danger" disabled={busy} onClick={confirm}>{busy ? "Suppression…" : "Supprimer définitivement"}</button>
+        <button className="btn ghost" disabled={busy} onClick={() => setOpen(false)}>Annuler</button>
+      </div>
+    </div>
   );
 }

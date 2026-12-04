@@ -227,3 +227,24 @@ Détail, contrat, déploiement pas à pas et doublons de l'historique : `docs/re
   confirmer en sandbox ou par une recharge réelle de 1 €.
 - Bug Kinapp à corriger : l'historique Kfet affiche `consos_lydia` en plus des consos →
   chaque recharge en double et ~300 paiements abandonnés/mois affichés comme recharges.
+
+## Confidentialité, mentions légales, règles d'usage (2026-12-04)
+
+Minimum RGPD, **à faire relire par le bureau** (pas un avis juridique). Registre :
+`docs/registre-traitements.md` (finalités, données, durées, droits, « à compléter »).
+- Pages `/confidentialite` et `/mentions-legales` (`frontend/src/pages/Legal.tsx`, styles
+  `.lg*`), lisibles sans connexion, liées depuis le login et le profil. Coordonnées via
+  `GET /api/legal` (AllowAny) = variables `KINAPP_LEGAL_*` du `.env` (vide = « [… à
+  compléter] » en rouge). La phrase sur la visibilité Kfet suit `KFET_SEARCH_SHOW_BALANCE`
+  et `KFET_OTHERS_PAGE_ROLES` (par défaut : tout PG connecté voit solde et consos d'un autre).
+- Règles d'usage (`TERMS` dans `Legal.tsx`) : écran `TermsGate` tant que
+  `Profile.terms_version` ≠ `KINAPP_TERMS_VERSION` (changer la version redemande à tous).
+  `POST /api/me/accept-terms`. `GET /api/annuaire` renvoie 403 sans acceptation.
+- Suppression : Profil → « Supprimer mon profil Kinapp » → `POST /api/me/delete`
+  `{"confirm": true}` : efface le compte Django local, `Profile`, `KfetLink` et les
+  sessions ; actus/événements gardés sans auteur, rechargements gardés sans payeur
+  (`RechargeRequest.user` passé en SET_NULL, migration `recharge/0002`). Refusé pour un
+  superutilisateur. Jamais d'écriture dans niki ni la Kfet : l'annuaire (niki) affiche
+  toujours la personne, et « masquer mon numéro » est effacé avec le profil (dit à l'écran).
+- Conservation : `manage.py purge_profils [--dry-run] [--days N]` supprime les profils
+  sans connexion depuis `KINAPP_RETENTION_DAYS` (365) ; à mettre en cron en prod.

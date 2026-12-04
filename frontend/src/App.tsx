@@ -12,11 +12,21 @@ import Cvis from "./pages/Cvis";
 import Machines from "./pages/Machines";
 import Recharger, { RechargeReturn } from "./pages/Recharger";
 import Kfet, { KfetGeneralStats, KfetPgView } from "./pages/Kfet";
+import { Confidentialite, MentionsLegales, TermsGate } from "./pages/Legal";
 
 export default function App() {
   const { me, loading } = useAuth();
   if (loading) return <div className="splash">Kinapp</div>;
-  if (!me) return <Login />;
+  // Les pages légales se lisent aussi sans être connecté ou avant d'accepter les règles.
+  if (!me || !me.terms_accepted) {
+    return (
+      <Routes>
+        <Route path="confidentialite" element={<Confidentialite />} />
+        <Route path="mentions-legales" element={<MentionsLegales />} />
+        <Route path="*" element={me ? <TermsGate /> : <Login />} />
+      </Routes>
+    );
+  }
   return (
     <Routes>
       <Route element={<Layout />}>
@@ -34,6 +44,8 @@ export default function App() {
         <Route path="cvis" element={<Cvis />} />
         <Route path="machines" element={<Machines />} />
         <Route path="profil" element={<Profile />} />
+        <Route path="confidentialite" element={<Confidentialite />} />
+        <Route path="mentions-legales" element={<MentionsLegales />} />
         {me.can_publish && <Route path="publier" element={<Publish />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

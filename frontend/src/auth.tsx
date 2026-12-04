@@ -7,6 +7,8 @@ type AuthState = {
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   updateMe: (changes: MeChanges) => Promise<void>;
+  acceptTerms: () => Promise<void>;
+  deleteMe: () => Promise<void>;
 };
 
 export type MeChanges = {
@@ -54,7 +56,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMe(await api<Me>("me", { method: "PATCH", json: changes }));
   }, []);
 
-  return <AuthContext.Provider value={{ me, loading, login, logout, updateMe }}>{children}</AuthContext.Provider>;
+  const acceptTerms = useCallback(async () => {
+    setMe(await api<Me>("me/accept-terms", { method: "POST" }));
+  }, []);
+
+  /** Supprime le profil Kinapp (jamais niki ni la Kfet) ; la session est fermée côté serveur. */
+  const deleteMe = useCallback(async () => {
+    await api("me/delete", { method: "POST", json: { confirm: true } });
+    await ensureCsrf();
+    setMe(null);
+  }, []);
+
+  return <AuthContext.Provider value={{ me, loading, login, logout, updateMe, acceptTerms, deleteMe }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

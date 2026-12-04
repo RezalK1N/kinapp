@@ -146,6 +146,7 @@ class AnnuaireTests(TestCase):
 
         c = APIClient()
         c.force_authenticate(sync_user(MOCK_USERS["pg"]))
+        c.post("/api/me/accept-terms")
         data = c.get("/api/annuaire").json()
         names = [e["name"] for e in data]
         self.assertEqual(names, sorted(names, key=str.casefold))
@@ -183,6 +184,7 @@ class HidePhoneTests(TestCase):
         cache.clear()
         c = APIClient()
         c.force_authenticate(sync_user(MOCK_USERS["pg"]))
+        c.post("/api/me/accept-terms")
         r = c.patch("/api/me", {"hide_phone": True}, format="json")
         self.assertTrue(r.json()["hide_phone"])
         mine = next(e for e in c.get("/api/annuaire").json() if e["username"] == "pg")
@@ -202,6 +204,7 @@ class SelfEditTests(TestCase):
         user = sync_user(MOCK_USERS["pg"])
         c = APIClient()
         c.force_authenticate(user)
+        c.post("/api/me/accept-terms")
         r = c.patch("/api/me", {"kgibs": " 4-77 ", "custom_bucque": "Zgeg"}, format="json")
         self.assertEqual((r.json()["kgibs"], r.json()["bucque"], r.json()["niki_bucque"]), ("4-77", "Zgeg", "Zgeg 42"))
         mine = next(e for e in c.get("/api/annuaire").json() if e["username"] == "pg")
@@ -277,6 +280,7 @@ class FamsPromsTests(TestCase):
         cache.clear()
         c = APIClient()
         c.force_authenticate(sync_user(MOCK_USERS["pg"]))
+        c.post("/api/me/accept-terms")
         choices = c.get("/api/me").json()["proms_choices"]
         self.assertEqual(choices, proms_choices())
         self.assertTrue(all(len(p) == 3 and p.startswith("2") for p in choices))
@@ -288,3 +292,93 @@ class FamsPromsTests(TestCase):
         self.assertEqual((mine["proms"], mine["fams"]), (choices[1], "77"))
         # Vider = revenir à la valeur de niki
         self.assertEqual(c.patch("/api/me", {"custom_fams": ""}, format="json").json()["fams"], "46")
+
+
+class PrivacyTests(TestCase):
+    """Règles d'usage, coordonnées légales, suppression du profil Kinapp."""
+
+    def setUp(self):
+        from django.core.cache import cache
+
+        from accounts.backends import sync_user
+        from accounts.providers.mock import MOCK_USERS
+
+        cache.clear()
+        self.user = sync_user(MOCK_USERS["pg"])
+        self.c = APIClient()
+        self.c.force_authenticate(self.user)
+
+    def test_terms_gate_annuaire(self):
+        self.assertFalse(self.c.get("/api/me").json()["terms_accepted"])
+        self.assertEqual(self.c.get("/api/annuaire").status_code, 403)
+        self.assertTrue(self.c.post("/api/me/accept-terms").json()["terms_accepted"])
+        self.assertEqual(self.c.get("/api/annuaire").status_code, 200)
+        # Une reconnexion (resync niki) garde l'acceptation ; une nouvelle version la redemande.
+        from accounts.backends import sync_user
+        from accounts.providers.mock import MOCK_USERS
+
+        sync_user(MOCK_USERS["pg"])
+        self.assertTrue(self.c.get("/api/me").json()["terms_accepted"])
+        from django.conf import settings
+
+        with override_settings(KINAPP_LEGAL=dict(settings.KINAPP_LEGAL, TERMS_VERSION="v2")):
+            self.assertFalse(self.c.get("/api/me").json()["terms_accepted"])
+
+    def test_legal_public(self):
+        legal = {"ORG_NAME": "Asso exemple", "CONTACT_EMAIL": "bureau@example.org"}
+        kfet = {"SEARCH_SHOW_BALANCE": False, "OTHERS_PAGE_ROLES": ["kfet"]}
+        with override_settings(KINAPP_LEGAL=legal, KFET=kfet):
+            r = APIClient().get("/api/legal")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json(), {"org_name": "Asso exemple", "contact_email": "bureau@example.org",
+                                    "kfet_balance_public": False, "kfet_history_public": False})
+
+    def test_delete_me(self):
+        from django.contrib.auth import get_user_model
+
+        from accounts.models import Profile
+        from content.models import News
+        from recharge.models import RechargeRequest
+
+        self.c.patch("/api/me", {"hide_phone": True, "kgibs": "146"}, format="json")
+        news = News.objects.create(title="t", body="b", author=self.user)
+        r = RechargeRequest.objects.create(user=self.user, kfet_user_id=1, amount_cents=1000)
+        self.assertEqual(self.c.post("/api/me/delete", {}, format="json").status_code, 400)
+        self.assertEqual(self.c.post("/api/me/delete", {"confirm": True}, format="json").status_code, 200)
+        self.assertFalse(get_user_model().objects.filter(username="pg").exists())
+        self.assertFalse(Profile.objects.filter(kgibs="146").exists())
+        news.refresh_from_db()
+        r.refresh_from_db()
+        self.assertIsNone(news.author)
+        self.assertIsNone(r.user)
+
+    def test_delete_me_kills_sessions(self):
+        from django.contrib.auth import get_user_model
+        from django.test import Client
+
+        c1, c2 = Client(), Client()
+        for c in (c1, c2):
+            c.post("/api/auth/login", {"username": "pg", "password": "kinapp"}, content_type="application/json")
+        self.assertEqual(c2.get("/api/me").status_code, 200)
+        self.assertEqual(c1.post("/api/me/delete", {"confirm": True}, content_type="application/json").status_code, 200)
+        self.assertEqual(c2.get("/api/me").status_code, 403)
+        self.assertFalse(get_user_model().objects.filter(username="pg").exists())
+
+    def test_purge_profils(self):
+        from datetime import timedelta
+        from io import StringIO
+
+        from django.contrib.auth import get_user_model
+        from django.core.management import call_command
+        from django.utils import timezone
+
+        User = get_user_model()
+        User.objects.filter(pk=self.user.pk).update(last_login=timezone.now() - timedelta(days=400))
+        User.objects.create(username="recent", last_login=timezone.now())
+        User.objects.create_superuser("root", password="x", last_login=timezone.now() - timedelta(days=999))
+        out = StringIO()
+        call_command("purge_profils", "--dry-run", stdout=out)
+        self.assertIn("1 profil", out.getvalue())
+        self.assertTrue(User.objects.filter(username="pg").exists())
+        call_command("purge_profils", stdout=StringIO())
+        self.assertEqual(sorted(User.objects.values_list("username", flat=True)), ["recent", "root"])

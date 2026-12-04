@@ -225,6 +225,24 @@ LDAP = {
     "ATTR_PROMS": env("LDAP_ATTR_PROMS", default=""),
 }
 
+# --- Confidentialité, mentions légales, règles d'usage ---
+# Les vraies coordonnées vont dans le .env (jamais dans le repo public). Champ vide =
+# « à compléter » affiché sur la page. Textes à faire relire par le bureau.
+KINAPP_LEGAL = {
+    "ORG_NAME": env("KINAPP_LEGAL_ORG_NAME", default=""),          # éditeur : l'asso
+    "ORG_ADDRESS": env("KINAPP_LEGAL_ORG_ADDRESS", default=""),
+    "ORG_ID": env("KINAPP_LEGAL_ORG_ID", default=""),              # n° RNA ou SIREN
+    "DIRECTOR": env("KINAPP_LEGAL_DIRECTOR", default=""),          # directeur de publication (fonction)
+    "CONTACT_EMAIL": env("KINAPP_LEGAL_CONTACT_EMAIL", default=""),  # contact du bureau / données perso
+    "HOST_NAME": env("KINAPP_LEGAL_HOST_NAME", default=""),        # hébergeur
+    "HOST_ADDRESS": env("KINAPP_LEGAL_HOST_ADDRESS", default=""),
+    # Durée sans connexion après laquelle un profil Kinapp est supprimé (purge_profils).
+    "RETENTION_DAYS": env.int("KINAPP_RETENTION_DAYS", default=365),
+    # Changer la version fait réaccepter les règles d'usage à tout le monde.
+    "TERMS_VERSION": env("KINAPP_TERMS_VERSION", default="2026-12"),
+    "UPDATED": env("KINAPP_LEGAL_UPDATED", default="4 décembre 2026"),
+}
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,

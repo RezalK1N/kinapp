@@ -59,7 +59,14 @@ def serialize_me(user):
         "is_admin": R.is_admin(user),
         "can_access_admin": user.is_staff,
         "hide_phone": profile.hide_phone if profile else False,
+        "terms_accepted": terms_accepted(profile),
     }
+
+
+def terms_accepted(profile) -> bool:
+    from django.conf import settings
+
+    return bool(profile and profile.terms_version == settings.KINAPP_LEGAL["TERMS_VERSION"])
 
 
 @api_view(["GET"])
@@ -154,10 +161,80 @@ def me(request):
     return Response(serialize_me(request.user))
 
 
+@api_view(["POST"])
+def accept_terms(request):
+    """Le PG accepte les règles d'usage (version courante). Stocké dans Kinapp seulement."""
+    from django.conf import settings
+    from django.utils import timezone
+
+    from .models import Profile
+
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    profile.terms_version = settings.KINAPP_LEGAL["TERMS_VERSION"]
+    profile.terms_accepted_at = timezone.now()
+    profile.save(update_fields=["terms_version", "terms_accepted_at"])
+    return Response(serialize_me(request.user))
+
+
+@api_view(["POST"])
+def delete_me(request):
+    """Supprime le profil Kinapp du PG connecté, puis le déconnecte.
+
+    Efface ce que Kinapp garde sur lui : compte local, profil (saisies, « masquer mon
+    numéro », règles acceptées), lien vers la fiche Kfet, sessions. Ses publications
+    restent sans auteur, ses rechargements restent sans payeur (trace du paiement).
+    Rien n'est jamais écrit dans niki ni dans la Kfet : l'annuaire, lu dans niki, le
+    montre toujours ; pour ça il faut écrire au bureau.
+    """
+    if request.data.get("confirm") is not True:
+        return Response({"detail": "Confirmation manquante."}, status=status.HTTP_400_BAD_REQUEST)
+    user = request.user
+    if user.is_superuser:
+        return Response({"detail": "Un superutilisateur se supprime depuis l'administration."},
+                        status=status.HTTP_400_BAD_REQUEST)
+    logout(request)
+    delete_kinapp_user(user)
+    return Response({"ok": True})
+
+
+def delete_kinapp_user(user):
+    """Efface un compte Kinapp et ses sessions (profil et lien Kfet partent en cascade)."""
+    import logging
+
+    from django.contrib.sessions.models import Session
+
+    uid = str(user.pk)
+    for s in Session.objects.all().iterator():
+        if s.get_decoded().get("_auth_user_id") == uid:
+            s.delete()
+    logging.getLogger(__name__).info("profil Kinapp supprimé (compte n° %s)", uid)
+    user.delete()
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def legal(request):
+    """Coordonnées pour les pages Confidentialité et Mentions légales (lisibles sans
+    connexion). Les vraies valeurs viennent du .env."""
+    from django.conf import settings
+
+    data = {k.lower(): v for k, v in settings.KINAPP_LEGAL.items()}
+    kfet = getattr(settings, "KFET", {})
+    # Ce que les autres PG voient de ta Kfet dépend des réglages : la page le dit tel quel.
+    data["kfet_balance_public"] = bool(kfet.get("SEARCH_SHOW_BALANCE"))
+    data["kfet_history_public"] = not kfet.get("OTHERS_PAGE_ROLES")
+    return Response(data)
+
+
 @api_view(["GET"])
 def annuaire(request):
-    """Annuaire complet des PGs (le front filtre). Réservé aux PGs connectés."""
+    """Annuaire complet des PGs (le front filtre). Réservé aux PGs connectés qui ont
+    accepté les règles d'usage."""
     from .directory import entries
+    from .models import Profile
+
+    if not terms_accepted(Profile.objects.filter(user=request.user).first()):
+        return Response({"detail": "Accepte d'abord les règles d'usage."}, status=status.HTTP_403_FORBIDDEN)
 
     try:
         return Response(entries())

@@ -19,6 +19,7 @@ export type Me = {
   niki_proms: string;
   proms_choices: string[];
   kgibs: string;
+  terms_accepted: boolean;
 };
 
 export type DirectoryEntry = {

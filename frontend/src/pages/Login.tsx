@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
 
 export default function Login() {
@@ -40,6 +41,9 @@ export default function Login() {
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn" disabled={busy}>{busy ? "Connexion…" : "Se connecter avec niki"}</button>
         <p className="muted small">Mêmes identifiants que le wifi. Mot de passe oublié : passe par niki.</p>
+        <p className="muted small">
+          <Link to="/confidentialite">Confidentialité</Link> · <Link to="/mentions-legales">Mentions légales</Link>
+        </p>
         {import.meta.env.DEV && (
           <p className="dev-hint small">Dev : pg, comm, admin ou zikfet, mot de passe « kinapp ».</p>
         )}

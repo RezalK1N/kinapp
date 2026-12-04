@@ -17,8 +17,9 @@ class RechargeRequest(models.Model):
                 (CREDITED, "crédit vu dans la Kfet")]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="recharges",
-                             verbose_name="payeur (compte Kinapp)")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                             related_name="recharges", verbose_name="payeur (compte Kinapp)",
+                             help_text="Vide si le PG a supprimé son profil Kinapp : la trace du paiement reste.")
     kfet_user_id = models.PositiveIntegerField("fiche Kfet créditée")
     kfet_label = models.CharField("PG crédité", max_length=200, blank=True)
     amount_cents = models.PositiveIntegerField("montant (centimes)")
