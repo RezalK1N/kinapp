@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import cvis, views
 
 urlpatterns = [
     path("kfet/me", views.me),
@@ -12,4 +12,5 @@ urlpatterns = [
     path("kfet/pg/<int:pg_id>/history", views.pg_history),
     path("kfet/claims", views.claims),
     path("kfet/claims/<int:link_id>/<str:decision>", views.decide),
+    path("cvis/products", cvis.products),
 ]

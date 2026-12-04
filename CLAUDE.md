@@ -47,6 +47,33 @@ But : fusionner planning scolaire et extrascolaire dans la même grille. À fair
    (groupe ou utilisateur) et filtrer `GET /api/events` selon l'utilisateur connecté.
 4. Secrets de l'API école dans `.env` uniquement.
 
+## Onglet C'vis (2026-12-04)
+
+`GET /api/cvis/products` (`backend/kfet/cvis.py`) + page `frontend/src/pages/Cvis.tsx`
+(entrée de nav après Kfet, styles `.cv-*`). Produits = `produits` dont la catégorie
+appartient à l'entité `KFET_CVIS_ENTITY_ID` (2 = « C'VIS » : Snack Sucré, Repas, Biaude,
+Hygiène…). Groupés par catégorie, recherche sans accents, filtre catégorie, « vendus en
+30 j » tiré de `consos`. Cache 5 min. Par défaut seuls les produits « à la carte » sont
+envoyés ; `?all=1` ajoute les ~1100 anciens (la catégorie historique « CVIS »).
+
+Stock = `produits.dispos` (trouvé dans le code du site, `ConsosController` le décrémente
+à chaque conso ; -1 = stock non suivi, renvoyé `null`). Pas de table de stock à part.
+Droits : `kinapp_ro` ne lit que `id, name, categorie_id` de `produits` ; `prix`, `deleted`,
+`dispos` (et `ref`) existent mais sont refusés tant que le GRANT n'est pas fait.
+`cvis.readable_columns()` teste ces colonnes (cache 10 min) et s'en passe si refusées :
+sans `deleted`, « à la carte » = vendu dans les `KFET_CVIS_ACTIVE_DAYS` (180) derniers
+jours. Front : « N en stock », « Plus que N » (≤ 3), « Rupture » (0, filtre dédié).
+`kinapp_ro` MySQL existe pour deux hôtes (PC de dev et VM de prod), pas en `'%'` : chaque
+GRANT est à faire pour les deux.
+
+GRANT `SELECT (prix, deleted, dispos)` fait par Rézal le 2026-12-04 sur les deux hôtes.
+Vérifié : 149 produits à la carte (deleted = 0), 116 avec stock suivi dont 45 à 0, prix
+pour tous. Le site ramène le stock à 0 au lieu de le passer en négatif : un produit à 0
+qui se vend encore n'a souvent juste pas été réapprovisionné dans la Kfet.
+
+Reste à faire : aligner la liste sur l'action `carte` de `ProduitsController` (filtres
+exacts du site, non vus).
+
 ## Anciens PG et arbre généalogique (exploration du 2026-12-04)
 
 Constat : les prom's 217 à 220 sont dans la Kfet mais marquées `deleted = 1` (ce que la

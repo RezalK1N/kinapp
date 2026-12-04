@@ -31,6 +31,13 @@ GRANT SELECT (id, name, entity_id) ON GestionKIN.categories TO 'kinapp_ro'@'%';
 GRANT SELECT ON GestionKIN.entities TO 'kinapp_ro'@'%';
 ```
 
+Onglet C'vis (optionnel, lu dès que le droit existe, sinon l'onglet s'en passe) :
+
+```sql
+-- dispos = stock disponible (-1 = non suivi)
+GRANT SELECT (prix, deleted, dispos) ON GestionKIN.produits TO 'kinapp_ro'@'%';
+```
+
 Les textes en UTF-8 rangés dans des colonnes latin1 (« JÃ©rÃ´me ») sont réparés à la
 lecture.
 

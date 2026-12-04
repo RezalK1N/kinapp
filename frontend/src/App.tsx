@@ -8,6 +8,7 @@ import Services from "./pages/Services";
 import Profile from "./pages/Profile";
 import Publish from "./pages/Publish";
 import Annuaire from "./pages/Annuaire";
+import Cvis from "./pages/Cvis";
 import Kfet, { KfetGeneralStats, KfetPgView } from "./pages/Kfet";
 
 export default function App() {
@@ -24,6 +25,7 @@ export default function App() {
         <Route path="kfet" element={<Kfet />} />
         <Route path="kfet/pg/:id" element={<KfetPgView />} />
         <Route path="kfet/stats" element={<KfetGeneralStats />} />
+        <Route path="cvis" element={<Cvis />} />
         <Route path="profil" element={<Profile />} />
         {me.can_publish && <Route path="publier" element={<Publish />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
