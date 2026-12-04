@@ -324,3 +324,20 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 .mc-state { font-size: 12px; border-radius: 20px; padding: 1px 10px; border: 1px solid var(--mute); color: var(--mute); white-space: nowrap; }
 .mc-state.ok { border-color: var(--slate); color: var(--slate); }
 .mc-state.busy { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
+
+/* --- Recharger (HelloAsso) --- */
+.rc-h { font-size: 15px; margin: 0 0 10px; }
+.rc-target { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.rc-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+.rc-preset {
+  font: 600 16px inherit; font-family: inherit; color: var(--ink); background: var(--bg); cursor: pointer;
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px 0;
+}
+.rc-preset.on { border-color: var(--red); color: var(--red); background: var(--panel); }
+.rc-note { border-left: 3px solid var(--red); background: var(--panel); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; font-size: 14px; }
+.rc-note p { margin: 4px 0 0; color: var(--mute); }
+.rc-pay { width: 100%; margin-bottom: 16px; }
+.rc-recent { margin: 8px 0 12px; }
+.rc-credited { border-color: #2e7d4f; color: #2e7d4f; }
+.rc-failed { border-color: var(--red); color: var(--red); }
+.rc-ok { color: #2e7d4f; font-weight: 600; }

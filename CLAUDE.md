@@ -156,3 +156,66 @@ Reste à faire : trouver la vraie source de données (capteur, BDD, fichier lu p
 avec le collègue de Rézal qui a accès à la VM machines, puis la lire directement à la
 place du HTML. Le service « Machines » (lien vers le site, migration `portal/0002`) existe
 toujours dans Services.
+
+## Rechargement HelloAsso (étude du 2026-12-04, rien d'implémenté)
+
+But de Rézal : recharger son compte Kfet depuis Kinapp, infos du payeur préremplies,
+contribution HelloAsso à 0 € d'office.
+
+### Site actuel (hello.rezal.fr, VM helloasso, IP dans la mémoire)
+
+Vu seulement en HTTP (pas d'accès SSH depuis Claude, code PHP non lu) : Apache 2.4.58
+Ubuntu derrière le reverse proxy de la rez. `/` redirige vers `qrcode/qrcode.php` :
+formulaire `montant` + `tel` (datalist de tous les PG) + champ caché `caissier`, envoyé
+en POST à `qrcode_verif.php`, qui crée sans doute le checkout HelloAsso et redirige.
+Ancienne version (`qrcode.html`) : QR Lydia + téléphone saisi à la main.
+Côté Kfet, le crédit est écrit **directement dans le MySQL** : produit `helloasso`
+(id 8309, depuis début novembre 2026, ~670 recharges/mois, surtout 10/20/30 €, montants
+entiers = la contribution n'est pas créditée), colonnes `consos.acheteur_helloasso` et
+`consos.helloasso_payment_id` (UNIQUE, donc anti-doublon déjà en place), table
+`suivi_tresorerie` (helloasso_payment_id UNIQUE). Avant, produit « Lydia » (3222).
+
+Problèmes trouvés (à corriger côté VM, pas par Kinapp) :
+- `qrcode.php` est public sur Internet et contient ~770 PG (bucque, fam's, prom's, nom,
+  prénom) avec leur **téléphone** en clair dans le HTML, plus le téléphone du caissier.
+- Listing de répertoire activé (`/qrcode/`, `/css/`) : fichiers `test_form.php`,
+  `qrcode_curlopt.php`, `*_old.*` visibles et exécutables.
+- `admin.php` (login/mot de passe) exposé sur Internet.
+
+### Ce que permet l'API HelloAsso (doc officielle, dev.helloasso.com, lue le 2026-12-04)
+
+- `POST /v5/organizations/{slug}/checkout-intents` (droit « Checkout » du clientId) :
+  `totalAmount`/`initialAmount` en centimes, `itemName`, `backUrl`, `errorUrl`,
+  `returnUrl`, `containsDonation`, `metadata` (JSON renvoyé dans les notifications),
+  `payer` optionnel (`firstName`, `lastName`, `email`, `dateOfBirth`, `address`, `city`,
+  `zipCode`, `country` sur 3 lettres, `companyName`). La doc dit « pre-fill payer info » ;
+  si le payeur peut encore les modifier n'est pas documenté (tester en sandbox,
+  `api.helloasso-sandbox.com`). `redirectUrl` valable 15 min.
+- **Contribution volontaire** : aucun champ pour la masquer, la mettre à 0 ou changer le
+  taux, ni réglage d'organisation documenté. C'est le seul revenu de HelloAsso ; leur
+  guide d'intégration demande au contraire de l'expliquer avant le paiement. Seul le
+  payeur peut la baisser à 0 sur la page HelloAsso. On peut au mieux l'écrire dans
+  Kinapp (« tu peux mettre la contribution à 0 € »), ou demander à HelloAsso.
+- Validation : ne jamais se fier au `returnUrl` ; webhook Order/Payment (non signé,
+  relances jusqu'à ~27 h) puis vérification par `GET checkout-intents/{id}` (champ
+  `order`, paiements `state = Authorized`, `amount`, `amountTip` à part). Abandon après
+  45 min sans paiement.
+
+### Implémenté (2026-12-04, branche `claude/recharge`)
+
+Détail, contrat et déploiement pas à pas : `docs/recharge.md`.
+- Kinapp : app `backend/recharge` (`RechargeRequest`, `GET/POST /api/recharge`,
+  `GET /api/recharge/<uuid>`, commande `recharge_check` = test à blanc), page
+  `frontend/src/pages/Recharger.tsx` (nav après Kfet, routes `/recharger/retour|annule|erreur/:id`,
+  styles `.rc-*`). Réglages `HELLOASSO_RECHARGE_*`, `KINAPP_PUBLIC_URL` ; URL ou secret vide =
+  « pas encore branché » + lien vers hello.rezal.fr.
+- Kinapp n'a ni carte, ni secret HelloAsso, n'écrit ni Kfet ni niki. Il envoie à la VM un
+  POST signé HMAC (fiche Kfet, téléphone, montant, payeur = prénom/nom/mail du compte) et
+  redirige vers le `redirectUrl` HelloAsso (https helloasso.com seulement). « Crédité » =
+  ligne `consos` du produit 8309, même PG, même montant, après la demande.
+- VM : fichier NEUF `deploy/helloasso/www/kinapp/recharge.php` + config hors du site
+  `/etc/kinapp-recharge/config.php` (modèle dans `deploy/helloasso/etc/`). Le crédit reste
+  fait par le webhook existant. Payer refusé par HelloAsso → réessai mail seul puis sans payer.
+- **Pas encore déployé ni testé sur la VM** (pas d'accès SSH, pas de PHP sur le PC). À faire :
+  aligner `item_name`/`metadata` de la config sur `qrcode_verif.php` (sinon paiement non
+  crédité), `recharge_check` en dry run, préremplissage en sandbox, puis recharge réelle de 1 €.

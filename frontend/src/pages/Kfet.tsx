@@ -336,7 +336,7 @@ function Claims() {
   );
 }
 
-function SearchPg({ action, hideBalance, onPick, placeholder }: {
+export function SearchPg({ action, hideBalance, onPick, placeholder }: {
   action?: { label: string; run: (p: KfetPg) => void };
   hideBalance?: boolean;
   onPick?: (p: KfetPg) => void;

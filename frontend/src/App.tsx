@@ -10,6 +10,7 @@ import Publish from "./pages/Publish";
 import Annuaire from "./pages/Annuaire";
 import Cvis from "./pages/Cvis";
 import Machines from "./pages/Machines";
+import Recharger, { RechargeReturn } from "./pages/Recharger";
 import Kfet, { KfetGeneralStats, KfetPgView } from "./pages/Kfet";
 
 export default function App() {
@@ -26,6 +27,10 @@ export default function App() {
         <Route path="kfet" element={<Kfet />} />
         <Route path="kfet/pg/:id" element={<KfetPgView />} />
         <Route path="kfet/stats" element={<KfetGeneralStats />} />
+        <Route path="recharger" element={<Recharger />} />
+        <Route path="recharger/retour/:id" element={<RechargeReturn kind="retour" />} />
+        <Route path="recharger/annule/:id" element={<RechargeReturn kind="annule" />} />
+        <Route path="recharger/erreur/:id" element={<RechargeReturn kind="erreur" />} />
         <Route path="cvis" element={<Cvis />} />
         <Route path="machines" element={<Machines />} />
         <Route path="profil" element={<Profile />} />

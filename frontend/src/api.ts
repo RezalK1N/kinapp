@@ -225,3 +225,28 @@ export type MachinesStatus = {
   machines: Machine[];
   checked_at: string;
 };
+
+export type RechargeAccount = { id: number; bucque: string; fams: string; proms: string; name: string };
+
+export type RechargeItem = {
+  id: string;
+  /** created : demande créée ; redirected : envoyé chez HelloAsso ; credited : crédit vu dans la Kfet. */
+  status: "created" | "redirected" | "failed" | "credited";
+  amount: string;
+  label: string;
+  kfet_user_id: number;
+  created_at: string;
+  credited_at: string | null;
+  balance?: string | null;
+};
+
+export type RechargeConfig = {
+  enabled: boolean;
+  min: string;
+  max: string;
+  presets: string[];
+  fallback_url: string;
+  me: (RechargeAccount & { balance: string }) | null;
+  payer: { firstName?: string; lastName?: string; email?: string };
+  recent: RechargeItem[];
+};

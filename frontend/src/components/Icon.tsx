@@ -15,6 +15,7 @@ const PATHS: Record<string, string> = {
   book: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6",
   phone: "M6 3h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 4 5a2 2 0 0 1 2-2z",
   cvis: "M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2",
+  card: "M3 6h18v12H3zM3 10h18M7 15h4",
   pin: "M9 4h6l-1 6 3 3H7l3-3zM12 13v7",
 };
 

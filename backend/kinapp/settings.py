@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "portal",
     "kfet",
     "machines",
+    "recharge",
 ]
 
 MIDDLEWARE = [
@@ -180,6 +181,27 @@ MACHINES = {
     "URL": env("MACHINES_URL", default=""),
     "TIMEOUT": env.float("MACHINES_TIMEOUT", default=3),
     "TTL": env.int("MACHINES_TTL", default=60),
+}
+
+# --- Recharge Kfet par HelloAsso, lancée depuis Kinapp -----------------------------
+# Kinapp demande un lien de paiement au service de la VM HelloAsso (appel signé HMAC) ;
+# c'est la VM qui parle à HelloAsso et qui crédite la Kfet. URL ou secret vide = onglet
+# « pas encore branché » (hello.rezal.fr reste proposé). Voir docs/recharge.md.
+HELLOASSO_RECHARGE = {
+    "URL": env("HELLOASSO_RECHARGE_URL", default=""),
+    "SECRET": env("HELLOASSO_RECHARGE_SECRET", default=""),
+    "TIMEOUT": env.float("HELLOASSO_RECHARGE_TIMEOUT", default=15),
+    # Adresse publique de Kinapp pour les retours HelloAsso (vide = déduite de la requête).
+    "PUBLIC_URL": env("KINAPP_PUBLIC_URL", default=""),
+    "MIN_CENTS": env.int("HELLOASSO_RECHARGE_MIN_CENTS", default=100),
+    "MAX_CENTS": env.int("HELLOASSO_RECHARGE_MAX_CENTS", default=20000),
+    "PRESETS": env.list("HELLOASSO_RECHARGE_PRESETS", default=["10", "20", "30", "50"]),
+    "MAX_PER_10_MIN": env.int("HELLOASSO_RECHARGE_MAX_PER_10_MIN", default=5),
+    # Produits GestionKIN des crédits HelloAsso, pour voir quand le crédit arrive.
+    "KFET_PRODUCT_IDS": env.list("HELLOASSO_KFET_PRODUCT_IDS", default=["8309"]),
+    # Le PG n'est jamais renvoyé ailleurs que chez HelloAsso.
+    "REDIRECT_HOSTS": env.list("HELLOASSO_REDIRECT_HOSTS", default=["helloasso.com", "helloasso-sandbox.com"]),
+    "FALLBACK_URL": env("HELLOASSO_FALLBACK_URL", default="https://hello.rezal.fr"),
 }
 
 LDAP = {
