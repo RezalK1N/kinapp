@@ -1,0 +1,21 @@
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Identity:
+    """Ce qu'un fournisseur d'identité renvoie quand les identifiants sont bons."""
+
+    username: str
+    first_name: str = ""
+    last_name: str = ""
+    email: str = ""
+    bucque: str = ""
+    fams: str = ""
+    proms: str = ""
+    roles: list[str] = field(default_factory=list)
+
+
+class IdentityProvider:
+    def authenticate(self, username: str, password: str) -> Identity | None:
+        """Renvoie l'identité si les identifiants sont valides, sinon None."""
+        raise NotImplementedError

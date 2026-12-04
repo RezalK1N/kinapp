@@ -1,0 +1,151 @@
+"""Réglages Django de Kinapp.
+
+Tout se configure par variables d'environnement (voir `.env.example` à la racine).
+Sans aucune variable, l'appli démarre en mode dev : SQLite, DEBUG, comptes fictifs.
+"""
+from pathlib import Path
+
+import environ
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+env = environ.Env()
+environ.Env.read_env(BASE_DIR.parent / ".env", overwrite=False)
+
+DEBUG = env.bool("DJANGO_DEBUG", default=True)
+SECRET_KEY = env("DJANGO_SECRET_KEY", default="dev-uniquement-a-changer-en-prod")
+ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
+CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=["http://localhost:5173"])
+
+if not DEBUG and SECRET_KEY.startswith("dev-"):
+    raise RuntimeError("DJANGO_SECRET_KEY doit être défini en production.")
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "rest_framework",
+    "accounts",
+    "content",
+    "portal",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "kinapp.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "kinapp.wsgi.application"
+
+DATABASES = {"default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}")}
+# BDD de niki, en lecture seule (NIKI_METHOD=db). Idéalement un utilisateur SQL avec
+# uniquement SELECT sur la table des comptes.
+if env("NIKI_DATABASE_URL", default=""):
+    DATABASES["niki"] = env.db("NIKI_DATABASE_URL")
+DATABASE_ROUTERS = ["kinapp.dbrouter.NikiRouter"]
+
+LANGUAGE_CODE = "fr-fr"
+TIME_ZONE = "Europe/Paris"
+USE_I18N = True
+USE_TZ = True
+
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+MEDIA_URL = "/media/"
+MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "media")))
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# --- Sécurité des cookies -------------------------------------------------
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 30  # 30 jours : on reste connecté sur son blairal
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+USE_X_FORWARDED_HOST = True
+
+# --- API ------------------------------------------------------------------
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "UNAUTHENTICATED_USER": None,
+    "DEFAULT_THROTTLE_RATES": {"login": env("KINAPP_LOGIN_RATE", default="10/min")},
+}
+
+# --- Identité : niki + LDAP -----------------------------------------------
+# KINAPP_AUTH_MODE :
+#   "mock" : comptes fictifs (dev), voir accounts/providers/mock.py
+#   "niki" : identifiants vérifiés par niki, rôles lus dans le LDAP
+KINAPP_AUTH_MODE = env("KINAPP_AUTH_MODE", default="mock")
+if not DEBUG and KINAPP_AUTH_MODE == "mock" and not env.bool("KINAPP_ALLOW_MOCK_IN_PROD", default=False):
+    raise RuntimeError("Le mode d'auth 'mock' est interdit en production (KINAPP_AUTH_MODE=niki).")
+
+AUTHENTICATION_BACKENDS = ["accounts.backends.KinappBackend", "django.contrib.auth.backends.ModelBackend"]
+
+NIKI = {
+    # Méthode de vérification :
+    #   "db"        : lecture directe de la table des comptes de niki (hash Django)
+    #   "http"      : endpoint Django dédié dans niki (voir docs/niki.md)
+    #   "ldap_bind" : bind LDAP si les comptes niki y sont aussi
+    "METHOD": env("NIKI_METHOD", default="db"),
+    # Table et colonnes lues en mode "db" (par défaut : le auth_user standard de Django).
+    "DB_TABLE": env("NIKI_DB_TABLE", default="auth_user"),
+    "DB_COL_USERNAME": env("NIKI_DB_COL_USERNAME", default="username"),
+    "DB_COL_PASSWORD": env("NIKI_DB_COL_PASSWORD", default="password"),
+    "DB_COL_FIRST_NAME": env("NIKI_DB_COL_FIRST_NAME", default="first_name"),
+    "DB_COL_LAST_NAME": env("NIKI_DB_COL_LAST_NAME", default="last_name"),
+    "DB_COL_EMAIL": env("NIKI_DB_COL_EMAIL", default="email"),
+    "DB_COL_ACTIVE": env("NIKI_DB_COL_ACTIVE", default="is_active"),
+    "LOGIN_URL": env("NIKI_LOGIN_URL", default=""),
+    "API_TOKEN": env("NIKI_API_TOKEN", default=""),
+    "TIMEOUT": env.int("NIKI_TIMEOUT", default=5),
+}
+
+LDAP = {
+    "URI": env("LDAP_URI", default=""),
+    "BIND_DN": env("LDAP_BIND_DN", default=""),
+    "BIND_PASSWORD": env("LDAP_BIND_PASSWORD", default=""),
+    "USER_BASE": env("LDAP_USER_BASE", default=""),
+    "USER_FILTER": env("LDAP_USER_FILTER", default="(uid={username})"),
+    "GROUP_BASE": env("LDAP_GROUP_BASE", default=""),
+    "GROUP_FILTER": env("LDAP_GROUP_FILTER", default="(|(member={dn})(memberUid={username}))"),
+    # Correspondance groupe LDAP (cn) -> rôle Kinapp, ex. "comm=comm,bureau=admin,zikfet=zikfet"
+    "GROUP_ROLE_MAP": env.dict("LDAP_GROUP_ROLE_MAP", default={}),
+    "ATTR_BUCQUE": env("LDAP_ATTR_BUCQUE", default=""),
+    "ATTR_FAMS": env("LDAP_ATTR_FAMS", default=""),
+    "ATTR_PROMS": env("LDAP_ATTR_PROMS", default=""),
+}
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
+}

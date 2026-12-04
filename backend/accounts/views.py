@@ -1,0 +1,83 @@
+from django.contrib.auth import authenticate, login, logout
+from django.views.decorators.csrf import ensure_csrf_cookie
+from rest_framework.authentication import SessionAuthentication
+from rest_framework import status
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
+
+from . import roles as R
+
+
+def enforce_csrf(request):
+    """DRF ne vérifie le CSRF que pour les utilisateurs déjà connectés : on le force
+    sur login/logout pour qu'un site tiers ne puisse pas connecter un PG à un autre compte."""
+    SessionAuthentication().enforce_csrf(request)
+
+
+def serialize_me(user):
+    profile = getattr(user, "profile", None)
+    roles = R.user_roles(user)
+    return {
+        "username": user.get_username(),
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "bucque": profile.bucque if profile else "",
+        "fams": profile.fams if profile else "",
+        "proms": profile.proms if profile else "",
+        "roles": sorted(roles),
+        "role_labels": [R.ROLE_LABELS.get(r, r) for r in sorted(roles)],
+        "can_publish": R.can_publish(user),
+        "is_admin": R.is_admin(user),
+    }
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+@ensure_csrf_cookie
+def csrf(request):
+    """Pose le cookie CSRF ; le front l'appelle au démarrage."""
+    return Response({"ok": True})
+
+
+class LoginThrottle(AnonRateThrottle):
+    """Limite les tentatives de connexion par IP (KINAPP_LOGIN_RATE)."""
+
+    scope = "login"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([LoginThrottle])
+def login_view(request):
+    enforce_csrf(request)
+    username = (request.data.get("username") or "").strip()
+    password = request.data.get("password") or ""
+    try:
+        user = authenticate(request, username=username, password=password)
+    except Exception:
+        return Response(
+            {"detail": "Impossible de joindre niki pour l'instant. Réessaie dans un moment."},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+    if user is None:
+        return Response({"detail": "Identifiant ou mot de passe incorrect."}, status=status.HTTP_400_BAD_REQUEST)
+    login(request, user)
+    return Response(serialize_me(user))
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def logout_view(request):
+    enforce_csrf(request)
+    logout(request)
+    return Response({"ok": True})
+
+
+@api_view(["GET"])
+def me(request):
+    return Response(serialize_me(request.user))

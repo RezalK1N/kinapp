@@ -1,0 +1,58 @@
+import { Link } from "react-router-dom";
+import type { EventItem, News, Service } from "../api";
+import { useMe } from "../auth";
+import EventRow from "../components/EventRow";
+import ServiceTile from "../components/ServiceTile";
+import { authorName, fmtAgo } from "../format";
+import { useApi } from "../hooks";
+import Icon from "../components/Icon";
+
+export default function Home() {
+  const me = useMe();
+  const next = useApi<EventItem | null>("events/next");
+  const news = useApi<News[]>("news?limit=20");
+  const services = useApi<Service[]>("services");
+  const shortcuts = (services.data ?? []).filter((s) => s.shortcut);
+
+  return (
+    <div className="page home">
+      <header className="hello">
+        <h1>Salut {me.bucque || me.first_name || me.username}</h1>
+        {(me.fams || me.proms) && <p className="muted">Fam's {me.fams || "?"} · Prom's {me.proms || "?"}</p>}
+      </header>
+
+      <div className="home-cols">
+        <section>
+          <h2>Actualités</h2>
+          {news.error && <p className="error">{news.error}</p>}
+          {news.data?.length === 0 && <p className="muted">Rien de neuf pour l'instant.</p>}
+          {news.data?.map((n) => (
+            <article key={n.id} className="card news">
+              {n.image && <img src={n.image} alt="" loading="lazy" />}
+              <h3>
+                {n.pinned && <span className="pin" title="Épinglée"><Icon name="pin" size={16} /></span>}
+                {n.title}
+              </h3>
+              {n.body && <p className="news-body">{n.body}</p>}
+              <p className="muted small">{authorName(n.author)} · {fmtAgo(n.created_at)}</p>
+            </article>
+          ))}
+        </section>
+
+        <aside>
+          <section className="card">
+            <h2 className="h-small">Prochain événement</h2>
+            {next.data ? <EventRow e={next.data} /> : <p className="muted">Rien de prévu.</p>}
+            <Link to="/agenda" className="more">Tout l'agenda</Link>
+          </section>
+          {shortcuts.length > 0 && (
+            <section>
+              <h2 className="h-small">Raccourcis</h2>
+              <div className="tiles">{shortcuts.map((s) => <ServiceTile key={s.id} s={s} />)}</div>
+            </section>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

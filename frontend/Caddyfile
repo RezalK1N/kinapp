@@ -1,0 +1,36 @@
+# Sert le front (fichiers statiques) et renvoie /api, /admin et /static vers Django.
+# SITE_ADDRESS = ":80" derrière un reverse proxy existant, ou "kinapp.rezal.fr" pour
+# que Caddy gère lui-même le HTTPS (Let's Encrypt).
+{$SITE_ADDRESS::80} {
+	encode gzip zstd
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle /admin* {
+		reverse_proxy api:8000
+	}
+	handle /static/* {
+		reverse_proxy api:8000
+	}
+	handle_path /media/* {
+		root * /data/media
+		file_server
+	}
+
+	handle {
+		root * /srv
+		@sw path /sw.js /registerSW.js /manifest.webmanifest
+		header @sw Cache-Control "no-cache"
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}

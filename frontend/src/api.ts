@@ -1,0 +1,100 @@
+// Petit client pour l'API Django (cookies de session + jeton CSRF).
+
+export type Me = {
+  username: string;
+  first_name: string;
+  last_name: string;
+  bucque: string;
+  fams: string;
+  proms: string;
+  roles: string[];
+  role_labels: string[];
+  can_publish: boolean;
+  is_admin: boolean;
+};
+
+export type Author = { username: string; bucque: string } | null;
+
+export type News = {
+  id: number;
+  title: string;
+  body: string;
+  image: string | null;
+  pinned: boolean;
+  author: Author;
+  created_at: string;
+  updated_at: string;
+  can_edit: boolean;
+};
+
+export type EventItem = {
+  id: number;
+  title: string;
+  description: string;
+  location: string;
+  start: string;
+  end: string | null;
+  author: Author;
+  can_edit: boolean;
+};
+
+export type Service = {
+  id: number;
+  name: string;
+  subtitle: string;
+  url: string;
+  icon: string;
+  restricted: boolean;
+  shortcut: boolean;
+  coming_soon: boolean;
+};
+
+export class ApiError extends Error {
+  status: number;
+  data: unknown;
+  constructor(status: number, message: string, data: unknown) {
+    super(message);
+    this.status = status;
+    this.data = data;
+  }
+}
+
+function csrfToken(): string {
+  const m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+
+function errorMessage(data: unknown): string {
+  if (data && typeof data === "object") {
+    const d = data as Record<string, unknown>;
+    if (typeof d.detail === "string") return d.detail;
+    const first = Object.entries(d)[0];
+    if (first) {
+      const [field, val] = first;
+      const msg = Array.isArray(val) ? val[0] : val;
+      return field === "non_field_errors" ? String(msg) : `${field} : ${msg}`;
+    }
+  }
+  return "Une erreur est survenue.";
+}
+
+export async function api<T>(path: string, options: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const { json, headers, ...rest } = options;
+  const method = (rest.method ?? "GET").toUpperCase();
+  const h = new Headers(headers);
+  if (json !== undefined) h.set("Content-Type", "application/json");
+  if (method !== "GET") h.set("X-CSRFToken", csrfToken());
+  const res = await fetch(`/api/${path}`, {
+    credentials: "same-origin",
+    ...rest,
+    method,
+    headers: h,
+    body: json !== undefined ? JSON.stringify(json) : rest.body,
+  });
+  if (res.status === 204) return undefined as T;
+  const data = res.headers.get("content-type")?.includes("json") ? await res.json() : null;
+  if (!res.ok) throw new ApiError(res.status, errorMessage(data), data);
+  return data as T;
+}
+
+export const ensureCsrf = () => api<{ ok: boolean }>("auth/csrf");
