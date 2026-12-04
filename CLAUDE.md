@@ -47,6 +47,27 @@ But : fusionner planning scolaire et extrascolaire dans la même grille. À fair
    (groupe ou utilisateur) et filtrer `GET /api/events` selon l'utilisateur connecté.
 4. Secrets de l'API école dans `.env` uniquement.
 
+## Onglet C'vis (2026-12-04)
+
+`GET /api/cvis/products` (`backend/kfet/cvis.py`) + page `frontend/src/pages/Cvis.tsx`
+(entrée de nav après Kfet, styles `.cv-*`). Produits = `produits` dont la catégorie
+appartient à l'entité `KFET_CVIS_ENTITY_ID` (2 = « C'VIS » : Snack Sucré, Repas, Biaude,
+Hygiène…). Groupés par catégorie, recherche sans accents, filtre catégorie, « vendus en
+30 j » tiré de `consos`. Cache 5 min. Par défaut seuls les produits « à la carte » sont
+envoyés ; `?all=1` ajoute les ~1100 anciens (la catégorie historique « CVIS »).
+
+Droits : `kinapp_ro` ne lit que `id, name, categorie_id` de `produits`. Les colonnes
+`prix`, `deleted` et `ref` existent mais sont refusées. `cvis.readable_columns()` teste
+`prix`/`deleted` (cache 10 min) : sans `deleted`, « à la carte » = vendu dans les
+`KFET_CVIS_ACTIVE_DAYS` (180) derniers jours ; sans `prix`, pas de prix. Le stock n'est
+dans aucune colonne de `produits` : table inconnue (le compte ne peut pas lister les
+tables qu'il ne lit pas). Le front sait déjà afficher stock, « Plus que N » (≤ 3) et
+« Rupture » (≤ 0, filtre « En rupture ») ; il manque seulement `STOCK_COLUMN` côté back.
+
+Reste à faire : obtenir de Rézal `SHOW TABLES; SHOW CREATE TABLE produits;` (compte admin
+Kfet), puis le `GRANT SELECT` du stock + `GRANT SELECT (prix, deleted) ON
+GestionKIN.produits`, et brancher le stock dans `load_products()`.
+
 ## Anciens PG et arbre généalogique (exploration du 2026-12-04)
 
 Constat : les prom's 217 à 220 sont dans la Kfet mais marquées `deleted = 1` (ce que la

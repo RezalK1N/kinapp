@@ -190,3 +190,21 @@ export type KfetStats = {
 };
 
 export type KfetPg = { id: number; bucque: string; fams: string; proms: string; name: string; balance: string | null };
+
+export type CvisProduct = {
+  id: number;
+  name: string;
+  category: string;
+  price: string | null;
+  stock: number | null;
+  active: boolean;
+  sold_30d: number;
+  last_sale: string | null;
+};
+export type CvisCatalog = {
+  products: CvisProduct[];
+  has_price: boolean;
+  has_stock: boolean;
+  active_rule: "deleted" | "sales";
+  active_days: number;
+};

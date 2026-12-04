@@ -300,3 +300,14 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .pickable { cursor: pointer; }
 .pickable:hover { background: var(--panel); }
+
+/* --- C'vis --- */
+.cv-note { background: var(--panel); border-radius: var(--radius); padding: 10px 12px; color: var(--mute); }
+.cv-group { margin-top: 14px; }
+.cv-cat { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--mute); margin: 0; padding-bottom: 4px; border-bottom: 2px solid var(--ink); }
+.cv-price { font-weight: 600; white-space: nowrap; }
+.cv-stock { font-size: 12px; border-radius: 20px; padding: 1px 10px; border: 1px solid var(--slate); color: var(--slate); white-space: nowrap; }
+.cv-stock.low { border-color: var(--red); color: var(--red); }
+.cv-stock.out { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
+.cv-out .dir-name { color: var(--mute); text-decoration: line-through; text-decoration-color: var(--red); }
+.cv-old { opacity: 0.55; }

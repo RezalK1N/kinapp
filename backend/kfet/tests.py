@@ -197,3 +197,51 @@ class KfetDisabledTests(TestCase):
         c.force_authenticate(sync_user(Identity("x")))
         r = c.get("/api/kfet/me")
         self.assertEqual(r.status_code, 503)
+
+
+class CvisTests(TestCase):
+    def setUp(self):
+        make_kfet_schema()
+        with connection.cursor() as cur:
+            cur.execute("INSERT INTO categories VALUES (3, 'Hygiène', 2)")
+            cur.execute("INSERT INTO produits VALUES (4, ' Savon ', 3), (5, 'Vieux truc', 2)")
+            # Savon vendu il y a 10 jours, vieux truc il y a deux ans.
+            cur.execute("INSERT INTO consos VALUES (20, 10, 10, 4, %s, 1.5, 3)", [NOW - 10 * 86400])
+            cur.execute("INSERT INTO consos VALUES (21, 10, 10, 5, %s, 1.0, 1)", [NOW - 700 * 86400])
+        cache.clear()
+        p = mock.patch.object(db, "TEST_ALIAS", "default")
+        p.start()
+        self.addCleanup(p.stop)
+        self.c = APIClient()
+        self.c.force_authenticate(sync_user(Identity(username="jdupont", first_name="Jean", last_name="Dupont",
+                                                     email="j@x.fr", proms="224")))
+
+    def test_lists_only_cvis_products_without_optional_columns(self):
+        self.assertEqual([p["name"] for p in self.c.get("/api/cvis/products").json()["products"]], ["Savon", "Chips"])
+        r = self.c.get("/api/cvis/products?all=1").json()
+        self.assertEqual([p["name"] for p in r["products"]], ["Savon", "Chips", "Vieux truc"])
+        self.assertFalse(r["has_price"])
+        self.assertFalse(r["has_stock"])
+        self.assertEqual(r["active_rule"], "sales")
+        by = {p["name"]: p for p in r["products"]}
+        self.assertTrue(by["Chips"]["active"])
+        self.assertFalse(by["Vieux truc"]["active"])
+        self.assertEqual(by["Savon"]["sold_30d"], 3)
+        self.assertIsNone(by["Savon"]["price"])
+
+    def test_uses_price_and_deleted_when_readable(self):
+        with connection.cursor() as cur:
+            cur.execute("ALTER TABLE produits ADD COLUMN prix decimal(10,2)")
+            cur.execute("ALTER TABLE produits ADD COLUMN deleted integer DEFAULT 0")
+            cur.execute("UPDATE produits SET prix = 1.2 WHERE id = 2")
+            cur.execute("UPDATE produits SET deleted = 1 WHERE id = 4")
+        r = self.c.get("/api/cvis/products?all=1").json()
+        self.assertTrue(r["has_price"])
+        self.assertEqual(r["active_rule"], "deleted")
+        by = {p["name"]: p for p in r["products"]}
+        self.assertEqual(by["Chips"]["price"], "1.20")
+        self.assertFalse(by["Savon"]["active"])
+        self.assertTrue(by["Vieux truc"]["active"])
+
+    def test_requires_login(self):
+        self.assertIn(APIClient().get("/api/cvis/products").status_code, (401, 403))

@@ -166,6 +166,11 @@ KFET = {
     # Qui peut ouvrir la page de consos d'un autre PG : vide = tout PG connecté,
     # sinon des rôles séparés par des virgules (ex. "admin,zikfet").
     "OTHERS_PAGE_ROLES": env.list("KFET_OTHERS_PAGE_ROLES", default=[]),
+    # Onglet C'vis : entité GestionKIN dont on liste les produits (table `entities`).
+    "CVIS_ENTITY_ID": env.int("KFET_CVIS_ENTITY_ID", default=2),
+    # Sans la colonne `produits.deleted`, un produit est « à la carte » s'il s'est vendu
+    # dans ce nombre de jours.
+    "CVIS_ACTIVE_DAYS": env.int("KFET_CVIS_ACTIVE_DAYS", default=180),
 }
 
 LDAP = {
