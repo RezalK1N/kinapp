@@ -186,3 +186,4 @@ a.tile:hover { border-color: var(--ink); }
 .dir-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
 .dir-side .chip { margin: 0; }
 .dir-phone { display: inline-flex; align-items: center; gap: 4px; color: var(--slate); text-decoration: none; font-size: 14px; white-space: nowrap; }
+.nudge { display: block; text-decoration: none; border-color: var(--red); color: var(--ink); font-weight: 600; }

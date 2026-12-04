@@ -72,8 +72,33 @@ def entries():
         data = [_with_name(e) for e in data]
         data.sort(key=lambda e: e["name"].casefold())
         cache.set(CACHE_KEY, data, settings.KINAPP_DIRECTORY_TTL)
-    # Appliqué à chaque appel (pas mis en cache) pour qu'un « masquer » soit immédiat.
+    # Réglages saisis dans Kinapp, appliqués à chaque appel (pas mis en cache) pour
+    # qu'un changement soit visible tout de suite. Ils priment sur niki.
+    from django.db.models import Q
+
     from .models import Profile
 
-    hidden = set(Profile.objects.filter(hide_phone=True).values_list("user__username", flat=True))
-    return [dict(e, phone="") if e["username"] in hidden else e for e in data]
+    overrides = {
+        p["user__username"]: p
+        for p in Profile.objects.filter(Q(hide_phone=True) | ~Q(custom_bucque="") | ~Q(kgibs="")).values(
+            "user__username", "hide_phone", "custom_bucque", "kgibs"
+        )
+    }
+    if not overrides:
+        return data
+    out = []
+    for e in data:
+        o = overrides.get(e["username"])
+        if o:
+            e = dict(e)
+            if o["hide_phone"]:
+                e["phone"] = ""
+            if o["custom_bucque"]:
+                e["bucque"] = o["custom_bucque"]
+            if o["kgibs"]:
+                e["chambre"] = o["kgibs"]
+            _with_name(e)
+        out.append(e)
+    if any(o["custom_bucque"] for o in overrides.values()):
+        out.sort(key=lambda e: e["name"].casefold())
+    return out

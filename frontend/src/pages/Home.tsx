@@ -21,6 +21,12 @@ export default function Home() {
         {(me.fams || me.proms) && <p className="muted">Fam's {me.fams || "?"} · Prom's {me.proms || "?"}</p>}
       </header>
 
+      {!me.kgibs && (
+        <Link to="/profil" className="card nudge">
+          Renseigne ton kgib's pour que les autres PGs te trouvent dans l'annuaire →
+        </Link>
+      )}
+
       <div className="home-cols">
         <section>
           <h2>Actualités</h2>

@@ -13,6 +13,8 @@ export type Me = {
   can_publish: boolean;
   is_admin: boolean;
   hide_phone: boolean;
+  niki_bucque: string;
+  kgibs: string;
 };
 
 export type DirectoryEntry = {

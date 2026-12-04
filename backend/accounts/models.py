@@ -14,8 +14,16 @@ class Profile(models.Model):
     fams = models.CharField("fam's", max_length=20, blank=True)
     proms = models.CharField("prom's", max_length=20, blank=True)
     roles = models.JSONField(default=list, blank=True)
-    # Seul réglage propre à Kinapp : le PG peut masquer son numéro dans l'annuaire.
+    # Réglages propres à Kinapp, saisis par le PG lui-même (jamais écrits dans niki).
     hide_phone = models.BooleanField("masquer mon numéro", default=False)
+    custom_bucque = models.CharField("bucque saisie", max_length=46, blank=True,
+                                     help_text="Prime sur la bucque de niki (souvent vide).")
+    kgibs = models.CharField("kgib's", max_length=20, blank=True,
+                             help_text="Chambre saisie par le PG ; prime sur celle de niki (pas à jour).")
+
+    @property
+    def effective_bucque(self) -> str:
+        return self.custom_bucque or self.bucque
     synced_at = models.DateTimeField(auto_now=True)
 
     class Meta:

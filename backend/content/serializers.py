@@ -10,7 +10,7 @@ class AuthorField(serializers.Field):
         from accounts.roles import display_name
 
         profile = getattr(user, "profile", None)
-        return {"username": user.get_username(), "bucque": profile.bucque if profile else "", "name": display_name(user)}
+        return {"username": user.get_username(), "bucque": profile.effective_bucque if profile else "", "name": display_name(user)}
 
 
 class NewsSerializer(serializers.ModelSerializer):

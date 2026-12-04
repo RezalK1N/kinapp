@@ -6,8 +6,10 @@ type AuthState = {
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
-  updateMe: (changes: Partial<Pick<Me, "hide_phone">>) => Promise<void>;
+  updateMe: (changes: MeChanges) => Promise<void>;
 };
+
+export type MeChanges = { hide_phone?: boolean; custom_bucque?: string; kgibs?: string };
 
 const AuthContext = createContext<AuthState | null>(null);
 
@@ -42,7 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMe(null);
   }, []);
 
-  const updateMe = useCallback(async (changes: Partial<Pick<Me, "hide_phone">>) => {
+  const updateMe = useCallback(async (changes: MeChanges) => {
     setMe(await api<Me>("me", { method: "PATCH", json: changes }));
   }, []);
 

@@ -23,7 +23,9 @@ def serialize_me(user):
         "username": user.get_username(),
         "first_name": user.first_name,
         "last_name": user.last_name,
-        "bucque": profile.bucque if profile else "",
+        "bucque": profile.effective_bucque if profile else "",
+        "niki_bucque": profile.bucque if profile else "",
+        "kgibs": profile.kgibs if profile else "",
         "display_name": R.display_name(user),
         "fams": profile.fams if profile else "",
         "proms": profile.proms if profile else "",
@@ -82,14 +84,26 @@ def logout_view(request):
 
 @api_view(["GET", "PATCH"])
 def me(request):
-    """GET : le PG connecté. PATCH : ses réglages Kinapp (pour l'instant hide_phone)."""
+    """GET : le PG connecté. PATCH : ses réglages Kinapp (hide_phone, custom_bucque, kgibs),
+    stockés dans Kinapp uniquement."""
     if request.method == "PATCH":
         from .models import Profile
 
         profile, _ = Profile.objects.get_or_create(user=request.user)
+        changed = []
         if "hide_phone" in request.data:
             profile.hide_phone = bool(request.data["hide_phone"])
-            profile.save(update_fields=["hide_phone"])
+            changed.append("hide_phone")
+        for field in ("custom_bucque", "kgibs"):
+            if field in request.data:
+                value = str(request.data[field] or "").strip()
+                max_len = Profile._meta.get_field(field).max_length
+                if len(value) > max_len:
+                    return Response({field: f"{max_len} caractères maximum."}, status=status.HTTP_400_BAD_REQUEST)
+                setattr(profile, field, value)
+                changed.append(field)
+        if changed:
+            profile.save(update_fields=changed)
         request.user.refresh_from_db()
     return Response(serialize_me(request.user))
 

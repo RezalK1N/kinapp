@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth, useMe } from "../auth";
 
@@ -6,7 +6,7 @@ type InstallEvent = Event & { prompt: () => Promise<void> };
 
 export default function Profile() {
   const me = useMe();
-  const { logout, updateMe } = useAuth();
+  const { logout } = useAuth();
   const navigate = useNavigate();
   const [install, setInstall] = useState<InstallEvent | null>(null);
   const standalone = window.matchMedia("(display-mode: standalone)").matches;
@@ -39,16 +39,10 @@ export default function Profile() {
       <section className="card">
         <h2 className="h-small">Mes droits</h2>
         <div>{me.role_labels.map((r) => <span key={r} className="chip">{r}</span>)}</div>
-        <p className="muted small">Ces infos viennent de niki et du LDAP, elles ne se modifient pas ici.</p>
+        <p className="muted small">Tes droits viennent du LDAP, ils ne se modifient pas ici.</p>
       </section>
 
-      <section className="card">
-        <h2 className="h-small">Annuaire</h2>
-        <label className="check">
-          <input type="checkbox" checked={me.hide_phone} onChange={(e) => updateMe({ hide_phone: e.target.checked })} />
-          Masquer mon numéro dans l'annuaire
-        </label>
-      </section>
+      <DirectoryForm />
 
       <section className="card soon">
         <h2 className="h-small">Solde Kfet</h2>
@@ -71,5 +65,51 @@ export default function Profile() {
       {me.is_admin && <a className="btn ghost" href="/admin/">Administration</a>}
       <button className="btn" onClick={() => logout().then(() => navigate("/", { replace: true }))}>Se déconnecter</button>
     </div>
+  );
+}
+
+/** Ce que le PG renseigne lui-même pour l'annuaire (stocké dans Kinapp, pas dans niki). */
+function DirectoryForm() {
+  const me = useMe();
+  const { updateMe } = useAuth();
+  const [bucque, setBucque] = useState(me.bucque);
+  const [kgibs, setKgibs] = useState(me.kgibs);
+  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const dirty = bucque.trim() !== me.bucque || kgibs.trim() !== me.kgibs;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setState("saving");
+    setError(null);
+    try {
+      // Bucque identique à celle de niki : on n'enregistre rien de spécial.
+      await updateMe({ custom_bucque: bucque.trim() === me.niki_bucque ? "" : bucque.trim(), kgibs: kgibs.trim() });
+      setState("saved");
+    } catch (err) {
+      setError((err as Error).message);
+      setState("idle");
+    }
+  }
+
+  return (
+    <form className="card form" onSubmit={submit}>
+      <h2 className="h-small">Mes infos dans l'annuaire</h2>
+      <div className="row">
+        <label>Bucque<input value={bucque} maxLength={46} placeholder={me.niki_bucque || "ta bucque"}
+          onChange={(e) => { setBucque(e.target.value); setState("idle"); }} /></label>
+        <label>Kgib's<input value={kgibs} maxLength={20} placeholder="n° de chambre"
+          onChange={(e) => { setKgibs(e.target.value); setState("idle"); }} /></label>
+      </div>
+      <label className="check">
+        <input type="checkbox" checked={me.hide_phone} onChange={(e) => updateMe({ hide_phone: e.target.checked })} />
+        Masquer mon numéro dans l'annuaire
+      </label>
+      {error && <p className="error">{error}</p>}
+      <div className="row" style={{ alignItems: "center" }}>
+        <button className="btn" disabled={!dirty || state === "saving"}>Enregistrer</button>
+        {state === "saved" && !dirty && <span className="muted small">Enregistré.</span>}
+      </div>
+    </form>
   );
 }

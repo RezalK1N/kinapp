@@ -49,6 +49,6 @@ def display_name(user) -> str:
     if user is None:
         return ""
     profile = getattr(user, "profile", None)
-    if profile and profile.bucque:
-        return profile.bucque
+    if profile and profile.effective_bucque:
+        return profile.effective_bucque
     return f"{user.first_name} {user.last_name}".strip() or user.get_username()

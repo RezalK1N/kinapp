@@ -187,3 +187,24 @@ class HidePhoneTests(TestCase):
         self.assertEqual(mine["phone"], "")
         other = next(e for e in c.get("/api/annuaire").json() if e["username"] == "comm")
         self.assertNotEqual(other["phone"], "")
+
+
+class SelfEditTests(TestCase):
+    def test_kgibs_and_bucque_override_niki(self):
+        from django.core.cache import cache
+
+        from accounts.backends import sync_user
+        from accounts.providers.mock import MOCK_USERS
+
+        cache.clear()
+        user = sync_user(MOCK_USERS["pg"])
+        c = APIClient()
+        c.force_authenticate(user)
+        r = c.patch("/api/me", {"kgibs": " 4-77 ", "custom_bucque": "Zgeg"}, format="json")
+        self.assertEqual((r.json()["kgibs"], r.json()["bucque"], r.json()["niki_bucque"]), ("4-77", "Zgeg", "Zgeg 42"))
+        mine = next(e for e in c.get("/api/annuaire").json() if e["username"] == "pg")
+        self.assertEqual((mine["chambre"], mine["name"]), ("4-77", "Zgeg"))
+        # Une reconnexion (resync niki) ne doit pas écraser les saisies.
+        sync_user(MOCK_USERS["pg"])
+        self.assertEqual(c.get("/api/me").json()["kgibs"], "4-77")
+        self.assertEqual(c.patch("/api/me", {"kgibs": "x" * 21}, format="json").status_code, 400)
