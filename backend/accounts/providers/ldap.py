@@ -70,5 +70,8 @@ class LdapDirectory:
             groups = {str(g.cn.value) for g in conn.entries if "cn" in g}
         mapping = {k.strip().lower(): v.strip() for k, v in self.conf["GROUP_ROLE_MAP"].items()}
         result["groups"] = sorted(groups)
-        result["roles"] = sorted({mapping[g.lower()] for g in groups if g.lower() in mapping})
+        # Un groupe peut donner plusieurs rôles : "zt_cercle=zio|admin".
+        result["roles"] = sorted(
+            {r.strip() for g in groups if g.lower() in mapping for r in mapping[g.lower()].split("|") if r.strip()}
+        )
         return result

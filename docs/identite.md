@@ -79,7 +79,7 @@ LDAP_USER_BASE=ou=users,dc=rezal,dc=fr
 LDAP_USER_FILTER=(cn={username})
 LDAP_GROUP_BASE=ou=groups,dc=rezal,dc=fr
 LDAP_GROUP_FILTER=(member={dn})
-LDAP_GROUP_ROLE_MAP=team_rezal=admin,ZiO=admin,ViziO=admin,MT=admin,Com_int=comm,team_kfet=zikfet,zt_cercle=zio
+LDAP_GROUP_ROLE_MAP=team_rezal=admin,ViziO=admin,MT=admin,zt_cercle=zio,team_kfet=zikfet,Com_int=comm
 ```
 
 `LDAP_GROUP_ROLE_MAP` associe le `cn` d'un groupe (casse ignorée) à un rôle Kinapp
@@ -88,10 +88,12 @@ résident. Changer la correspondance ne demande qu'un redémarrage, pas de code.
 
 | Groupe LDAP | Rôle Kinapp |
 | --- | --- |
-| `team_rezal`, `ZiO`, `ViziO`, `MT` | admin |
+| `team_rezal`, `ViziO`, `MT` | admin |
 | `Com_int` (à créer dans le LDAP) | comm |
 | `team_kfet` | zikfet |
-| `zt_cercle` | zio |
+| `zt_cercle` | zio (qui donne aussi les droits admin) |
+
+Un groupe peut donner plusieurs rôles avec `|` : `zt_cercle=zio|admin`.
 
 ## Saisi par le PG dans Kinapp
 

@@ -217,7 +217,7 @@ class LdapDirectoryTests(TestCase):
         conf = {
             "URI": "ldap://ldap.test", "BIND_DN": "", "BIND_PASSWORD": "", "USER_BASE": "ou=users,dc=rezal,dc=fr",
             "USER_FILTER": "(cn={username})", "GROUP_BASE": "ou=groups,dc=rezal,dc=fr", "GROUP_FILTER": "(member={dn})",
-            "GROUP_ROLE_MAP": {"team_rezal": "admin", "vizio": "zio"}, "ATTR_BUCQUE": "", "ATTR_FAMS": "", "ATTR_PROMS": "",
+            "GROUP_ROLE_MAP": {"team_rezal": "admin", "vizio": "zio|comm"}, "ATTR_BUCQUE": "", "ATTR_FAMS": "", "ATTR_PROMS": "",
         }
         user = mock.MagicMock(entry_dn="cn=jdupont,ou=users,dc=rezal,dc=fr")
         user.__contains__.return_value = False
@@ -238,7 +238,7 @@ class LdapDirectoryTests(TestCase):
         conn.search.side_effect = search
         with mock.patch.object(L, "Connection", return_value=conn) as C, mock.patch.object(L, "Server"):
             info = L.LdapDirectory(conf).lookup("jdupont")
-        self.assertEqual(info["roles"], ["admin", "zio"])
+        self.assertEqual(info["roles"], ["admin", "comm", "zio"])
         self.assertEqual(searches[0], "(cn=jdupont)")
         self.assertEqual(searches[1], "(member=cn=jdupont,ou=users,dc=rezal,dc=fr)")
         self.assertIsNone(C.call_args.kwargs["user"])  # bind anonyme
@@ -253,3 +253,12 @@ class DefaultRoleMapTests(TestCase):
         self.assertEqual(m["com_int"], "comm")
         self.assertEqual(m["team_kfet"], "zikfet")
         self.assertEqual(m["zt_cercle"], "zio")
+        self.assertNotIn("zio", m)
+
+    def test_zio_is_admin_and_multi_roles(self):
+        from accounts import roles as R
+        from accounts.backends import sync_user
+        from accounts.providers.base import Identity
+
+        user = sync_user(Identity("cercle", roles=["zio"]))
+        self.assertTrue(R.is_admin(user) and R.can_publish(user) and user.is_staff)

@@ -17,6 +17,9 @@ ROLE_LABELS = {
     ZIO: "ZiO",
 }
 
+# Rôles qui en donnent d'autres : le ZiO (zt_cercle) a aussi les droits admin.
+IMPLIED_ROLES = {ZIO: {ADMIN}}
+
 # Qui peut publier des actus et des événements.
 PUBLISHER_ROLES = {COMM, ADMIN}
 
@@ -29,6 +32,8 @@ def user_roles(user) -> set[str]:
     roles.add(RESIDENT)
     if user.is_superuser:
         roles.add(ADMIN)
+    for role in list(roles):
+        roles |= IMPLIED_ROLES.get(role, set())
     return roles
 
 

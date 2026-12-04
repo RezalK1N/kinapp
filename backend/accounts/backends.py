@@ -34,7 +34,7 @@ def sync_user(identity):
     user.first_name = identity.first_name
     user.last_name = identity.last_name
     user.email = identity.email
-    is_admin = R.ADMIN in identity.roles
+    is_admin = R.ADMIN in identity.roles or any(R.ADMIN in R.IMPLIED_ROLES.get(r, ()) for r in identity.roles)
     # Les admins Kinapp ont accès à /admin (modération, dépannage).
     user.is_staff = is_admin or user.is_superuser
     user.save()
