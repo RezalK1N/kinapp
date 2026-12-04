@@ -62,7 +62,7 @@ export default function Profile() {
         </section>
       )}
 
-      {me.is_admin && <a className="btn ghost" href="/admin/">Administration</a>}
+      {me.can_access_admin && <a className="btn ghost" href="/admin/">Administration</a>}
       <button className="btn" onClick={() => logout().then(() => navigate("/", { replace: true }))}>Se déconnecter</button>
     </div>
   );

@@ -12,6 +12,7 @@ export type Me = {
   role_labels: string[];
   can_publish: boolean;
   is_admin: boolean;
+  can_access_admin: boolean;
   hide_phone: boolean;
   niki_bucque: string;
   kgibs: string;

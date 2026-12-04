@@ -33,6 +33,7 @@ def serialize_me(user):
         "role_labels": [R.ROLE_LABELS.get(r, r) for r in sorted(roles)],
         "can_publish": R.can_publish(user),
         "is_admin": R.is_admin(user),
+        "can_access_admin": user.is_staff,
         "hide_phone": profile.hide_phone if profile else False,
     }
 

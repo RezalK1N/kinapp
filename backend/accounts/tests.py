@@ -21,6 +21,7 @@ class MockLoginTests(TestCase):
         self.assertTrue(r.json()["can_publish"])
         me = self.client.get("/api/me").json()
         self.assertEqual(me["bucque"], "Kom'")
+        self.assertFalse(me["is_admin"] or me["can_access_admin"])  # comm n'est pas admin
         self.assertIn("resident", me["roles"])
 
     def test_login_bad_password(self):
