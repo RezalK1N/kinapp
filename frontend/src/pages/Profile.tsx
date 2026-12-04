@@ -23,9 +23,9 @@ export default function Profile() {
   return (
     <div className="page narrow">
       <header className="profile-head">
-        <div className="avatar">{(me.bucque || me.username).slice(0, 1).toUpperCase()}</div>
+        <div className="avatar">{me.display_name.slice(0, 1).toUpperCase()}</div>
         <div>
-          <h1>{me.bucque || me.username}</h1>
+          <h1>{me.display_name}</h1>
           <p className="muted">{me.first_name} {me.last_name}</p>
         </div>
       </header>

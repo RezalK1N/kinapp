@@ -5,6 +5,7 @@ export type Me = {
   first_name: string;
   last_name: string;
   bucque: string;
+  display_name: string;
   fams: string;
   proms: string;
   roles: string[];
@@ -23,9 +24,10 @@ export type DirectoryEntry = {
   last_name: string;
   chambre: string;
   phone: string;
+  name: string; // bucque, sinon prénom nom
 };
 
-export type Author = { username: string; bucque: string } | null;
+export type Author = { username: string; bucque: string; name: string } | null;
 
 export type News = {
   id: number;

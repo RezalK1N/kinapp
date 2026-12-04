@@ -17,7 +17,7 @@ export default function Home() {
   return (
     <div className="page home">
       <header className="hello">
-        <h1>Salut {me.bucque || me.first_name || me.username}</h1>
+        <h1>Salut {me.bucque || me.first_name || me.display_name}</h1>
         {(me.fams || me.proms) && <p className="muted">Fam's {me.fams || "?"} · Prom's {me.proms || "?"}</p>}
       </header>
 

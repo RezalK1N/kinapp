@@ -42,3 +42,13 @@ def can_publish(user) -> bool:
 
 def is_admin(user) -> bool:
     return ADMIN in user_roles(user)
+
+
+def display_name(user) -> str:
+    """Bucque si on l'a (seuls ~280 PGs l'ont dans niki), sinon prénom nom, sinon identifiant."""
+    if user is None:
+        return ""
+    profile = getattr(user, "profile", None)
+    if profile and profile.bucque:
+        return profile.bucque
+    return f"{user.first_name} {user.last_name}".strip() or user.get_username()

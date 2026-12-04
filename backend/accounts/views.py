@@ -24,6 +24,7 @@ def serialize_me(user):
         "first_name": user.first_name,
         "last_name": user.last_name,
         "bucque": profile.bucque if profile else "",
+        "display_name": R.display_name(user),
         "fams": profile.fams if profile else "",
         "proms": profile.proms if profile else "",
         "roles": sorted(roles),

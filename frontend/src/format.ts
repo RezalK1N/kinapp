@@ -43,4 +43,4 @@ export function toLocalInput(iso: string | null): string {
   return `${isoDate(d)}T${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-export const authorName = (a: { bucque: string; username: string } | null) => (a ? a.bucque || a.username : "");
+export const authorName = (a: { name: string } | null) => (a ? a.name : "");

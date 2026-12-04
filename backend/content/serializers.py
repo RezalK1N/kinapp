@@ -7,8 +7,10 @@ class AuthorField(serializers.Field):
     def to_representation(self, user):
         if user is None:
             return None
+        from accounts.roles import display_name
+
         profile = getattr(user, "profile", None)
-        return {"username": user.get_username(), "bucque": profile.bucque if profile else ""}
+        return {"username": user.get_username(), "bucque": profile.bucque if profile else "", "name": display_name(user)}
 
 
 class NewsSerializer(serializers.ModelSerializer):

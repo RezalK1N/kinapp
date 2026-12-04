@@ -3,6 +3,8 @@ import type { DirectoryEntry } from "../api";
 import Icon from "../components/Icon";
 import { useApi } from "../hooks";
 
+const LIMIT = 177; // ~1000 PGs : on n'affiche que le début tant qu'on ne cherche pas
+
 // Sans accents ni majuscules, pour que « lea » trouve « Léa ».
 const norm = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
@@ -28,19 +30,22 @@ export default function Annuaire() {
       {error && <p className="error">{error}</p>}
       {!loading && !error && <p className="muted small">{list.length} PG{list.length > 1 ? "s" : ""}</p>}
       <ul className="dir">
-        {list.slice(0, 177).map((e) => (
+        {list.slice(0, LIMIT).map((e) => (
           <li key={e.username} className="dir-row">
             <div>
-              <div className="dir-name">{e.bucque || e.username}</div>
+              <div className="dir-name">{e.name}</div>
               <div className="muted small">
-                {[e.fams && `${e.fams}`, e.proms && `${e.proms}`].filter(Boolean).join(" · ")}
-                {(e.first_name || e.last_name) && ` · ${e.first_name} ${e.last_name}`}
+                {[
+                  e.fams && `Fam's ${e.fams}`,
+                  e.proms && `Prom's ${e.proms}`,
+                  e.bucque && `${e.first_name} ${e.last_name}`.trim(),
+                ].filter(Boolean).join(" · ")}
               </div>
             </div>
             <div className="dir-side">
               {e.chambre && <span className="chip">ch. {e.chambre}</span>}
               {e.phone && (
-                <a className="dir-phone" href={`tel:${e.phone.replace(/\s/g, "")}`} aria-label={`Appeler ${e.bucque}`}>
+                <a className="dir-phone" href={`tel:${e.phone.replace(/\s/g, "")}`} aria-label={`Appeler ${e.name}`}>
                   <Icon name="phone" size={18} /> {e.phone}
                 </a>
               )}
@@ -48,6 +53,7 @@ export default function Annuaire() {
           </li>
         ))}
       </ul>
+      {list.length > LIMIT && <p className="muted small">… et {list.length - LIMIT} autres : affine ta recherche.</p>}
     </div>
   );
 }

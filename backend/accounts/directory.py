@@ -13,6 +13,13 @@ CACHE_KEY = "kinapp:annuaire"
 FIELDS = ["username", "bucque", "fams", "proms", "first_name", "last_name", "chambre", "phone"]
 
 
+def _with_name(e: dict) -> dict:
+    """Nom affiché : bucque, sinon prénom nom (la bucque n'est remplie que pour ~280 PGs).
+    Point d'accroche pour compléter plus tard la bucque depuis le LDAP."""
+    e["name"] = e["bucque"] or f"{e['first_name']} {e['last_name']}".strip() or e["username"]
+    return e
+
+
 def _mock_entries():
     from .providers.mock import MOCK_USERS
 
@@ -26,6 +33,8 @@ def _mock_entries():
              chambre="246", phone="06 00 00 00 46"),
         dict(username="tgarcia", bucque="Tchoin", fams="7", proms="224", first_name="Tom", last_name="Garcia",
              chambre="177", phone=""),
+        dict(username="nbucque", bucque="", fams="", proms="226", first_name="Nina", last_name="Roux",
+             chambre="077", phone="06 00 00 00 77"),
     ]
     return rows
 
@@ -60,7 +69,8 @@ def entries():
     data = cache.get(CACHE_KEY)
     if data is None:
         data = _mock_entries() if settings.KINAPP_AUTH_MODE == "mock" else _niki_entries()
-        data.sort(key=lambda e: (e["bucque"] or e["username"]).casefold())
+        data = [_with_name(e) for e in data]
+        data.sort(key=lambda e: e["name"].casefold())
         cache.set(CACHE_KEY, data, settings.KINAPP_DIRECTORY_TTL)
     # Appliqué à chaque appel (pas mis en cache) pour qu'un « masquer » soit immédiat.
     from .models import Profile

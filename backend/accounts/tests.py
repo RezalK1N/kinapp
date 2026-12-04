@@ -117,6 +117,14 @@ class NikiDbMethodTests(TestCase):
         self.assertIsNone(p.authenticate("inconnu", "secret"))
         self.assertIsNone(p.authenticate("parti", "secret"))  # is_active = false
 
+    def test_non_standard_hash_refused(self):
+        from django.db import connection
+
+        for weird in ["md5$abc", "!unusable", "secret", ""]:
+            with connection.cursor() as cur:
+                cur.execute("UPDATE niki_user SET password = %s WHERE username = 'sansfiche'", [weird])
+            self.assertIsNone(self.provider().authenticate("sansfiche", "secret"), weird)
+
     def test_missing_profile_falls_back_to_ldap(self):
         self.assertEqual(self.provider().authenticate("sansfiche", "secret").bucque, "ldap")
 
@@ -137,8 +145,8 @@ class AnnuaireTests(TestCase):
         c = APIClient()
         c.force_authenticate(sync_user(MOCK_USERS["pg"]))
         data = c.get("/api/annuaire").json()
-        bucques = [e["bucque"] for e in data]
-        self.assertEqual(bucques, sorted(bucques, key=str.casefold))
+        names = [e["name"] for e in data]
+        self.assertEqual(names, sorted(names, key=str.casefold))
         self.assertTrue(all("chambre" in e and "phone" in e for e in data))
 
     def test_niki_query(self):
@@ -151,14 +159,16 @@ class AnnuaireTests(TestCase):
             cur.execute("CREATE TABLE nu (id integer, username varchar(150), first_name varchar(150), last_name varchar(150), is_active bool)")
             cur.execute("CREATE TABLE np (user_ptr_id integer, bucque varchar(50), fams varchar(10), proms varchar(10), chambre varchar(10), phone varchar(20))")
             cur.execute("INSERT INTO nu VALUES (1, 'a', 'Jean', 'D', %s), (2, 'b', '', '', %s), (3, 'c', '', '', %s)", [True, False, True])
-            cur.execute("INSERT INTO np VALUES (1, 'Zgeg', '46', '224', '177', '0600'), (2, 'Parti', '', '', '', '')")
+            cur.execute("INSERT INTO np VALUES (1, 'Zgeg', '46', '224', '177', '0600'), (2, 'Parti', '', '', '', ''), (3, NULL, '77', '225', '146', '')")
+            cur.execute("UPDATE nu SET first_name = 'Léa', last_name = 'M' WHERE id = 3")
         conf = dict(settings.NIKI, DB_TABLE="nu", DB_PROFILE_TABLE="np")
         fake = mock.MagicMock()
         fake.databases = {"niki": {}}
         fake.__getitem__.return_value = connection
         with override_settings(NIKI=conf), mock.patch("accounts.directory.connections", fake):
             rows = directory._niki_entries()
-        self.assertEqual([(r["bucque"], r["chambre"], r["phone"]) for r in rows], [("Zgeg", "177", "0600")])
+        rows = sorted((directory._with_name(r) for r in rows), key=lambda r: r["name"])
+        self.assertEqual([(r["name"], r["chambre"]) for r in rows], [("Léa M", "146"), ("Zgeg", "177")])
 
 
 class HidePhoneTests(TestCase):
