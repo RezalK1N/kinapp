@@ -137,6 +137,20 @@ class KfetTests(TestCase):
         older = c.get(f"/api/kfet/me/history?before={items[2]['date']}").json()
         self.assertTrue(all(i["date"] < items[2]["date"] for i in older))
 
+    def test_pies_and_other_pg_page(self):
+        c = self.client_for()
+        s = c.get("/api/kfet/me").json()["stats"]
+        self.assertEqual({p["label"] for p in s["pie_entities"]}, {"Kfet", "Cvis"})
+        self.assertEqual(s["pie_products"][0], {"label": "Pinte", "amount": "5.00"})
+        self.assertEqual({p["label"] for p in s["pie_categories"]}, {"Bières", "Épicerie"})
+        r = c.get("/api/kfet/pg/11").json()
+        self.assertEqual((r["bucque"], r["is_me"]), ("Kom'", False))
+        self.assertTrue(c.get("/api/kfet/pg/10").json()["is_me"])
+        self.assertEqual(c.get("/api/kfet/pg/14").status_code, 404)  # supprimé
+        self.assertEqual(len(c.get("/api/kfet/pg/11/history").json()), 1)
+        with override_settings(KFET=dict(__import__("django.conf").conf.settings.KFET, OTHERS_PAGE_ROLES=["zikfet"])):
+            self.assertEqual(c.get("/api/kfet/pg/11").status_code, 403)
+
     def test_general_stats_cached(self):
         c = self.client_for()
         s = c.get("/api/kfet/stats").json()

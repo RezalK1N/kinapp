@@ -163,6 +163,9 @@ KFET = {
     "STATS_DAYS": env.int("KFET_STATS_DAYS", default=30),
     # La recherche de PG affiche-t-elle le solde des autres (comme le site Kfet) ?
     "SEARCH_SHOW_BALANCE": env.bool("KFET_SEARCH_SHOW_BALANCE", default=True),
+    # Qui peut ouvrir la page de consos d'un autre PG : vide = tout PG connecté,
+    # sinon des rôles séparés par des virgules (ex. "admin,zikfet").
+    "OTHERS_PAGE_ROLES": env.list("KFET_OTHERS_PAGE_ROLES", default=[]),
 }
 
 LDAP = {

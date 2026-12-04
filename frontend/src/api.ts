@@ -135,8 +135,27 @@ export type KfetMe =
         count_year: number;
         per_month: { month: string; amount: string }[];
         top_products: { name: string; quantity: number }[];
+        pie_entities: PieSlice[];
+        pie_products: PieSlice[];
+        pie_categories: PieSlice[];
       };
+      id: number;
+      can_see_others: boolean;
     };
+
+export type PieSlice = { label: string; amount: string };
+export type KfetPersonalStats = Extract<KfetMe, { linked: true }>["stats"];
+
+export type KfetPgPage = {
+  id: number;
+  bucque: string;
+  fams: string;
+  proms: string;
+  name: string;
+  balance: string | null;
+  is_me: boolean;
+  stats: KfetPersonalStats;
+};
 
 export type KfetItem = {
   kind: "conso" | "operation" | "recharge";

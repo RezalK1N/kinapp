@@ -69,6 +69,8 @@ def me(request):
         "can_validate": can_validate(request.user),
         "bucque": u["bucque"] or "", "fams": str(u["fams"] or ""), "proms": str(u["proms"] or ""),
         "balance": stats.money(u["credit"]),
+        "id": kid,
+        "can_see_others": _can_see_others(request.user),
         "stats": stats.personal(kid),
     })
 
@@ -81,6 +83,43 @@ def my_history(request):
     before = request.query_params.get("before")
     before = int(before) if before and before.isdigit() else None
     return Response(stats.history(kid, before))
+
+
+def _can_see_others(user) -> bool:
+    roles = set(settings.KFET["OTHERS_PAGE_ROLES"])
+    return not roles or R.has_any_role(user, roles)
+
+
+def _pg_or_404(pg_id):
+    rows = db.fetch("SELECT id, bucque, fams, proms, nom, prenom, credit FROM users WHERE id = %s AND deleted = 0", [pg_id])
+    return rows[0] if rows else None
+
+
+@kfet_view()
+def pg_page(request, pg_id):
+    """Page de consos d'un autre PG (depuis la recherche)."""
+    if not _can_see_others(request.user):
+        return Response({"detail": "Tu ne peux pas voir les consos des autres PGs."}, status=403)
+    u = _pg_or_404(pg_id)
+    if not u:
+        return Response({"detail": "PG introuvable."}, status=404)
+    return Response({
+        "id": u["id"], "bucque": u["bucque"] or "", "fams": str(u["fams"] or ""), "proms": str(u["proms"] or ""),
+        "name": f"{u['prenom'] or ''} {u['nom'] or ''}".strip(),
+        "balance": stats.money(u["credit"]) if settings.KFET["SEARCH_SHOW_BALANCE"] else None,
+        "is_me": u["id"] == kfet_id_for(request.user),
+        "stats": stats.personal(u["id"]),
+    })
+
+
+@kfet_view()
+def pg_history(request, pg_id):
+    if not _can_see_others(request.user):
+        return Response({"detail": "Tu ne peux pas voir les consos des autres PGs."}, status=403)
+    if not _pg_or_404(pg_id):
+        return Response({"detail": "PG introuvable."}, status=404)
+    before = request.query_params.get("before")
+    return Response(stats.history(pg_id, int(before) if before and before.isdigit() else None))
 
 
 @kfet_view()

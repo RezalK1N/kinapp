@@ -115,6 +115,7 @@ def personal(kfet_id: int) -> dict:
     )
     per_month = defaultdict(Decimal)
     per_product = Counter()
+    per_product_amount = defaultdict(Decimal)
     total = Decimal(0)
     for r in rows:
         if not r["produits_id"]:
@@ -123,7 +124,13 @@ def personal(kfet_id: int) -> dict:
         total += amount
         per_month[_local_day(r["date"])[:7]] += amount
         per_product[r["produits_id"]] += int(r["quantite"] or 1)
+        per_product_amount[r["produits_id"]] += amount
     products = _products(per_product)
+    per_entity, per_category = defaultdict(Decimal), defaultdict(Decimal)
+    for pid, amount in per_product_amount.items():
+        p = products.get(pid) or {}
+        per_entity[p.get("entity") or "?"] += amount
+        per_category[p.get("categorie") or "?"] += amount
     today = timezone.localdate()
     months = []
     y, m = today.year, today.month
@@ -137,7 +144,22 @@ def personal(kfet_id: int) -> dict:
         "per_month": months[::-1],
         "top_products": [{"name": (products.get(pid) or {}).get("name") or f"#{pid}", "quantity": q}
                          for pid, q in per_product.most_common(5)],
+        # Pour les camemberts : où on consomme, quoi, quelles catégories (en euros, sur 12 mois).
+        "pie_entities": _pie(per_entity),
+        "pie_products": _pie({(products.get(pid) or {}).get("name") or f"#{pid}": v
+                              for pid, v in per_product_amount.items()}),
+        "pie_categories": _pie(per_category),
     }
+
+
+def _pie(amounts: dict, top: int = 6) -> list[dict]:
+    """Parts triées ; au-delà de `top`, le reste est regroupé dans « Autres »."""
+    items = sorted(amounts.items(), key=lambda kv: -kv[1])
+    head, tail = items[:top], items[top:]
+    out = [{"label": k, "amount": money(v)} for k, v in head]
+    if tail:
+        out.append({"label": "Autres", "amount": money(sum(v for _, v in tail))})
+    return out
 
 
 def _names(ids) -> dict:

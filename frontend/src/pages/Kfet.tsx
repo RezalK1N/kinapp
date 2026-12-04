@@ -1,34 +1,193 @@
 import { useEffect, useState } from "react";
-import { api, type KfetClaim, type KfetFiche, type KfetItem, type KfetMe, type KfetPg, type KfetStats } from "../api";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { api, type KfetClaim, type KfetFiche, type KfetItem, type KfetMe, type KfetPersonalStats, type KfetPg, type KfetPgPage, type KfetStats, type PieSlice } from "../api";
 import { useApi } from "../hooks";
-
-type Tab = "compte" | "stats" | "chercher" | "demandes";
 
 const euros = (v: string) =>
   Number(v).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
 const when = (ts: number) =>
   new Date(ts * 1000).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 
+/** Page Kfet : recherche de PG tout en haut, puis mon compte et mes stats. */
 export default function Kfet() {
-  const [tab, setTab] = useState<Tab>("compte");
   const me = useApi<KfetMe>("kfet/me");
-  const tabs: [Tab, string][] = [["compte", "Mon compte"], ["stats", "Stats"], ["chercher", "Chercher"]];
-  if (me.data?.can_validate) tabs.push(["demandes", "Demandes"]);
+  const linked = me.data?.linked ? me.data : null;
   return (
     <div className="page narrow">
       <h1>Kfet</h1>
-      <div className={`seg ${tabs.length === 4 ? "four" : "three"}`} role="tablist">
-        {tabs.map(([k, label]) => (
-          <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {tab === "compte" && <MyAccount state={me} />}
-      {tab === "stats" && <GeneralStats />}
-      {tab === "chercher" && <SearchPg />}
-      {tab === "demandes" && <Claims />}
+      {(!me.data || !linked || linked.can_see_others) && <TopSearch myId={linked?.id} />}
+      {me.data?.can_validate && <Claims />}
+      {me.loading && <p className="muted">Chargement…</p>}
+      {me.error && <p className="error">{me.error}</p>}
+      {me.data && !me.data.linked && <ClaimFiche pending={me.data.pending} onDone={me.reload} />}
+      {linked && (
+        <>
+          <Balance value={linked.balance} label="Mon solde" />
+          <PersonalStats s={linked.stats} title="Mes 12 derniers mois" />
+          <History base="kfet/me" />
+        </>
+      )}
+      <Link to="/kfet/stats" className="card nav-card">
+        <h2 className="h-small">Stats générales</h2>
+        <span>Toute la Kfet sur 30 jours →</span>
+      </Link>
     </div>
+  );
+}
+
+/** Page de consos d'un autre PG, ouverte depuis la recherche. */
+export function KfetPgView() {
+  const { id } = useParams();
+  const { data, error, loading } = useApi<KfetPgPage>(`kfet/pg/${id}`);
+  return (
+    <div className="page narrow">
+      <Link to="/kfet" className="more">← Kfet</Link>
+      {loading && <p className="muted">Chargement…</p>}
+      {error && <p className="error">{error}</p>}
+      {data && (
+        <>
+          <h1>{data.bucque || data.name}</h1>
+          <p className="muted">{[data.bucque && data.name, data.fams && `Fam's ${data.fams}`, data.proms && `Prom's ${data.proms}`].filter(Boolean).join(" · ")}</p>
+          {data.balance !== null && <Balance value={data.balance} label="Solde" />}
+          <PersonalStats s={data.stats} title="12 derniers mois" />
+          <History base={`kfet/pg/${data.id}`} />
+        </>
+      )}
+    </div>
+  );
+}
+
+export function KfetGeneralStats() {
+  return (
+    <div className="page narrow">
+      <Link to="/kfet" className="more">← Kfet</Link>
+      <h1>Stats générales</h1>
+      <GeneralStats />
+    </div>
+  );
+}
+
+function TopSearch({ myId }: { myId?: number }) {
+  const navigate = useNavigate();
+  return (
+    <SearchPg
+      onPick={(p) => navigate(p.id === myId ? "/kfet" : `/kfet/pg/${p.id}`)}
+      placeholder="Chercher un PG : bucque, nom, fam's, prom's…"
+    />
+  );
+}
+
+function Balance({ value, label }: { value: string; label: string }) {
+  const negative = Number(value) < 0;
+  return (
+    <section className={`card balance${negative ? " negats" : ""}`}>
+      <div className="muted small">{label}</div>
+      <div className="balance-value">{euros(value)}</div>
+      {negative && <div className="small">En negat's.</div>}
+    </section>
+  );
+}
+
+const PIE_COLORS = ["#e3120b", "#2e6f8e", "#e8a33d", "#5b8c5a", "#8e5bb0", "#d96aa7", "#9aa8b0"];
+
+/** Camembert en CSS (conic-gradient) avec sa légende. */
+function Pie({ title, slices }: { title: string; slices: PieSlice[] }) {
+  const total = slices.reduce((t, s) => t + Number(s.amount), 0);
+  if (!total) return null;
+  let acc = 0;
+  const stops = slices.map((s, i) => {
+    const from = (acc / total) * 360;
+    acc += Number(s.amount);
+    return `${PIE_COLORS[i % PIE_COLORS.length]} ${from}deg ${(acc / total) * 360}deg`;
+  });
+  return (
+    <figure className="pie-block">
+      <figcaption className="small"><b>{title}</b></figcaption>
+      <div className="pie-row">
+        <div className="pie" style={{ background: `conic-gradient(${stops.join(", ")})` }} role="img"
+          aria-label={slices.map((s) => `${s.label} ${Math.round((Number(s.amount) / total) * 100)} %`).join(", ")} />
+        <ul className="pie-legend">
+          {slices.map((s, i) => (
+            <li key={s.label}>
+              <span className="dot" style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
+              <span className="pie-label">{s.label}</span>
+              <span className="muted">{Math.round((Number(s.amount) / total) * 100)} %</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </figure>
+  );
+}
+
+function PersonalStats({ s, title }: { s: KfetPersonalStats; title: string }) {
+  return (
+    <section className="card">
+      <h2 className="h-small">{title}</h2>
+      <p className="small muted">{euros(s.total_year)} dépensés · {s.count_year} consos</p>
+      <Columns
+        values={s.per_month.map((m) => Number(m.amount))}
+        labels={s.per_month.map((m) => new Date(`${m.month}-01`).toLocaleDateString("fr-FR", { month: "narrow" }))}
+        title={(i) => `${s.per_month[i].month} : ${euros(s.per_month[i].amount)}`}
+      />
+      <div className="pies">
+        <Pie title="Où" slices={s.pie_entities} />
+        <Pie title="Quoi" slices={s.pie_products} />
+        <Pie title="Catégories" slices={s.pie_categories} />
+      </div>
+      {s.top_products.length > 0 && (
+        <>
+          <h3 className="small">Les classiques</h3>
+          <Bars rows={s.top_products.map((p) => ({ label: p.name, value: p.quantity, text: `×${p.quantity}` }))} />
+        </>
+      )}
+    </section>
+  );
+}
+
+function History({ base }: { base: string }) {
+  const [items, setItems] = useState<KfetItem[]>([]);
+  const [more, setMore] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const load = async (before?: number) => {
+    setBusy(true);
+    try {
+      const page = await api<KfetItem[]>(`${base}/history${before ? `?before=${before}` : ""}`);
+      setItems((prev) => (before ? [...prev, ...page] : page));
+      setMore(page.length >= 46);
+    } finally {
+      setBusy(false);
+    }
+  };
+  useEffect(() => {
+    setItems([]);
+    load();
+  }, [base]);
+
+  return (
+    <>
+      <h2>Historique</h2>
+      <ul className="card hist">
+        {items.map((i) => (
+          <li key={i.id}>
+            <div>
+              <div>{i.quantity > 1 && `${i.quantity} × `}{i.label}</div>
+              <div className="muted small">
+                {when(i.date)}{i.entity && ` · ${i.entity}`}{i.for && ` · pour ${i.for}`}
+              </div>
+            </div>
+            <span className={Number(i.amount) >= 0 ? "plus" : "minus"}>{Number(i.amount) > 0 && "+"}{euros(i.amount)}</span>
+          </li>
+        ))}
+        {items.length === 0 && !busy && <li className="muted">Rien pour l'instant.</li>}
+      </ul>
+      {more && items.length > 0 && (
+        <button className="btn ghost" disabled={busy} onClick={() => load(items[items.length - 1].date)}>
+          {busy ? "Chargement…" : "Plus ancien"}
+        </button>
+      )}
+    </>
   );
 }
 
@@ -60,81 +219,6 @@ function Columns({ values, labels, title }: { values: number[]; labels: string[]
         </div>
       ))}
     </div>
-  );
-}
-
-function MyAccount({ state }: { state: ReturnType<typeof useApi<KfetMe>> }) {
-  const { data, error, loading, reload } = state;
-  const [items, setItems] = useState<KfetItem[]>([]);
-  const [more, setMore] = useState(true);
-  const [busy, setBusy] = useState(false);
-
-  const load = async (before?: number) => {
-    setBusy(true);
-    try {
-      const page = await api<KfetItem[]>(`kfet/me/history${before ? `?before=${before}` : ""}`);
-      setItems((prev) => (before ? [...prev, ...page] : page));
-      setMore(page.length >= 46);
-    } finally {
-      setBusy(false);
-    }
-  };
-  useEffect(() => {
-    if (data?.linked) load();
-  }, [data]);
-
-  if (loading) return <p className="muted">Chargement…</p>;
-  if (error) return <p className="error">{error}</p>;
-  if (!data) return null;
-  if (!data.linked) return <ClaimFiche pending={data.pending} onDone={reload} />;
-
-  const negative = Number(data.balance) < 0;
-  const s = data.stats;
-  return (
-    <>
-      <section className={`card balance${negative ? " negats" : ""}`}>
-        <div className="muted small">Mon solde</div>
-        <div className="balance-value">{euros(data.balance)}</div>
-        {negative && <div className="small">Tu es en negat's.</div>}
-      </section>
-
-      <section className="card">
-        <h2 className="h-small">Mes 12 derniers mois</h2>
-        <p className="small muted">{euros(s.total_year)} dépensés · {s.count_year} consos</p>
-        <Columns
-          values={s.per_month.map((m) => Number(m.amount))}
-          labels={s.per_month.map((m) => new Date(`${m.month}-01`).toLocaleDateString("fr-FR", { month: "narrow" }))}
-          title={(i) => `${s.per_month[i].month} : ${euros(s.per_month[i].amount)}`}
-        />
-        {s.top_products.length > 0 && (
-          <>
-            <h3 className="small">Mes classiques</h3>
-            <Bars rows={s.top_products.map((p) => ({ label: p.name, value: p.quantity, text: `×${p.quantity}` }))} />
-          </>
-        )}
-      </section>
-
-      <h2>Historique</h2>
-      <ul className="card hist">
-        {items.map((i) => (
-          <li key={i.id}>
-            <div>
-              <div>{i.quantity > 1 && `${i.quantity} × `}{i.label}</div>
-              <div className="muted small">
-                {when(i.date)}{i.entity && ` · ${i.entity}`}{i.for && ` · pour ${i.for}`}
-              </div>
-            </div>
-            <span className={Number(i.amount) >= 0 ? "plus" : "minus"}>{Number(i.amount) > 0 && "+"}{euros(i.amount)}</span>
-          </li>
-        ))}
-        {items.length === 0 && !busy && <li className="muted">Rien pour l'instant.</li>}
-      </ul>
-      {more && items.length > 0 && (
-        <button className="btn ghost" disabled={busy} onClick={() => load(items[items.length - 1].date)}>
-          {busy ? "Chargement…" : "Plus ancien"}
-        </button>
-      )}
-    </>
   );
 }
 
@@ -225,10 +309,10 @@ function Claims() {
       reload();
     }
   };
-  if (loading) return <p className="muted">Chargement…</p>;
-  if (error) return <p className="error">{error}</p>;
-  if (!data?.length) return <p className="card muted">Aucune demande en attente.</p>;
+  if (loading || error || !data?.length) return null;
   return (
+    <>
+    <h2 className="h-small">Demandes de lien à valider ({data.length})</h2>
     <ul className="card hist">
       {data.map((c) => (
         <li key={c.id} className="claim">
@@ -248,10 +332,16 @@ function Claims() {
         </li>
       ))}
     </ul>
+    </>
   );
 }
 
-function SearchPg({ action, hideBalance }: { action?: { label: string; run: (p: KfetPg) => void }; hideBalance?: boolean } = {}) {
+function SearchPg({ action, hideBalance, onPick, placeholder }: {
+  action?: { label: string; run: (p: KfetPg) => void };
+  hideBalance?: boolean;
+  onPick?: (p: KfetPg) => void;
+  placeholder?: string;
+} = {}) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<KfetPg[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -271,13 +361,15 @@ function SearchPg({ action, hideBalance }: { action?: { label: string; run: (p: 
 
   return (
     <>
-      <input className="search" type="search" placeholder="Bucque, nom, fam's, prom's…" value={q}
+      <input className="search" type="search" placeholder={placeholder ?? "Bucque, nom, fam's, prom's…"} value={q}
         onChange={(e) => setQ(e.target.value)} aria-label="Chercher un PG à la Kfet" />
       {error && <p className="error">{error}</p>}
       {results?.length === 0 && <p className="muted">Personne.</p>}
       <ul className="dir">
         {results?.map((p) => (
-          <li key={p.id} className="dir-row">
+          <li key={p.id} className={`dir-row${onPick ? " pickable" : ""}`} onClick={onPick ? () => onPick(p) : undefined}
+            role={onPick ? "button" : undefined} tabIndex={onPick ? 0 : undefined}
+            onKeyDown={onPick ? (e) => e.key === "Enter" && onPick(p) : undefined}>
             <div>
               <div className="dir-name">{p.bucque || p.name}</div>
               <div className="muted small">
