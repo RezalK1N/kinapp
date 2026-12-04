@@ -72,7 +72,7 @@ dans `/admin` > Services.
 ## Brancher les vrais comptes
 
 Voir [docs/identite.md](docs/identite.md) : lecture de la BDD niki (lecture seule) pour
-le mot de passe, LDAP pour les rôles et la fiche PG.
+le mot de passe et la fiche PG, LDAP pour les rôles.
 
 ## Reste à faire
 

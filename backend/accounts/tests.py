@@ -71,41 +71,59 @@ class NikiProviderTests(TestCase):
 
 
 class NikiDbMethodTests(TestCase):
-    """Simule la BDD niki avec une table auth_user-like dans la base de test."""
-
-    databases = {"default"}
+    """Simule le schéma de niki (auth_user + appuser_utilisateur) dans la base de test."""
 
     def setUp(self):
         from django.contrib.auth.hashers import make_password
         from django.db import connection
 
+        h = make_password("secret")
         with connection.cursor() as cur:
             cur.execute(
-                "CREATE TABLE niki_user (username varchar(150), password varchar(128), first_name varchar(150),"
-                " last_name varchar(150), email varchar(254), is_active bool)"
+                "CREATE TABLE niki_user (id integer, username varchar(150), password varchar(128),"
+                " first_name varchar(150), last_name varchar(150), email varchar(254), is_active bool)"
             )
             cur.execute(
-                "INSERT INTO niki_user VALUES (%s, %s, 'Jean', 'Dupont', 'j@x.fr', %s), (%s, %s, '', '', '', %s)",
-                ["jdupont", make_password("secret"), True, "parti", make_password("secret"), False],
+                "CREATE TABLE niki_utilisateur (user_ptr_id integer, bucque varchar(50), fams varchar(10),"
+                " proms varchar(10), has_cotiz bool, date_expiration date)"
+            )
+            cur.execute(
+                "INSERT INTO niki_user VALUES (1, 'jdupont', %s, 'Jean', 'Dupont', 'j@x.fr', %s),"
+                " (2, 'parti', %s, '', '', '', %s), (3, 'sansfiche', %s, '', '', '', %s),"
+                " (4, 'expire', %s, '', '', '', %s)",
+                [h, True, h, False, h, True, h, True],
+            )
+            cur.execute(
+                "INSERT INTO niki_utilisateur VALUES (1, 'Zgeg 42', '46', '224', %s, '2099-01-01'),"
+                " (4, 'Vieux', '77', '210', %s, '2020-01-01')",
+                [True, False],
             )
 
-    def provider(self):
+    def provider(self, **overrides):
+        from django.conf import settings
+
         from accounts.providers.niki import NikiProvider
 
+        conf = dict(settings.NIKI, DB_TABLE="niki_user", DB_PROFILE_TABLE="niki_utilisateur", **overrides)
         directory = mock.Mock()
-        directory.lookup.return_value = {"roles": [], "bucque": "Zgeg 42", "fams": "", "proms": ""}
-        return NikiProvider(directory, db_alias="default")
-
-    def test_db_method(self):
-        conf = {
-            "METHOD": "db", "DB_TABLE": "niki_user", "DB_COL_USERNAME": "username", "DB_COL_PASSWORD": "password",
-            "DB_COL_FIRST_NAME": "first_name", "DB_COL_LAST_NAME": "last_name", "DB_COL_EMAIL": "email",
-            "DB_COL_ACTIVE": "is_active",
-        }
+        directory.lookup.return_value = {"roles": ["comm"], "bucque": "ldap", "fams": "", "proms": ""}
         with override_settings(NIKI=conf):
-            p = self.provider()
-            ident = p.authenticate("jdupont", "secret")
-            self.assertEqual((ident.first_name, ident.bucque), ("Jean", "Zgeg 42"))
-            self.assertIsNone(p.authenticate("jdupont", "faux"))
-            self.assertIsNone(p.authenticate("inconnu", "secret"))
-            self.assertIsNone(p.authenticate("parti", "secret"))  # compte désactivé
+            return NikiProvider(directory, db_alias="default")
+
+    def test_db_method_reads_niki_profile(self):
+        p = self.provider()
+        ident = p.authenticate("jdupont", "secret")
+        self.assertEqual((ident.first_name, ident.bucque, ident.fams, ident.proms), ("Jean", "Zgeg 42", "46", "224"))
+        self.assertEqual(ident.roles, ["comm"])
+        self.assertIsNone(p.authenticate("jdupont", "faux"))
+        self.assertIsNone(p.authenticate("inconnu", "secret"))
+        self.assertIsNone(p.authenticate("parti", "secret"))  # is_active = false
+
+    def test_missing_profile_falls_back_to_ldap(self):
+        self.assertEqual(self.provider().authenticate("sansfiche", "secret").bucque, "ldap")
+
+    def test_cotiz_and_expiration_checks(self):
+        self.assertIsNotNone(self.provider().authenticate("expire", "secret"))  # désactivés par défaut
+        self.assertIsNone(self.provider(REQUIRE_COTIZ=True).authenticate("expire", "secret"))
+        self.assertIsNone(self.provider(CHECK_EXPIRATION=True).authenticate("expire", "secret"))
+        self.assertIsNotNone(self.provider(REQUIRE_COTIZ=True, CHECK_EXPIRATION=True).authenticate("jdupont", "secret"))

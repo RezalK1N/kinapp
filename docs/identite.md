@@ -13,37 +13,44 @@ quand `DJANGO_DEBUG=false`).
 
 ## niki : lecture de sa BDD (méthode par défaut, `NIKI_METHOD=db`)
 
-niki est une appli Django : ses comptes sont dans une table de type `auth_user`, avec
-un mot de passe haché au format Django (`pbkdf2_sha256$…`). Kinapp lit cette table
-**en lecture seule** et vérifie le hash avec les outils de Django. niki n'a rien à
-changer.
+niki est une appli Django sur PostgreSQL (base `nikiDB`). Les comptes utilisent
+l'héritage multi-tables de Django :
 
-À faire côté serveur de BDD niki :
+- `auth_user` : `id`, `username`, `password` (hash Django `pbkdf2_sha256$…`),
+  `first_name`, `last_name`, `email`, `is_active` ;
+- `appuser_utilisateur` : `user_ptr_id` (→ `auth_user.id`), `bucque`, `fams`,
+  `proms`, `has_cotiz`, `date_expiration` (et aussi `is_gadz`, `is_conscrit`).
+
+Kinapp lit ces deux tables **en lecture seule** (LEFT JOIN, donc un compte sans fiche
+PG peut quand même se connecter), vérifie le hash avec les outils de Django, refuse
+les comptes `is_active = false`, et prend la bucque, la fam's et la prom's dans la
+fiche niki (le LDAP ne sert que de secours pour ces champs). niki n'a rien à changer.
+
+À faire côté PostgreSQL de niki :
 
 ```sql
--- PostgreSQL
 CREATE USER kinapp_ro WITH PASSWORD '…';
-GRANT CONNECT ON DATABASE niki TO kinapp_ro;
+GRANT CONNECT ON DATABASE "nikiDB" TO kinapp_ro;
 GRANT USAGE ON SCHEMA public TO kinapp_ro;
-GRANT SELECT (username, password, first_name, last_name, email, is_active) ON auth_user TO kinapp_ro;
-
--- MySQL / MariaDB
-CREATE USER 'kinapp_ro'@'<ip de la VM kinapp>' IDENTIFIED BY '…';
-GRANT SELECT (username, password, first_name, last_name, email, is_active) ON niki.auth_user TO 'kinapp_ro'@'<ip de la VM kinapp>';
+GRANT SELECT (id, username, password, first_name, last_name, email, is_active) ON auth_user TO kinapp_ro;
+GRANT SELECT (user_ptr_id, bucque, fams, proms, has_cotiz, date_expiration) ON appuser_utilisateur TO kinapp_ro;
 ```
 
-Puis dans `.env` :
+Puis dans `.env` (le nom de base garde ses majuscules dans l'URL) :
 
 ```
 NIKI_METHOD=db
-NIKI_DATABASE_URL=postgres://kinapp_ro:…@<ip>:5432/niki    # ou mysql://…
-NIKI_DB_TABLE=auth_user
+NIKI_DATABASE_URL=postgres://kinapp_ro:…@<ip>:5432/nikiDB
 ```
 
-Si niki utilise un modèle d'utilisateur personnalisé, changer `NIKI_DB_TABLE` et les
-`NIKI_DB_COL_*`. Si niki utilise un hasheur que Django n'a pas par défaut (argon2,
-bcrypt), ajouter la lib correspondante (`argon2-cffi`, `bcrypt`) et le hasheur dans
-`PASSWORD_HASHERS`. Si la BDD niki est en MySQL, ajouter `mysqlclient` aux dépendances.
+Options, désactivées tant que le bureau n'a pas tranché :
+
+- `NIKI_REQUIRE_COTIZ=true` : refuser les comptes sans cotiz (`has_cotiz`).
+- `NIKI_CHECK_EXPIRATION=true` : refuser les comptes dont `date_expiration` est passée.
+
+Les noms de tables et de colonnes se changent avec les `NIKI_DB_*` (voir
+`backend/kinapp/settings.py`). Si niki passe à un hasheur que Django n'a pas par
+défaut (argon2, bcrypt), ajouter la lib (`argon2-cffi`, `bcrypt`).
 
 ### Autres méthodes
 
@@ -53,7 +60,7 @@ bcrypt), ajouter la lib correspondante (`argon2-cffi`, `bcrypt`) et le hasheur d
 - `NIKI_METHOD=ldap_bind` : si les comptes niki sont aussi dans le LDAP, Kinapp fait
   un bind avec les identifiants du PG.
 
-## LDAP : rôles et fiche PG
+## LDAP : rôles
 
 ```
 LDAP_URI=ldap://<ip>
@@ -64,7 +71,7 @@ LDAP_USER_FILTER=(uid={username})
 LDAP_GROUP_BASE=ou=groups,dc=…
 LDAP_GROUP_FILTER=(|(member={dn})(memberUid={username}))
 LDAP_GROUP_ROLE_MAP=comm=comm,bureau=admin,zikfet=zikfet,zio=zio
-LDAP_ATTR_BUCQUE=…   # attributs LDAP qui portent la bucque, la fam's, la prom's (si présents)
+LDAP_ATTR_BUCQUE=…   # secours si la fiche niki est vide (facultatif)
 ```
 
 `LDAP_GROUP_ROLE_MAP` associe le `cn` d'un groupe LDAP à un rôle Kinapp. Un PG qui

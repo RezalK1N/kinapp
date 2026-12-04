@@ -115,14 +115,26 @@ NIKI = {
     #   "http"      : endpoint Django dédié dans niki (voir docs/niki.md)
     #   "ldap_bind" : bind LDAP si les comptes niki y sont aussi
     "METHOD": env("NIKI_METHOD", default="db"),
-    # Table et colonnes lues en mode "db" (par défaut : le auth_user standard de Django).
+    # Tables et colonnes lues en mode "db" (schéma réel de niki, PostgreSQL "nikiDB").
     "DB_TABLE": env("NIKI_DB_TABLE", default="auth_user"),
+    "DB_COL_ID": env("NIKI_DB_COL_ID", default="id"),
     "DB_COL_USERNAME": env("NIKI_DB_COL_USERNAME", default="username"),
     "DB_COL_PASSWORD": env("NIKI_DB_COL_PASSWORD", default="password"),
     "DB_COL_FIRST_NAME": env("NIKI_DB_COL_FIRST_NAME", default="first_name"),
     "DB_COL_LAST_NAME": env("NIKI_DB_COL_LAST_NAME", default="last_name"),
     "DB_COL_EMAIL": env("NIKI_DB_COL_EMAIL", default="email"),
     "DB_COL_ACTIVE": env("NIKI_DB_COL_ACTIVE", default="is_active"),
+    # Fiche PG (héritage multi-tables Django). Vide = pas de fiche lue dans niki.
+    "DB_PROFILE_TABLE": env("NIKI_DB_PROFILE_TABLE", default="appuser_utilisateur"),
+    "DB_PROFILE_FK": env("NIKI_DB_PROFILE_FK", default="user_ptr_id"),
+    "DB_COL_BUCQUE": env("NIKI_DB_COL_BUCQUE", default="bucque"),
+    "DB_COL_FAMS": env("NIKI_DB_COL_FAMS", default="fams"),
+    "DB_COL_PROMS": env("NIKI_DB_COL_PROMS", default="proms"),
+    "DB_COL_COTIZ": env("NIKI_DB_COL_COTIZ", default="has_cotiz"),
+    "DB_COL_EXPIRATION": env("NIKI_DB_COL_EXPIRATION", default="date_expiration"),
+    # Refuser la connexion sans cotiz / avec un compte expiré (désactivé tant que ce n'est pas décidé).
+    "REQUIRE_COTIZ": env.bool("NIKI_REQUIRE_COTIZ", default=False),
+    "CHECK_EXPIRATION": env.bool("NIKI_CHECK_EXPIRATION", default=False),
     "LOGIN_URL": env("NIKI_LOGIN_URL", default=""),
     "API_TOKEN": env("NIKI_API_TOKEN", default=""),
     "TIMEOUT": env.int("NIKI_TIMEOUT", default=5),
