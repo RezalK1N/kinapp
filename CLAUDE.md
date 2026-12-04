@@ -66,9 +66,13 @@ jours. Front : « N en stock », « Plus que N » (≤ 3), « Rupture » (0, fil
 `kinapp_ro` MySQL existe pour deux hôtes (PC de dev et VM de prod), pas en `'%'` : chaque
 GRANT est à faire pour les deux.
 
-Reste à faire : GRANT `SELECT (prix, deleted, dispos)` sur `produits` (demandé à Rézal),
-puis vérifier sur les vraies données et aligner la liste sur l'action `carte` de
-`ProduitsController` (filtres exacts du site).
+GRANT `SELECT (prix, deleted, dispos)` fait par Rézal le 2026-12-04 sur les deux hôtes.
+Vérifié : 149 produits à la carte (deleted = 0), 116 avec stock suivi dont 45 à 0, prix
+pour tous. Le site ramène le stock à 0 au lieu de le passer en négatif : un produit à 0
+qui se vend encore n'a souvent juste pas été réapprovisionné dans la Kfet.
+
+Reste à faire : aligner la liste sur l'action `carte` de `ProduitsController` (filtres
+exacts du site, non vus).
 
 ## Anciens PG et arbre généalogique (exploration du 2026-12-04)
 
