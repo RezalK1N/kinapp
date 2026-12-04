@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "accounts",
     "content",
     "portal",
+    "kfet",
 ]
 
 MIDDLEWARE = [
@@ -147,6 +148,21 @@ NIKI = {
     "LOGIN_URL": env("NIKI_LOGIN_URL", default=""),
     "API_TOKEN": env("NIKI_API_TOKEN", default=""),
     "TIMEOUT": env.int("NIKI_TIMEOUT", default=5),
+}
+
+# --- Kfet : BDD de GestionKIN (MySQL 5.5, latin1), en lecture seule ----------
+# Connexion directe en PyMySQL : Django 5.2 n'accepte pas MySQL 5.5, et Kinapp ne
+# fait que des SELECT. Vide = onglet Kfet désactivé.
+KFET = {
+    "DATABASE_URL": env("KFET_DATABASE_URL", default=""),
+    "CHARSET": env("KFET_CHARSET", default="latin1"),
+    # Rapprochement automatique compte niki -> fiche Kfet, dans l'ordre : "email", "name".
+    "MATCH": env.list("KFET_MATCH", default=["email", "name"]),
+    # Stats générales recalculées au plus une fois par période (secondes).
+    "STATS_TTL": env.int("KFET_STATS_TTL", default=4677),
+    "STATS_DAYS": env.int("KFET_STATS_DAYS", default=30),
+    # La recherche de PG affiche-t-elle le solde des autres (comme le site Kfet) ?
+    "SEARCH_SHOW_BALANCE": env.bool("KFET_SEARCH_SHOW_BALANCE", default=True),
 }
 
 LDAP = {

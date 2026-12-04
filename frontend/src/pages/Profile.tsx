@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth, useMe } from "../auth";
 
 type InstallEvent = Event & { prompt: () => Promise<void> };
@@ -44,10 +44,10 @@ export default function Profile() {
 
       <DirectoryForm />
 
-      <section className="card soon">
-        <h2 className="h-small">Solde Kfet</h2>
-        <p className="muted">Bientôt dans l'appli.</p>
-      </section>
+      <Link to="/kfet" className="card nav-card">
+        <h2 className="h-small">Kfet</h2>
+        <span>Mon solde, mon historique et mes stats →</span>
+      </Link>
 
       {!standalone && (
         <section className="card">

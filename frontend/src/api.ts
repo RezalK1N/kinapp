@@ -118,3 +118,42 @@ export async function api<T>(path: string, options: RequestInit & { json?: unkno
 }
 
 export const ensureCsrf = () => api<{ ok: boolean }>("auth/csrf");
+
+export type KfetMe =
+  | { linked: false; detail: string }
+  | {
+      linked: true;
+      bucque: string;
+      fams: string;
+      proms: string;
+      balance: string;
+      stats: {
+        total_year: string;
+        count_year: number;
+        per_month: { month: string; amount: string }[];
+        top_products: { name: string; quantity: number }[];
+      };
+    };
+
+export type KfetItem = {
+  kind: "conso" | "operation" | "lydia";
+  id: string;
+  date: number;
+  label: string;
+  entity: string;
+  quantity: number;
+  amount: string;
+};
+
+export type KfetStats = {
+  days: number;
+  total: string;
+  count: number;
+  per_day: { day: string; amount: string }[];
+  top_products: { name: string; entity: string; quantity: number }[];
+  per_entity: { entity: string; amount: string }[];
+  per_hour: { hour: number; count: number }[];
+  computed_at: string;
+};
+
+export type KfetPg = { id: number; bucque: string; fams: string; proms: string; name: string; balance: string | null };

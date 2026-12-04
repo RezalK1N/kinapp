@@ -7,3 +7,4 @@ requests>=2.32
 gunicorn>=23
 psycopg[binary]>=3.2
 whitenoise>=6.8
+PyMySQL>=1.1

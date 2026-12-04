@@ -8,6 +8,7 @@ urlpatterns = [
     path("api/", include("accounts.urls")),
     path("api/", include("content.urls")),
     path("api/", include("portal.urls")),
+    path("api/", include("kfet.urls")),
 ]
 
 if settings.DEBUG:

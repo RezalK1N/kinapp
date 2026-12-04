@@ -14,6 +14,7 @@ réservée en grisé dans l'appli.
 | `backend/` | API Django 5.2 (LTS) + Django REST Framework. Admin Django sur `/admin/`. |
 | `backend/accounts/` | Connexion : fournisseurs d'identité `mock` (dev) et `niki` (prod), rôles LDAP, annuaire. |
 | `backend/content/` | Actus et événements de l'agenda. |
+| `backend/kfet/` | Onglet Kfet en lecture seule sur la BDD GestionKIN (voir `docs/kfet.md`). |
 | `backend/portal/` | Tuiles de la page Services (éditables dans `/admin`). |
 | `frontend/` | PWA React 19 + Vite + TypeScript. Interface en français. |
 | `docker-compose.yml` | Prod sur une VM Proxmox : Postgres + API (gunicorn) + Caddy (front + reverse proxy). |
@@ -81,4 +82,4 @@ le mot de passe et la fiche PG, LDAP pour les rôles.
 - URLs de Plex, Synology Drive, niki et son.kin (dans `/admin` > Services).
 - Statut des machines à laver sur l'accueil si machines.rezal.fr a une API.
 - La DA de l'appli (couleurs, typo, logo) : tout est dans `frontend/src/styles.css`.
-- Après la V1 : Kfet intégrée, branchée sur la BDD consos existante.
+- Kfet : débucquage dans l'appli (plus tard, réservé à un groupe LDAP).
