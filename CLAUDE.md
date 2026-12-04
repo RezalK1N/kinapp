@@ -129,7 +129,14 @@ publique de la box), qui redirige http → https et relaie vers la VM machines (
 IP dans la mémoire, joignable en direct depuis le VPN, nom `.kin`). La page est un
 `index.php` rendu côté serveur (Semantic UI) : machines A, B, C (« disponible » ou « en
 cours, fin vers HHhMM ») et sèche-linge (toujours « ne peut être déterminée »). Aucune API
-JSON. D'où le PHP tire l'état (capteur, BDD, fichier) : inconnu sans accès à la VM.
+JSON.
+
+Source réelle (lue sur la machine le 2026-12-04) : c'est un Raspberry Pi (Raspbian 11,
+nginx 1.18 + PHP 7.4-fpm, SSH `pi`, site dans `/var/www/html`). Données dans un MySQL
+local, base `LavageKIN`, table `transactions (id, id_machine, date)` : une ligne = un
+paiement Lydia. `index.php` prend la dernière transaction de chaque machine (1, 2, 3 =
+A, B, C) : en cours si `date + 40 min` est dans le futur. Aucun capteur, sèche-linge
+jamais suivi. Le PHP formate l'heure avec `g\hi` (12 h sans AM/PM), d'où le bug ci-dessous.
 
 Kinapp lit cette page : `GET /api/machines` (`backend/machines/status.py`, app `machines`)
 + page `frontend/src/pages/Machines.tsx` (nav après C'vis, styles `.mc-*`).
@@ -153,7 +160,7 @@ Kinapp lit cette page : `GET /api/machines` (`backend/machines/status.py`, app `
 passe en « indisponible ». Les tests (`machines/tests.py`) utilisent une copie fictive de
 la page.
 
-Reste à faire : trouver la vraie source de données (capteur, BDD, fichier lu par le PHP)
-avec le collègue de Rézal qui a accès à la VM machines, puis la lire directement à la
-place du HTML. Le service « Machines » (lien vers le site, migration `portal/0002`) existe
+Reste à faire (optionnel) : lire `LavageKIN.transactions` directement (compte MySQL
+`kinapp_ro` en SELECT sur cette table, MySQL probablement limité à localhost : à vérifier)
+pour avoir la date exacte au lieu du HTML. Le service « Machines » (lien vers le site, migration `portal/0002`) existe
 toujours dans Services.
