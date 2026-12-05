@@ -319,13 +319,16 @@ attendant, la VM porte cette adresse en second (fichier netplan
 `60-kinapp-adresse-temporaire.yaml`), `HTTP_PORT` du `.env` et le pare-feu suivent le port
 du proxy, `TRUSTED_PROXIES` = IP du proxy. Les sorties partent bien de l'adresse principale.
 
+niki et la Kfet autorisent l'IP de la VM et sont branchés (vérifié : comptes niki lus,
+`kfet_stats` passe). Côté MySQL Kfet, `RENAME USER` d'un ancien hôte vers l'IP de la VM.
+
 Reste à faire (côté Rézal) : faire pointer DNS interne et proxy vers l'adresse principale
-(même port) puis supprimer le fichier netplan temporaire (`netplan apply`) ; autoriser l'IP de la VM sur niki (pg_hba) et la Kfet (MySQL) ;
-mots de passe `kinapp_ro` (script `~/remplir-secrets.py` sur la VM) ; `createsuperuser` ;
-`KINAPP_LEGAL_*`. Ensuite : vérifications de `docs/deploiement.md` §6, retirer le droit
-sudo temporaire (`/etc/sudoers.d/90-kinapp-install`) et décider du sort de la clé SSH
-sans phrase de passe du PC de dev. VAPID (`manage.py vapid_keys`) : après fusion de la PR
-des notifications. Recharge : désactivée tant que `recharge.php` n'est pas posé.
+(même port) puis supprimer le fichier netplan temporaire (`netplan apply`) ;
+`createsuperuser` ; `KINAPP_LEGAL_*` ; test de connexion avec un vrai compte et vérifications
+de `docs/deploiement.md` §6. Ensuite retirer le droit sudo temporaire
+(`/etc/sudoers.d/90-kinapp-install`) et décider du sort de la clé SSH sans phrase de passe
+du PC de dev. VAPID (`manage.py vapid_keys`) : après fusion de la PR des notifications.
+Recharge : désactivée tant que `recharge.php` n'est pas posé.
 
 ## Retouches esthétiques (2026-12-05)
 
