@@ -28,8 +28,8 @@ def validate_field(field, value):
         from ecole.lise import valid_id
 
         return None if valid_id(value) else "Identifiant Lise au format 2024-1234."
-    if field == "custom_fams" and not (value.isdigit() and 1 <= int(value) <= 999):
-        return "Fam's : un nombre entre 1 et 999."
+    if field in ("custom_fams", "kgibs", "custom_bucque") and any(not c.isprintable() for c in value):
+        return "Caractères de contrôle interdits."
     return None
 
 

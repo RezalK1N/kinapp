@@ -284,8 +284,10 @@ class FamsPromsTests(TestCase):
         choices = c.get("/api/me").json()["proms_choices"]
         self.assertEqual(choices, proms_choices())
         self.assertTrue(all(len(p) == 3 and p.startswith("2") for p in choices))
-        for bad in [{"custom_proms": "999"}, {"custom_proms": "abc"}, {"custom_fams": "0"}, {"custom_fams": "12a"}]:
+        for bad in [{"custom_proms": "999"}, {"custom_proms": "abc"}, {"custom_fams": "12\n3"}, {"custom_fams": "x"*21}]:
             self.assertEqual(c.patch("/api/me", bad, format="json").status_code, 400, bad)
+        for ok in ["XLVI-77", "129μ16", "46 bis", "<b>7</b>"]:
+            self.assertEqual(c.patch("/api/me", {"custom_fams": ok}, format="json").json()["fams"], ok)
         r = c.patch("/api/me", {"custom_proms": choices[1], "custom_fams": "77"}, format="json").json()
         self.assertEqual((r["proms"], r["fams"], r["niki_fams"]), (choices[1], "77", "46"))
         mine = next(e for e in c.get("/api/annuaire").json() if e["username"] == "pg")

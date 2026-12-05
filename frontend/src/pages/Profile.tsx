@@ -126,9 +126,9 @@ function DirectoryForm() {
           onChange={(e) => { setKgibs(e.target.value); setState("idle"); }} /></label>
       </div>
       <div className="row">
-        <label>Fam's<input value={fams} inputMode="numeric" pattern="[0-9]{1,3}" maxLength={3}
-          title="Un nombre entre 1 et 999" placeholder={me.niki_fams || "n°"}
-          onChange={(e) => edit(setFams)(e.target.value.replace(/\D/g, ""))} /></label>
+        <label>Fam's<input value={fams} maxLength={20}
+          title="Lettres, chiffres, tirets, symboles : XLVI-77, 129μ16…" placeholder={me.niki_fams || "ex. 46-77"}
+          onChange={(e) => edit(setFams)(e.target.value)} /></label>
         <label>Prom's
           <select value={proms} onChange={(e) => edit(setProms)(e.target.value)}>
             {!proms && <option value="">–</option>}

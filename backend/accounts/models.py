@@ -26,7 +26,7 @@ class Profile(models.Model):
     kfet_bucque = models.CharField("bucque Kfet", max_length=100, blank=True)
     kfet_fams = models.CharField("fam's Kfet", max_length=20, blank=True)
     kfet_proms = models.CharField("prom's Kfet", max_length=20, blank=True)
-    custom_fams = models.CharField("fam's saisie", max_length=3, blank=True)
+    custom_fams = models.CharField("fam's saisie", max_length=20, blank=True)
     custom_proms = models.CharField("prom's saisie", max_length=3, blank=True)
     # Identifiant Lise (école), saisi par le PG pour voir ses cours dans l'agenda. Jamais
     # de mot de passe : le flux iCal de Lise n'en demande pas. Visible par lui seul.

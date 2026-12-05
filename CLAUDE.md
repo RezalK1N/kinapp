@@ -347,3 +347,11 @@ valeur codée. Repli : bucque, sinon prénom, sinon nom affiché ; prom's vide =
 Kfet n'est plus dans la barre de navigation (`Layout.tsx`) : entrée pleine largeur
 `.kfet-wide` en haut de l'accueil (`Home.tsx`, avant `.home-cols`), qui mène à `/kfet`
 (page et URL inchangées). Reste à faire : rien.
+
+## Fam's libre dans le profil (2026-12-05)
+
+Le champ Fam's du Profil accepte tout texte imprimable de 20 caractères max (« XLVI-77 »,
+« 129μ16 », « 46 bis »), plus seulement un nombre. `custom_fams` passe à 20 (migration
+`accounts/0009`), contrôle côté serveur = pas de caractères de contrôle (`validate_field`),
+affichage échappé par React. Prom's reste un menu 2XX. Dans l'annuaire, le tri par fam's
+place les valeurs non numériques en fin de liste. Reste à faire : rien.
