@@ -20,7 +20,8 @@ partout (`kfet/linking.py`, `kfet/views.py`).
 ## Agenda (vue semaine, 2026-12-04)
 
 L'onglet Agenda est une grille semaine façon agenda scolaire (`frontend/src/pages/Agenda.tsx`,
-placement dans `frontend/src/agenda.ts`, styles `.wk*` dans `styles.css`) : 7 colonnes,
+placement dans `frontend/src/agenda.ts`, styles `.wk*` dans `styles.css`) : lundi à vendredi,
+plus samedi et/ou dimanche seulement s'il y a un événement ou un cours ce jour-là (Rézal, 2026-12-05),
 8h à 23h (`DAY_START`/`DAY_END`), bandeau gris un bloc de 2 h sur deux, trait fin à chaque
 heure, ligne rouge « maintenant », clic sur un créneau = détail sous la grille.
 Hauteur d'une heure : 30 px mobile, 36 px ≥ 560 px, 44 px ≥ 900 px.

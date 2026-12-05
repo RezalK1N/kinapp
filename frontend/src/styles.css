@@ -153,7 +153,7 @@ textarea { resize: vertical; }
   --stripe: color-mix(in srgb, var(--panel) 70%, transparent);
   --tick: color-mix(in srgb, var(--line) 55%, transparent);
   --ev-rez: var(--red); /* mêmes teintes en clair et en sombre (voir :root pour les cours) */
-  display: grid; grid-template-columns: var(--gutter) repeat(7, minmax(0, 1fr));
+  display: grid; grid-template-columns: var(--gutter) repeat(var(--days, 7), minmax(0, 1fr));
   grid-template-rows: auto calc(var(--hours) * var(--hour));
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
   overflow: hidden; margin-bottom: 10px; user-select: none;

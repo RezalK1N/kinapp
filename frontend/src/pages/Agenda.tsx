@@ -69,8 +69,10 @@ export default function Agenda() {
         const day = addDays(monday, i);
         const next = addDays(day, 1);
         const evs = data.filter((e) => new Date(e.start) < next && eventEnd(e) > day);
-        return { day, key: isoDate(day), slots: layoutDay(evs, day) };
-      }),
+        return { day, key: isoDate(day), label: DAYS[i], slots: layoutDay(evs, day) };
+      })
+        // Samedi et dimanche seulement s'il s'y passe quelque chose : plus de place pour la semaine.
+        .filter((d, i) => i < 5 || d.slots.length > 0),
     [data, monday],
   );
   const shown = new Set<string>(data.map(legendKey));
@@ -98,11 +100,11 @@ export default function Agenda() {
       {error && <p className="error">{error}</p>}
       <CoursesStatus edt={me.lise_id ? edt.data : null} liseId={me.lise_id} show={showCourses} onToggle={toggleCourses} />
 
-      <div className="wk" style={{ "--hours": HOURS } as CSSProperties} aria-busy={loading}>
+      <div className="wk" style={{ "--hours": HOURS, "--days": days.length } as CSSProperties} aria-busy={loading}>
         <div className="wk-corner" />
-        {days.map(({ day, key }, i) => (
+        {days.map(({ day, key, label }) => (
           <div key={key} className={`wk-day${key === today ? " today" : ""}`}>
-            <span>{DAYS[i]}</span>
+            <span>{label}</span>
             <b>{day.getDate()}</b>
           </div>
         ))}
