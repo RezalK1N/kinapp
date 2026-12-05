@@ -342,8 +342,10 @@ hello.rezal.fr.
 de `/api/me` (année en cours − 1800, `accounts/views.py`), donc juste d'une année à l'autre sans
 valeur codée. Repli : bucque, sinon prénom, sinon nom affiché ; prom's vide = « Sal'ss ».
 
-## Kfet sur l'accueil (2026-12-05)
+## Kfet sur l'accueil (2026-12-05, revu)
 
 Kfet n'est plus dans la barre de navigation (`Layout.tsx`) : entrée pleine largeur
 `.kfet-wide` en haut de l'accueil (`Home.tsx`, avant `.home-cols`), qui mène à `/kfet`
 (page et URL inchangées). Reste à faire : rien.
+
+Revu : la tuile Kfet `.kfet-wide` est maintenant dans la colonne `aside` de l'accueil, juste sous la carte « Prochain événement ». La tuile fixe « Recharger » est retirée des Raccourcis (l'onglet/la page `/recharger` restent). Conflit probable dans `Home.tsx` avec le thread « Informations » (actus).
