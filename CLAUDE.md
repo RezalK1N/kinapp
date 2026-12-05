@@ -305,3 +305,9 @@ Branche `claude/retouches-ui`, partie de `claude/deploiement` (PR #7).
 
 Vérifié : build, 78 tests, captures mobile et ordi en mode mock. Branche poussée. Reste à faire :
 ouvrir la PR (cible `claude/deploiement`), appliquer `migrate` là où Kinapp tourne.
+
+## Kfet sur l'accueil (2026-12-05)
+
+Kfet n'est plus dans la barre de navigation (`Layout.tsx`) : entrée pleine largeur
+`.kfet-wide` en haut de l'accueil (`Home.tsx`, avant `.home-cols`), qui mène à `/kfet`
+(page et URL inchangées). Reste à faire : rien.

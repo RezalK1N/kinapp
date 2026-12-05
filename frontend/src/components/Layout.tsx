@@ -7,7 +7,6 @@ export default function Layout() {
   const items = [
     { to: "/", label: "Accueil", icon: "home" },
     { to: "/agenda", label: "Agenda", icon: "agenda" },
-    { to: "/kfet", label: "Kfet", icon: "kfet" },
     { to: "/recharger", label: "Recharger", icon: "card" },
     { to: "/cvis", label: "C'vis", icon: "cvis" },
     { to: "/machines", label: "Machines", icon: "machines" },

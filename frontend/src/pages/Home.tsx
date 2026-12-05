@@ -33,6 +33,12 @@ export default function Home() {
         </Link>
       )}
 
+      <Link to="/kfet" className="card kfet-wide">
+        <Icon name="kfet" size={28} />
+        <span className="kfet-wide-txt"><strong>Kfet</strong><span className="muted small">Mon solde, mes consos, stats, chercher un PG</span></span>
+        <span aria-hidden="true">→</span>
+      </Link>
+
       <div className="home-cols">
         <section>
           <h2>Actualités</h2>
