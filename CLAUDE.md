@@ -334,3 +334,10 @@ la contribution. Le montant et le PG crédité passent par `metadata.order_ref` 
 Le blocage réel reste le déploiement de `recharge.php` sur la VM HelloAsso
 (`docs/recharge.md`) : tant que `HELLOASSO_RECHARGE_URL` est vide, la page renvoie vers
 hello.rezal.fr.
+
+## Salut de l'accueil (2026-12-05)
+
+`Home.tsx` affiche « Sal's <bucque> » (un seul s) si la prom's du profil est la plus récente
+(1res années, aujourd'hui 226), « Sal'ss <bucque> » sinon. « Plus récente » = `proms_choices[0]`
+de `/api/me` (année en cours − 1800, `accounts/views.py`), donc juste d'une année à l'autre sans
+valeur codée. Repli : bucque, sinon prénom, sinon nom affiché ; prom's vide = « Sal'ss ».
