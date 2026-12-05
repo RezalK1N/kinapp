@@ -324,11 +324,15 @@ niki et la Kfet autorisent l'IP de la VM et sont branchés (vérifié : comptes 
 
 Reste à faire (côté Rézal) : faire pointer DNS interne et proxy vers l'adresse principale
 (même port) puis supprimer le fichier netplan temporaire (`netplan apply`) ;
-`createsuperuser` ; `KINAPP_LEGAL_*` ; test de connexion avec un vrai compte et vérifications
+`KINAPP_LEGAL_CONTACT_EMAIL` (le reste des mentions légales est rempli) ;
+`createsuperuser` (facultatif au lancement) ; test de connexion avec un vrai compte et vérifications
 de `docs/deploiement.md` §6. Ensuite retirer le droit sudo temporaire
 (`/etc/sudoers.d/90-kinapp-install`) et décider du sort de la clé SSH sans phrase de passe
 du PC de dev. VAPID (`manage.py vapid_keys`) : après fusion de la PR des notifications.
 Recharge : désactivée tant que `recharge.php` n'est pas posé.
+
+À corriger (vu dans le code) : un admin niki reçoit `is_staff` mais aucune permission Django,
+donc `/admin` s'ouvre vide pour lui ; seul un superutilisateur peut y modifier quelque chose.
 
 ## Retouches esthétiques (2026-12-05)
 
