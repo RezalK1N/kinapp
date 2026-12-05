@@ -33,15 +33,9 @@ function Fallback({ url }: { url: string }) {
 export default function Recharger() {
   const { data: cfg, error } = useApi<RechargeConfig>("recharge");
   const [target, setTarget] = useState<RechargeAccount | null>(null);
-  const [choosing, setChoosing] = useState(false);
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (cfg?.me && !target) setTarget(cfg.me);
-    if (cfg && !cfg.me) setChoosing(true);
-  }, [cfg]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) return <div className="page narrow"><h1>Recharger</h1><p className="error">{error}</p></div>;
   if (!cfg) return <div className="page narrow"><h1>Recharger</h1><p className="muted">Chargement…</p></div>;
@@ -80,8 +74,8 @@ export default function Recharger() {
       ) : (
         <>
           <section className="card">
-            <h2 className="rc-h">Compte à recharger</h2>
-            {target && !choosing && (
+            <h2 className="rc-h">1. Qui recharger ?</h2>
+            {target ? (
               <div className="rc-target">
                 <div>
                   <div className="dir-name">{who(target)}</div>
@@ -89,30 +83,28 @@ export default function Recharger() {
                     {[target.bucque && target.name, isMe ? "ton compte" : "un autre PG"].filter(Boolean).join(" · ")}
                   </div>
                 </div>
-                <button className="link" onClick={() => setChoosing(true)}>Changer</button>
+                <button className="link" onClick={() => setTarget(null)}>Changer</button>
               </div>
-            )}
-            {choosing && (
+            ) : (
               <>
-                {!cfg.me && (
+                {cfg.me ? (
+                  <button type="button" className="btn rc-me" onClick={() => setTarget(cfg.me)}>
+                    Mon compte ({who(cfg.me)})
+                  </button>
+                ) : (
                   <p className="muted small">
                     Ton compte Kinapp n'est pas encore relié à ta fiche Kfet (voir l'onglet <Link to="/kfet">Kfet</Link>).
                     Tu peux quand même recharger un compte en le cherchant.
                   </p>
                 )}
-                {cfg.me && target?.id !== cfg.me.id && (
-                  <button className="link" onClick={() => { setTarget(cfg.me); setChoosing(false); }}>
-                    Revenir à mon compte
-                  </button>
-                )}
-                <SearchPg hideBalance placeholder="Qui recharger ? Bucque, nom, fam's…"
-                  onPick={(p: KfetPg) => { setTarget(p); setChoosing(false); }} />
+                <SearchPg hideBalance placeholder="Chercher un PG : bucque, nom, fam's…"
+                  onPick={(p: KfetPg) => setTarget(p)} />
               </>
             )}
           </section>
 
           <section className="card">
-            <h2 className="rc-h">Montant</h2>
+            <h2 className="rc-h">2. Combien ?</h2>
             <div className="rc-presets">
               {cfg.presets.map((p) => (
                 <button key={p} type="button" className={`rc-preset${amount === p ? " on" : ""}`} onClick={() => setAmount(p)}>
@@ -128,9 +120,9 @@ export default function Recharger() {
           </section>
 
           <section className="card">
-            <h2 className="rc-h">Tes infos pour HelloAsso</h2>
+            <h2 className="rc-h">3. Paiement sur HelloAsso</h2>
             <p className="small">
-              Préremplies sur la page de paiement : <strong>{payerText || "nom inconnu"}</strong>
+              Le payeur, c'est toi. Préremplis sur la page HelloAsso : <strong>{payerText || "nom inconnu"}</strong>
               {cfg.payer.email ? <> · {cfg.payer.email}</> : <span className="muted"> · pas de mail connu, HelloAsso te le demandera</span>}
             </p>
           </section>

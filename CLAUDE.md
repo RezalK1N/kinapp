@@ -321,3 +321,16 @@ Branche `claude/retouches-ui`, partie de `claude/deploiement` (PR #7).
 
 Vérifié : build, 78 tests, captures mobile et ordi en mode mock. Branche poussée. Reste à faire :
 ouvrir la PR (cible `claude/deploiement`), appliquer `migrate` là où Kinapp tourne.
+
+## Recharger : recherche d'un PG d'abord (2026-12-05)
+
+Page `Recharger.tsx` réorganisée en 3 étapes : 1. Qui recharger ? (champ de recherche PG
+toujours affiché, réutilise `SearchPg` et `GET /api/kfet/search` de l'onglet Kfet, + bouton
+« Mon compte » si la fiche Kfet est reliée ; plus de présélection ni de « Changer » caché),
+2. Combien ? (présélections + montant libre), 3. Paiement HelloAsso (payeur = utilisateur
+connecté, prérempli ; rappel contribution à 0 €). Backend inchangé.
+Préremplissage : seul le **payeur** (nom, prénom, mail) peut l'être, jamais le montant de
+la contribution. Le montant et le PG crédité passent par `metadata.order_ref` (VM).
+Le blocage réel reste le déploiement de `recharge.php` sur la VM HelloAsso
+(`docs/recharge.md`) : tant que `HELLOASSO_RECHARGE_URL` est vide, la page renvoie vers
+hello.rezal.fr.
