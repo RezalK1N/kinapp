@@ -1,12 +1,18 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import type { EventItem } from "../api";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import type { Edt, EventItem } from "../api";
 import { BLOCK, DAY_END, DAY_START, eventEnd, layoutDay } from "../agenda";
+import { useMe } from "../auth";
 import EventRow from "../components/EventRow";
 import { addDays, fmtTime, isoDate, mondayOf } from "../format";
 import { useApi } from "../hooks";
 
 const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
-const SOURCES: Record<string, string> = { kinapp: "Rez", ecole: "École" };
+/** Légende : la rez, puis les cours par type (une couleur par famille). */
+const LEGEND: [string, string][] = [["kinapp", "Rez"], ["cm", "CM"], ["ed", "ED"], ["autre", "Autres cours"]];
+const SHOW_COURSES_KEY = "kinapp.agenda.cours";
+const legendKey = (e: EventItem) =>
+  e.source !== "ecole" ? "kinapp" : e.kind_class === "cm" || e.kind_class === "ed" ? e.kind_class : "autre";
 const HOURS = (DAY_END - DAY_START) / 60;
 const LABELS = Array.from({ length: Math.ceil((DAY_END - DAY_START) / BLOCK) }, (_, i) => DAY_START + i * BLOCK);
 
@@ -40,19 +46,34 @@ export default function Agenda() {
   }, [selected]);
   const sunday = addDays(monday, 6);
   const isThisWeek = isoDate(monday) === isoDate(mondayOf(now));
-  const { data, error, loading } = useApi<EventItem[]>(`events?from=${isoDate(monday)}&to=${isoDate(sunday)}`);
+  const range = `from=${isoDate(monday)}&to=${isoDate(sunday)}`;
+  const { data: rez, error, loading: rezLoading } = useApi<EventItem[]>(`events?${range}`);
+  // Cours Lise : seulement si le PG a saisi son identifiant (une fois, dans son profil).
+  const me = useMe();
+  const edt = useApi<Edt>(me.lise_id ? `edt?${range}` : null);
+  const [showCourses, setShowCourses] = useState(() => localStorage.getItem(SHOW_COURSES_KEY) !== "0");
+  const toggleCourses = (on: boolean) => {
+    setShowCourses(on);
+    localStorage.setItem(SHOW_COURSES_KEY, on ? "1" : "0");
+    setSelected(null);
+  };
+  const loading = rezLoading || (!!me.lise_id && showCourses && edt.loading);
+  const data = useMemo(
+    () => [...(rez ?? []), ...(me.lise_id && showCourses ? edt.data?.events ?? [] : [])],
+    [rez, edt.data, me.lise_id, showCourses],
+  );
 
   const days = useMemo(
     () =>
       Array.from({ length: 7 }, (_, i) => {
         const day = addDays(monday, i);
         const next = addDays(day, 1);
-        const evs = (data ?? []).filter((e) => new Date(e.start) < next && eventEnd(e) > day);
+        const evs = data.filter((e) => new Date(e.start) < next && eventEnd(e) > day);
         return { day, key: isoDate(day), slots: layoutDay(evs, day) };
       }),
     [data, monday],
   );
-  const sources = new Set((data ?? []).map((e) => e.source));
+  const shown = new Set<string>(data.map(legendKey));
   const today = isoDate(now);
   const nowMin = now.getHours() * 60 + now.getMinutes();
 
@@ -75,6 +96,7 @@ export default function Agenda() {
         <button className="btn ghost sm" onClick={() => move(1)} aria-label="Semaine suivante">›</button>
       </div>
       {error && <p className="error">{error}</p>}
+      <CoursesStatus edt={me.lise_id ? edt.data : null} liseId={me.lise_id} show={showCourses} onToggle={toggleCourses} />
 
       <div className="wk" style={{ "--hours": HOURS } as CSSProperties} aria-busy={loading}>
         <div className="wk-corner" />
@@ -95,7 +117,7 @@ export default function Agenda() {
             {slots.map((s) => {
               const end = eventEnd(s.e);
               const past = end < now;
-              const cls = ["wk-ev", `src-${s.e.source}`, past && "past", s.cutTop && "cut-top", s.cutBottom && "cut-bottom",
+              const cls = ["wk-ev", `src-${s.e.source}`, s.e.kind_class && `kind-${s.e.kind_class}`, past && "past", s.cutTop && "cut-top", s.cutBottom && "cut-bottom",
                 selected?.id === s.e.id && "sel"].filter(Boolean).join(" ");
               return (
                 <button
@@ -110,7 +132,7 @@ export default function Agenda() {
                   onClick={() => setSelected(selected?.id === s.e.id ? null : s.e)}
                   aria-label={`${s.e.title}, ${fmtTime(s.e.start)}${s.e.end ? ` à ${fmtTime(s.e.end)}` : ""}${s.e.location ? `, ${s.e.location}` : ""}`}
                 >
-                  <span className="wk-time">{fmtTime(s.e.start)}</span>
+                  <span className="wk-time">{fmtTime(s.e.start)}{s.e.kind && ` ${s.e.kind}`}</span>
                   <span className="wk-title">{s.e.title}</span>
                   {s.e.location && <span className="wk-loc">{s.e.location}</span>}
                 </button>
@@ -123,10 +145,10 @@ export default function Agenda() {
         ))}
       </div>
 
-      {sources.size > 1 && (
+      {shown.size > 1 && (
         <p className="wk-legend small muted">
-          {[...sources].map((s) => (
-            <span key={s} className={`src-${s}`}>{SOURCES[s] ?? s}</span>
+          {LEGEND.filter(([k]) => shown.has(k)).map(([k, label]) => (
+            <span key={k} className={`wl-${k}`}>{label}</span>
           ))}
         </p>
       )}
@@ -139,10 +161,43 @@ export default function Agenda() {
       ) : (
         !loading && (
           <p className="muted small">
-            {data?.length ? "Touche un événement pour voir le détail." : "Rien de prévu cette semaine."}
+            {data.length ? "Touche un événement pour voir le détail." : "Rien de prévu cette semaine."}
           </p>
         )
       )}
+    </div>
+  );
+}
+
+/** Ligne d'état des cours Lise, au-dessus de la grille. */
+function CoursesStatus({ edt, liseId, show, onToggle }: {
+  edt: Edt | null; liseId: string; show: boolean; onToggle: (on: boolean) => void;
+}) {
+  if (!liseId) {
+    return (
+      <p className="muted small wk-status">
+        Tes cours de l'école peuvent s'afficher ici : ajoute ton identifiant Lise dans ton <Link to="/profil">profil</Link>.
+      </p>
+    );
+  }
+  const when = edt?.updated_at
+    ? new Date(edt.updated_at).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" })
+    : "";
+  let note: ReactNode = null;
+  if (show && edt) {
+    if (edt.reason === "not_configured") note = "Les cours Lise ne sont pas encore branchés sur Kinapp.";
+    else if (!edt.available) note = "Lise ne répond pas : tes cours ne peuvent pas s'afficher pour le moment.";
+    else if (edt.stale) note = `Lise ne répond pas : cours tels qu'ils étaient ${when}.`;
+    else if (!edt.has_courses)
+      note = <>Aucun cours trouvé sur Lise pour l'identifiant {liseId}. Vérifie-le dans ton <Link to="/profil">profil</Link>.</>;
+  }
+  return (
+    <div className="wk-status">
+      <label className="check small">
+        <input type="checkbox" checked={show} onChange={(e) => onToggle(e.target.checked)} />
+        Afficher mes cours (Lise)
+      </label>
+      {note && <p className="muted small">{note}</p>}
     </div>
   );
 }

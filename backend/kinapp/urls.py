@@ -14,6 +14,7 @@ urlpatterns = [
     path("api/", include("kfet.urls")),
     path("api/", include("machines.urls")),
     path("api/", include("recharge.urls")),
+    path("api/", include("ecole.urls")),
 ]
 
 if settings.DEBUG:

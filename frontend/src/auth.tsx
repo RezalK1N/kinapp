@@ -13,6 +13,7 @@ type AuthState = {
 
 export type MeChanges = {
   hide_phone?: boolean;
+  lise_id?: string;
   custom_bucque?: string;
   kgibs?: string;
   custom_fams?: string;

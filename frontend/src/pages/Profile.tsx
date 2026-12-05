@@ -44,6 +44,8 @@ export default function Profile() {
 
       <DirectoryForm />
 
+      <LiseForm />
+
       <Link to="/kfet" className="card nav-card">
         <h2 className="h-small">Kfet</h2>
         <span>Mon solde, mon historique et mes stats →</span>
@@ -148,6 +150,54 @@ function DirectoryForm() {
   );
 }
 
+/** Identifiant Lise, saisi une fois : les cours de l'école s'affichent ensuite dans l'Agenda. */
+function LiseForm() {
+  const me = useMe();
+  const { updateMe } = useAuth();
+  const [value, setValue] = useState(me.lise_id);
+  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const dirty = value.trim() !== me.lise_id;
+
+  async function save(next: string) {
+    setState("saving");
+    setError(null);
+    try {
+      await updateMe({ lise_id: next });
+      setValue(next);
+      setState("saved");
+    } catch (err) {
+      setError((err as Error).message);
+      setState("idle");
+    }
+  }
+
+  return (
+    <form className="card form" onSubmit={(e: FormEvent) => { e.preventDefault(); save(value.trim()); }}>
+      <h2 className="h-small">Mes cours (Lise)</h2>
+      <label>Identifiant Lise
+        <input value={value} inputMode="numeric" pattern="[0-9]{4}-[0-9]{4}" maxLength={9} autoComplete="off"
+          placeholder="2024-1234" title="Format 2024-1234"
+          onChange={(e) => { setValue(e.target.value); setState("idle"); }} />
+      </label>
+      <p className="muted small">
+        À saisir une seule fois : tes cours s'affichent ensuite dans l'<Link to="/agenda">Agenda</Link>, à côté des
+        événements de la rez. Kinapp ne demande <b>jamais ton mot de passe Lise</b> : l'école publie l'emploi du temps
+        de chaque identifiant dans un flux d'agenda, que Kinapp lit pour toi seul. Ton identifiant n'est visible que
+        par toi. Efface-le pour retirer tes cours.
+      </p>
+      {error && <p className="error">{error}</p>}
+      <div className="row" style={{ alignItems: "center" }}>
+        <button className="btn" disabled={!dirty || state === "saving"}>Enregistrer</button>
+        {me.lise_id && (
+          <button type="button" className="btn ghost" disabled={state === "saving"} onClick={() => save("")}>Effacer</button>
+        )}
+        {state === "saved" && !dirty && <span className="muted small">Enregistré.</span>}
+      </div>
+    </form>
+  );
+}
+
 /** Suppression du profil Kinapp : ne touche jamais niki ni la Kfet. */
 function DeleteProfile() {
   const { deleteMe } = useAuth();
@@ -172,8 +222,8 @@ function DeleteProfile() {
   return (
     <div className="danger-box">
       <p className="small">
-        Kinapp efface ce qu'elle garde sur toi : tes saisies (bucque, kgib's, fam's, prom's), « masquer mon
-        numéro », le lien vers ta fiche Kfet et tes sessions. Tes actus restent, sans auteur ; la trace de tes
+        Kinapp efface ce qu'elle garde sur toi : tes saisies (bucque, kgib's, fam's, prom's, identifiant Lise),
+        « masquer mon numéro », le lien vers ta fiche Kfet et tes sessions. Tes actus restent, sans auteur ; la trace de tes
         rechargements reste pour la compta.
       </p>
       <p className="small">

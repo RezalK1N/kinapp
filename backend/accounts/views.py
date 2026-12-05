@@ -24,6 +24,10 @@ def validate_field(field, value):
         return None  # vide = on reprend la valeur de niki
     if field == "custom_proms" and value not in proms_choices():
         return "Prom's à choisir dans la liste."
+    if field == "lise_id":
+        from ecole.lise import valid_id
+
+        return None if valid_id(value) else "Identifiant Lise au format 2024-1234."
     if field == "custom_fams" and not (value.isdigit() and 1 <= int(value) <= 999):
         return "Fam's : un nombre entre 1 et 999."
     return None
@@ -59,6 +63,7 @@ def serialize_me(user):
         "is_admin": R.is_admin(user),
         "can_access_admin": user.is_staff,
         "hide_phone": profile.hide_phone if profile else False,
+        "lise_id": profile.lise_id if profile else "",
         "terms_accepted": terms_accepted(profile),
     }
 
@@ -135,7 +140,7 @@ def logout_view(request):
 @api_view(["GET", "PATCH"])
 def me(request):
     """GET : le PG connecté. PATCH : ses propres infos (hide_phone, custom_bucque, kgibs,
-    custom_fams, custom_proms), stockées dans Kinapp uniquement : rien n'est écrit dans niki."""
+    custom_fams, custom_proms, lise_id), stockées dans Kinapp uniquement : rien n'est écrit dans niki."""
     if request.method == "PATCH":
         from .models import Profile
 
@@ -144,7 +149,8 @@ def me(request):
         if "hide_phone" in request.data:
             profile.hide_phone = bool(request.data["hide_phone"])
             changed.append("hide_phone")
-        for field in ("custom_bucque", "kgibs", "custom_fams", "custom_proms"):
+        old_lise_id = profile.lise_id
+        for field in ("custom_bucque", "kgibs", "custom_fams", "custom_proms", "lise_id"):
             if field in request.data:
                 value = str(request.data[field] or "").strip()
                 max_len = Profile._meta.get_field(field).max_length
@@ -157,6 +163,10 @@ def me(request):
                 changed.append(field)
         if changed:
             profile.save(update_fields=changed)
+        if profile.lise_id != old_lise_id:
+            from ecole.lise import forget
+
+            forget(old_lise_id)  # l'EDT de l'ancien identifiant ne reste pas en cache
         request.user.refresh_from_db()
     return Response(serialize_me(request.user))
 
@@ -203,6 +213,11 @@ def delete_kinapp_user(user):
 
     from django.contrib.sessions.models import Session
 
+    from ecole.lise import forget
+
+    profile = getattr(user, "profile", None)
+    if profile:
+        forget(profile.lise_id)
     uid = str(user.pk)
     for s in Session.objects.all().iterator():
         if s.get_decoded().get("_auth_user_id") == uid:

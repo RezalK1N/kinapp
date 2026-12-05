@@ -6,6 +6,10 @@
   --mute: #5d6877;
   --red: #e3120b;
   --slate: #2e6f8e;
+  /* Cours de l'école dans l'agenda (couleurs provisoires, codes définitifs à venir de Rézal). */
+  --ev-cm: #f2a33a;
+  --ev-ed: #7b4fc4;
+  --ev-ecole: #2e6f8e;
   --panel: #eef2f4;
   --line: #d5dde1;
   --card: #ffffff;
@@ -148,7 +152,7 @@ textarea { resize: vertical; }
   --hour: 30px; --gutter: 30px;
   --stripe: color-mix(in srgb, var(--panel) 70%, transparent);
   --tick: color-mix(in srgb, var(--line) 55%, transparent);
-  --ev-rez: var(--red); --ev-ecole: #2e6f8e; /* mêmes teintes en clair et en sombre, texte blanc lisible */
+  --ev-rez: var(--red); /* mêmes teintes en clair et en sombre (voir :root pour les cours) */
   display: grid; grid-template-columns: var(--gutter) repeat(7, minmax(0, 1fr));
   grid-template-rows: auto calc(var(--hours) * var(--hour));
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
@@ -177,6 +181,9 @@ textarea { resize: vertical; }
   background: var(--ev-rez); color: #fff; font: inherit; font-size: 10px; line-height: 1.2; text-align: left; cursor: pointer;
 }
 .wk-ev.src-ecole { background: var(--ev-ecole); }
+.wk-ev.kind-cm { background: var(--ev-cm); color: #241500; } /* fond clair : texte foncé */
+.wk-ev.kind-cm.cut-top, .wk-ev.kind-cm.cut-bottom { border-color: rgb(0 0 0 / 0.35); }
+.wk-ev.kind-ed { background: var(--ev-ed); }
 .wk-ev.past { filter: saturate(0.3) brightness(0.92); }
 .wk-ev.sel { outline: 2px solid var(--ink); outline-offset: 1px; z-index: 2; opacity: 1; }
 .wk-ev.cut-top { border-top-left-radius: 0; border-top-right-radius: 0; border-top: 2px dashed rgb(255 255 255 / 0.8); }
@@ -188,7 +195,12 @@ textarea { resize: vertical; }
 .wk-now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
 .wk-legend { display: flex; gap: 14px; margin: 0 0 10px; }
 .wk-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; background: var(--red); vertical-align: -1px; }
-.wk-legend .src-ecole::before { background: #2e6f8e; }
+.wk-legend { flex-wrap: wrap; row-gap: 4px; }
+.wk-legend .wl-cm::before { background: var(--ev-cm); }
+.wk-legend .wl-ed::before { background: var(--ev-ed); }
+.wk-legend .wl-autre::before { background: var(--ev-ecole); }
+.wk-status { margin: 0 0 8px; }
+.wk-status p { margin: 2px 0 0; }
 .wk-detail { display: flex; flex-direction: column; align-items: flex-start; scroll-margin-bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom)); }
 .wk-detail .ev { width: 100%; padding-top: 0; }
 @media (min-width: 560px) {

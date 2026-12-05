@@ -15,10 +15,10 @@ Mise à jour : 2026-12-04.
 | Responsable du traitement | L'association qui gère la résidence (`KINAPP_LEGAL_ORG_NAME`), représentée par son président·e |
 | Contact | Adresse du bureau (`KINAPP_LEGAL_CONTACT_EMAIL`) |
 | Nom du traitement | Kinapp, portail des résidents |
-| Finalités | Connexion des résidents avec leur compte niki ; annuaire interne ; consultation du compte Kfet (solde, historique, stats) et rechargement ; agenda et actus de la rez ; état des machines à laver |
-| Base légale | Intérêt légitime de l'association à faire fonctionner la résidence pour ses membres (art. 6.1.f) ; exécution du service demandé pour le rechargement |
+| Finalités | Connexion des résidents avec leur compte niki ; annuaire interne ; consultation du compte Kfet (solde, historique, stats) et rechargement ; agenda et actus de la rez ; état des machines à laver ; affichage des cours de l'école dans l'agenda (option) |
+| Base légale | Intérêt légitime de l'association à faire fonctionner la résidence pour ses membres (art. 6.1.f) ; exécution du service demandé pour le rechargement ; consentement pour les cours Lise (le PG saisit son identifiant, le retire en l'effaçant) |
 | Personnes concernées | Résidents ayant un compte niki actif (~300) ; auteurs des contenus |
-| Destinataires | Résidents connectés ayant accepté les règles d'usage (annuaire, et selon réglages solde/consos via la recherche Kfet) ; admins Kinapp (bureau, rezal) pour la maintenance ; HelloAsso pour un paiement (le PG est redirigé chez eux) |
+| Destinataires | Résidents connectés ayant accepté les règles d'usage (annuaire, et selon réglages solde/consos via la recherche Kfet) ; admins Kinapp (bureau, rezal) pour la maintenance ; HelloAsso pour un paiement (le PG est redirigé chez eux) ; Lise (ENSAM) reçoit l'identifiant Lise dans l'URL du flux iCal lu pour le PG |
 | Transferts hors UE | Aucun par Kinapp (hébergement en propre). HelloAsso : voir leur politique |
 | Sécurité | Accès réservé aux comptes niki actifs ; HTTPS ; comptes en lecture seule (par colonnes) sur niki et la Kfet ; aucun mot de passe stocké (vérifié par niki) ; secrets dans le `.env` hors repo ; limite de tentatives de connexion |
 
@@ -33,6 +33,7 @@ Mise à jour : 2026-12-04.
 | Kfet | solde, consos, rechargements, stats | Kfet GestionKIN (lecture seule) | Non (lu à la demande, cache court) ; lien compte ↔ fiche Kfet |
 | Rechargements | montant, fiche créditée, état, références HelloAsso | Kinapp + VM HelloAsso | Oui |
 | Contenus | actus, événements, auteur | Les publiants | Oui |
+| Cours de l'école | identifiant Lise (`2024-1234`, jamais de mot de passe), emploi du temps | Le PG (identifiant), Lise (flux iCal public, lecture seule) | Identifiant : oui, visible par le PG seul (masqué dans l'admin). Cours : non, cache mémoire 1 h, copie de secours 7 j max |
 | Règles d'usage | version acceptée, date | Le PG | Oui |
 | Technique | cookie de session, date de dernière connexion, journaux serveur | Kinapp | Oui |
 
@@ -45,6 +46,7 @@ Pas de donnée sensible (santé, opinions…), pas de mot de passe, pas de profi
 | Profil Kinapp (compte local, saisies, règles acceptées, lien Kfet) | Jusqu'à suppression par le PG, ou `KINAPP_RETENTION_DAYS` (365 j par défaut) sans connexion : `manage.py purge_profils` (à lancer chaque jour par cron) |
 | Rechargements | Gardés pour la comptabilité de l'asso (durée à fixer par le bureau) ; le lien vers le compte Kinapp est retiré à la suppression du profil |
 | Actus et événements | Tant qu'ils sont utiles ; l'auteur est retiré à la suppression du profil |
+| Cours Lise (cache) | 1 h, puis copie de secours 7 jours au plus ; effacés du cache quand l'identifiant change ou que le profil est supprimé |
 | Sessions | Durée de session Django (2 semaines par défaut) ; effacées à la suppression du profil |
 | niki, Kfet, LDAP | Hors Kinapp : règles propres à chaque outil |
 
@@ -74,4 +76,7 @@ pas acceptées. Texte : `frontend/src/pages/Legal.tsx` (`TERMS`).
 4. Le choix des réglages Kfet (`KFET_SEARCH_SHOW_BALANCE`, `KFET_OTHERS_PAGE_ROLES`) :
    aujourd'hui un résident connecté peut voir le solde et les consos d'un autre. La page
    Confidentialité le dit tel quel ; à restreindre si le bureau le juge préférable.
-5. La procédure en cas de fuite de données (qui prévient qui, sous 72 h à la CNIL si risque).
+5. Les cours Lise : vérifier que les conditions d'utilisation de l'école permettent de lire le
+   flux iCal public pour les élèves qui le demandent, et prévenir la DSI de l'ENSAM si le
+   bureau le juge utile. Le flux est public : quiconque connaît un identifiant voit l'EDT.
+6. La procédure en cas de fuite de données (qui prévient qui, sous 72 h à la CNIL si risque).
