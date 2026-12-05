@@ -69,7 +69,7 @@ class SubscribeTests(TestCase):
         c, _ = client_for("pg")
         for endpoint in [
             "http://fcm.googleapis.com/x",  # pas https
-            "https://172.20.0.1/x",  # réseau local
+            "https://10.0.0.1/x",  # réseau local
             "https://fcm.googleapis.com.evil.example/x",
             "https://user:pw@fcm.googleapis.com/x",
         ]:
