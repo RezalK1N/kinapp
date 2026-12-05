@@ -9,6 +9,8 @@ timeout = int(os.environ.get("GUNICORN_TIMEOUT", "30"))
 graceful_timeout = 20
 keepalive = 5
 worker_tmp_dir = "/dev/shm"
+# Pas de socket de pilotage (inutile ici, et l'utilisateur de l'image n'a pas de HOME).
+control_socket_disable = True
 # Seul le conteneur web (Caddy) joint l'API, sur le réseau interne du compose.
 forwarded_allow_ips = "*"
 accesslog = "-"

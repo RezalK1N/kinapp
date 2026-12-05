@@ -303,6 +303,24 @@ CSRF Secure, CSRF accepté derrière https), `entrypoint.sh migrate`, boucle `jo
 Reste à faire : créer la VM, remplir le `.env`, DNS + reverse proxy (Rézal), autoriser
 l'IP de la VM sur niki (pg_hba) et la Kfet (`GRANT … @'<IP VM>'`), cron de `backup.sh`.
 
+## État du déploiement (2026-12-05)
+
+VM Kinapp créée (Ubuntu 24.04), installée par SSH depuis le PC de dev : disque étendu,
+Docker + Compose (réseaux déplacés, le LAN de la rez recoupe les plages par défaut), ufw +
+règles `DOCKER-USER` (SSH, 80, 443 depuis le réseau local), dépôt dans `/opt/kinapp`
+(`main`, `KINAPP_TAG` = commit), `.env` (600) avec secrets générés sur la VM, pile démarrée,
+migrations à jour, `/api/health` OK, `check --deploy` : HSTS et SSL_REDIRECT seulement.
+`backup.sh` testé, cron chaque nuit. Depuis les conteneurs : LDAP, page machines, Lise,
+HelloAsso joignables. Adresses réelles hors du dépôt.
+
+Reste à faire (côté Rézal) : upstream du reverse proxy (le nom public répond 502) et son IP
+pour `TRUSTED_PROXIES` ; autoriser l'IP de la VM sur niki (pg_hba) et la Kfet (MySQL) ;
+mots de passe `kinapp_ro` (script `~/remplir-secrets.py` sur la VM) ; `createsuperuser` ;
+`KINAPP_LEGAL_*`. Ensuite : vérifications de `docs/deploiement.md` §6, retirer le droit
+sudo temporaire (`/etc/sudoers.d/90-kinapp-install`) et décider du sort de la clé SSH
+sans phrase de passe du PC de dev. VAPID (`manage.py vapid_keys`) : après fusion de la PR
+des notifications. Recharge : désactivée tant que `recharge.php` n'est pas posé.
+
 ## Retouches esthétiques (2026-12-05)
 
 Branche `claude/retouches-ui`, partie de `claude/deploiement` (PR #7).
