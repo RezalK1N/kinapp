@@ -1,6 +1,12 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { api, type NotifLevel } from "../api";
 import { useAuth, useMe } from "../auth";
+import { useApi } from "../hooks";
+import {
+  currentSubscription, disablePushHere, enablePush, isIos, isStandalone, OFF_HERE, permission, pushSupported,
+  type PushConfig,
+} from "../push";
 
 type InstallEvent = Event & { prompt: () => Promise<void> };
 
@@ -41,6 +47,8 @@ export default function Profile() {
         <div>{me.role_labels.map((r) => <span key={r} className="chip">{r}</span>)}</div>
         <p className="muted small">Tes droits viennent du LDAP, ils ne se modifient pas ici.</p>
       </section>
+
+      <NotifSettings />
 
       <DirectoryForm />
 
@@ -237,5 +245,92 @@ function DeleteProfile() {
         <button className="btn ghost" disabled={busy} onClick={() => setOpen(false)}>Annuler</button>
       </div>
     </div>
+  );
+}
+
+const LEVELS: [NotifLevel, string][] = [["all", "Toutes"], ["pinned", "Épinglées"], ["none", "Aucune"]];
+
+/** Quelles infos notifier (réglage du compte) et état de cet appareil. */
+function NotifSettings() {
+  const me = useMe();
+  const { updateMe } = useAuth();
+  const config = useApi<PushConfig>("push/config");
+  const [here, setHere] = useState<boolean | null>(null);
+  const [perm, setPerm] = useState(permission());
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    currentSubscription().then((s) => setHere(!!s)).catch(() => setHere(false));
+  }, []);
+
+  const run = async (fn: () => Promise<string | null>) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      setMsg(await fn());
+    } catch (e) {
+      setMsg((e as Error).message);
+    } finally {
+      setBusy(false);
+      setPerm(permission());
+    }
+  };
+
+  const enable = () => run(async () => {
+    const p = await enablePush(config.data!.public_key);
+    localStorage.removeItem(OFF_HERE);
+    setHere(p === "granted");
+    return p === "granted" ? "Notifications activées sur cet appareil." : "Autorisation refusée par le navigateur.";
+  });
+  const disable = () => run(async () => {
+    await disablePushHere();
+    localStorage.setItem(OFF_HERE, "1");
+    setHere(false);
+    return "Notifications coupées sur cet appareil.";
+  });
+  const test = () => run(async () => {
+    const r = await api<{ sent: number }>("push/test", { method: "POST" });
+    return r.sent ? "Notification d'essai envoyée." : "Aucun appareil n'a reçu l'essai.";
+  });
+
+  let device: ReactNode;
+  if (!config.data) device = null;
+  else if (!config.data.enabled) device = <p className="muted small">Les notifications ne sont pas encore branchées sur le serveur.</p>;
+  else if (!pushSupported())
+    device = (
+      <p className="muted small">
+        {isIos() && !isStandalone()
+          ? "Sur iPhone, ajoute d'abord Kinapp à l'écran d'accueil (Partager, puis « Sur l'écran d'accueil ») et ouvre-la depuis là."
+          : "Ce navigateur ne gère pas les notifications."}
+      </p>
+    );
+  else if (perm === "denied")
+    device = <p className="muted small">Notifications bloquées pour Kinapp dans les réglages du navigateur ou du téléphone : réautorise-les là-bas.</p>;
+  else if (here)
+    device = (
+      <div className="row notif-row">
+        <span className="ok small">Activées sur cet appareil</span>
+        <button className="btn ghost sm" onClick={test} disabled={busy}>Essayer</button>
+        <button className="link" onClick={disable} disabled={busy}>Couper sur cet appareil</button>
+      </div>
+    );
+  else device = <button className="btn sm" onClick={enable} disabled={busy}>Activer sur cet appareil</button>;
+
+  return (
+    <section className="card">
+      <h2 className="h-small">Notifications</h2>
+      <p className="muted small">Quelles infos te notifier, sur tous tes appareils :</p>
+      <div className="seg three" role="radiogroup" aria-label="Notifications">
+        {LEVELS.map(([v, label]) => (
+          <button key={v} role="radio" aria-checked={me.notif_level === v} className={me.notif_level === v ? "on" : ""}
+            onClick={() => updateMe({ notif_level: v }).catch((e: Error) => setMsg(e.message))}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {device}
+      {msg && <p className="muted small">{msg}</p>}
+    </section>
   );
 }

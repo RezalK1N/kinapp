@@ -1,20 +1,43 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
+
+
+class NewsQuerySet(models.QuerySet):
+    def pinned(self):
+        return self.filter(pinned_until__gt=timezone.now())
 
 
 class News(models.Model):
-    title = models.CharField("titre", max_length=177)
-    body = models.TextField("texte", blank=True)
+    """Une information (page Infos, anciennement « actus »).
+
+    Épinglée = affichée sur l'accueil, jusqu'à `pinned_until` (7 jours au plus, voir
+    KINAPP_INFOS) ; on peut la renouveler. Chaque publication envoie une notification
+    push, différente pour une info épinglée (`notifs/push.py`)."""
+
+    title = models.CharField("objet", max_length=177)
+    body = models.TextField("message", blank=True)
     image = models.ImageField(upload_to="news/%Y/%m/", blank=True)
-    pinned = models.BooleanField("épinglée", default=False)
+    pinned_until = models.DateTimeField("épinglée à l'accueil jusqu'au", null=True, blank=True)
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="news")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    # Dernières notifications envoyées : à la publication (une seule fois), puis à
+    # l'épinglage d'une info qui ne l'était pas (au plus une par 24 h, voir notifs.push).
+    notified_at = models.DateTimeField(null=True, blank=True, editable=False)
+    pin_notified_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    objects = NewsQuerySet.as_manager()
 
     class Meta:
-        ordering = ["-pinned", "-created_at"]
-        verbose_name = "actu"
-        verbose_name_plural = "actus"
+        ordering = ["-created_at"]
+        verbose_name = "information"
+        verbose_name_plural = "informations"
+        indexes = [models.Index(fields=["pinned_until"])]
+
+    @property
+    def is_pinned(self) -> bool:
+        return bool(self.pinned_until and self.pinned_until > timezone.now())
 
     def __str__(self):
         return self.title

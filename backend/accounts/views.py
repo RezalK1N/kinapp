@@ -60,6 +60,9 @@ def serialize_me(user):
         "roles": sorted(roles),
         "role_labels": [R.ROLE_LABELS.get(r, r) for r in sorted(roles)],
         "can_publish": R.can_publish(user),
+        "can_post_info": R.can_post_info(user),
+        "can_pin_info": R.can_pin_info(user),
+        "notif_level": profile.notif_level if profile else Profile.NOTIF_ALL,
         "is_admin": R.is_admin(user),
         "can_access_admin": user.is_staff,
         "hide_phone": profile.hide_phone if profile else False,
@@ -139,8 +142,8 @@ def logout_view(request):
 
 @api_view(["GET", "PATCH"])
 def me(request):
-    """GET : le PG connecté. PATCH : ses propres infos (hide_phone, custom_bucque, kgibs,
-    custom_fams, custom_proms, lise_id), stockées dans Kinapp uniquement : rien n'est écrit dans niki."""
+    """GET : le PG connecté. PATCH : ses propres infos (hide_phone, notif_level, custom_bucque,
+    kgibs, custom_fams, custom_proms, lise_id), stockées dans Kinapp uniquement : rien n'est écrit dans niki."""
     if request.method == "PATCH":
         from .models import Profile
 
@@ -149,6 +152,12 @@ def me(request):
         if "hide_phone" in request.data:
             profile.hide_phone = bool(request.data["hide_phone"])
             changed.append("hide_phone")
+        if "notif_level" in request.data:
+            level = request.data["notif_level"]
+            if level not in dict(Profile.NOTIF_CHOICES):
+                return Response({"notif_level": "Choix inconnu."}, status=status.HTTP_400_BAD_REQUEST)
+            profile.notif_level = level
+            changed.append("notif_level")
         old_lise_id = profile.lise_id
         for field in ("custom_bucque", "kgibs", "custom_fams", "custom_proms", "lise_id"):
             if field in request.data:
@@ -191,7 +200,8 @@ def delete_me(request):
     """Supprime le profil Kinapp du PG connecté, puis le déconnecte.
 
     Efface ce que Kinapp garde sur lui : compte local, profil (saisies, « masquer mon
-    numéro », règles acceptées), lien vers la fiche Kfet, sessions. Ses publications
+    numéro », règles acceptées, réglage des notifications), lien vers la fiche Kfet, abonnements
+    aux notifications push de ses appareils, sessions. Ses publications
     restent sans auteur, ses rechargements restent sans payeur (trace du paiement).
     Rien n'est jamais écrit dans niki ni dans la Kfet : l'annuaire, lu dans niki, le
     montre toujours ; pour ça il faut écrire au bureau.
@@ -208,7 +218,8 @@ def delete_me(request):
 
 
 def delete_kinapp_user(user):
-    """Efface un compte Kinapp et ses sessions (profil et lien Kfet partent en cascade)."""
+    """Efface un compte Kinapp et ses sessions (profil, lien Kfet et abonnements push
+    partent en cascade)."""
     import logging
 
     from django.contrib.sessions.models import Session

@@ -1,4 +1,4 @@
-"""Remplit la base avec quelques actus et événements d'exemple (dev uniquement)."""
+"""Remplit la base avec quelques infos et événements d'exemple (dev uniquement)."""
 from datetime import timedelta
 
 from django.core.management.base import BaseCommand
@@ -10,13 +10,15 @@ from content.models import Event, News
 
 
 class Command(BaseCommand):
-    help = "Crée des actus et des événements d'exemple."
+    help = "Crée des infos et des événements d'exemple."
 
     def handle(self, *args, **opts):
         comm = sync_user(MOCK_USERS["comm"])
         rezal = sync_user(MOCK_USERS["admin"])
         News.objects.get_or_create(
-            title="Fin'ss du BDE samedi", defaults=dict(body="Rendez-vous à la Biffute à midi.", pinned=True, author=comm)
+            title="Fin'ss du BDE samedi", defaults=dict(
+                body="Rendez-vous à la Biffute à midi.", pinned_until=timezone.now() + timedelta(days=3), author=comm
+            )
         )
         News.objects.get_or_create(
             title="Coupure wifi mardi 9h-10h", defaults=dict(body="Maintenance de la baie, désolé !", author=rezal)

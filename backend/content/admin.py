@@ -5,8 +5,7 @@ from .models import Event, News
 
 @admin.register(News)
 class NewsAdmin(admin.ModelAdmin):
-    list_display = ("title", "pinned", "author", "created_at")
-    list_filter = ("pinned",)
+    list_display = ("title", "pinned_until", "author", "created_at")
     search_fields = ("title", "body")
 
 

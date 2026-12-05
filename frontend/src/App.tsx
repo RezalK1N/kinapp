@@ -7,6 +7,7 @@ import Agenda from "./pages/Agenda";
 import Services from "./pages/Services";
 import Profile from "./pages/Profile";
 import Publish from "./pages/Publish";
+import Infos from "./pages/Infos";
 import Annuaire from "./pages/Annuaire";
 import Cvis from "./pages/Cvis";
 import Machines from "./pages/Machines";
@@ -31,6 +32,7 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
+        <Route path="infos" element={<Infos />} />
         <Route path="agenda" element={<Agenda />} />
         <Route path="services" element={<Services />} />
         <Route path="annuaire" element={<Annuaire />} />
@@ -46,7 +48,7 @@ export default function App() {
         <Route path="profil" element={<Profile />} />
         <Route path="confidentialite" element={<Confidentialite />} />
         <Route path="mentions-legales" element={<MentionsLegales />} />
-        {me.can_publish && <Route path="publier" element={<Publish />} />}
+        {(me.can_publish || me.can_post_info) && <Route path="publier" element={<Publish />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

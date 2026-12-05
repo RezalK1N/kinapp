@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "machines",
     "recharge",
     "ecole",
+    "notifs",
 ]
 
 MIDDLEWARE = [
@@ -267,6 +268,33 @@ LDAP = {
     "ATTR_BUCQUE": env("LDAP_ATTR_BUCQUE", default=""),
     "ATTR_FAMS": env("LDAP_ATTR_FAMS", default=""),
     "ATTR_PROMS": env("LDAP_ATTR_PROMS", default=""),
+}
+
+# --- Informations (page Infos) et notifications push ---
+# Rôles qui publient une info, rôles qui l'épinglent à l'accueil (rôles Kinapp, voir
+# LDAP_GROUP_ROLE_MAP). Une info épinglée le reste PIN_MAX_DAYS jours au plus.
+KINAPP_INFOS = {
+    "PUBLISHER_ROLES": {r.strip().lower() for r in env.list("KINAPP_INFO_PUBLISHER_ROLES", default=["admin", "zio", "zikfet", "comm"])},
+    "PINNER_ROLES": {r.strip().lower() for r in env.list("KINAPP_INFO_PINNER_ROLES", default=["admin", "zio", "zikfet", "comm"])},
+    "PIN_MAX_DAYS": env.int("KINAPP_INFO_PIN_MAX_DAYS", default=7),
+}
+# Web Push (VAPID). Clés générées par `manage.py vapid_keys`, uniquement dans le .env.
+# Clé privée vide = notifications désactivées (rien n'est proposé aux PG).
+PUSH = {
+    "VAPID_PUBLIC_KEY": env("VAPID_PUBLIC_KEY", default="").strip(),
+    "VAPID_PRIVATE_KEY": env("VAPID_PRIVATE_KEY", default="").strip(),
+    "VAPID_SUBJECT": env("VAPID_SUBJECT", default="").strip(),  # mailto:… ou https://…
+    "TTL": env.int("PUSH_TTL", default=2 * 86400),  # durée de garde chez le service push
+    "TIMEOUT": env.float("PUSH_TIMEOUT", default=10),
+    "WORKERS": env.int("PUSH_WORKERS", default=8),
+    # Services push acceptés (suffixes de nom d'hôte) : Chrome/Android, Safari/iPhone,
+    # Firefox, Edge. Le serveur n'envoie jamais ailleurs (pas de requête vers le réseau local).
+    "ALLOWED_HOSTS": [h.strip().lower() for h in env.list("PUSH_ALLOWED_HOSTS", default=[
+        "fcm.googleapis.com", "android.googleapis.com", "push.apple.com",
+        "push.services.mozilla.com", "notify.windows.com",
+    ])],
+    # En test : envoi dans la requête, pas dans un fil à part.
+    "ASYNC": not TESTING,
 }
 
 # --- Confidentialité, mentions légales, règles d'usage ---
