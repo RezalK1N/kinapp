@@ -313,8 +313,14 @@ migrations à jour, `/api/health` OK, `check --deploy` : HSTS et SSL_REDIRECT se
 `backup.sh` testé, cron chaque nuit. Depuis les conteneurs : LDAP, page machines, Lise,
 HelloAsso joignables. Adresses réelles hors du dépôt.
 
-Reste à faire (côté Rézal) : upstream du reverse proxy (le nom public répond 502) et son IP
-pour `TRUSTED_PROXIES` ; autoriser l'IP de la VM sur niki (pg_hba) et la Kfet (MySQL) ;
+Site public en HTTPS vérifié (health, front, manifest, admin, CSRF). Le reverse proxy de la
+rez visait déjà une ancienne adresse prévue pour Kinapp, sur un autre port que 80 : en
+attendant, la VM porte cette adresse en second (fichier netplan
+`60-kinapp-adresse-temporaire.yaml`), `HTTP_PORT` du `.env` et le pare-feu suivent le port
+du proxy, `TRUSTED_PROXIES` = IP du proxy. Les sorties partent bien de l'adresse principale.
+
+Reste à faire (côté Rézal) : faire pointer DNS interne et proxy vers l'adresse principale
+(même port) puis supprimer le fichier netplan temporaire (`netplan apply`) ; autoriser l'IP de la VM sur niki (pg_hba) et la Kfet (MySQL) ;
 mots de passe `kinapp_ro` (script `~/remplir-secrets.py` sur la VM) ; `createsuperuser` ;
 `KINAPP_LEGAL_*`. Ensuite : vérifications de `docs/deploiement.md` §6, retirer le droit
 sudo temporaire (`/etc/sudoers.d/90-kinapp-install`) et décider du sort de la clé SSH
