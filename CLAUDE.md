@@ -341,3 +341,9 @@ hello.rezal.fr.
 (1res années, aujourd'hui 226), « Sal'ss <bucque> » sinon. « Plus récente » = `proms_choices[0]`
 de `/api/me` (année en cours − 1800, `accounts/views.py`), donc juste d'une année à l'autre sans
 valeur codée. Repli : bucque, sinon prénom, sinon nom affiché ; prom's vide = « Sal'ss ».
+
+## Kfet sur l'accueil (2026-12-05)
+
+Kfet n'est plus dans la barre de navigation (`Layout.tsx`) : entrée pleine largeur
+`.kfet-wide` en haut de l'accueil (`Home.tsx`, avant `.home-cols`), qui mène à `/kfet`
+(page et URL inchangées). Reste à faire : rien.
