@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import type { EventItem, News, Service } from "../api";
+import type { EventItem, Me, News, Service } from "../api";
 import { useMe } from "../auth";
 import EventRow from "../components/EventRow";
 import ServiceTile from "../components/ServiceTile";
@@ -13,6 +13,15 @@ const RECHARGE: Service = {
   shortcut: true, coming_soon: false, restricted: false,
 };
 
+// « Sal's » (un seul s) pour la prom's la plus récente (1res années), « Sal'ss » pour les autres.
+// La plus récente = proms_choices[0], calculée côté API d'après l'année en cours.
+function salut(me: Me): string {
+  const newest = me.proms_choices[0];
+  const word = me.proms && me.proms.trim() === newest ? "Sal's" : "Sal'ss";
+  const name = me.bucque || me.first_name || me.display_name;
+  return name ? `${word} ${name}` : word;
+}
+
 export default function Home() {
   const me = useMe();
   const next = useApi<EventItem | null>("events/next");
@@ -23,7 +32,7 @@ export default function Home() {
   return (
     <div className="page home">
       <header className="hello">
-        <h1>Salut {me.bucque || me.first_name || me.display_name}</h1>
+        <h1>{salut(me)}</h1>
         {(me.fams || me.proms) && <p className="muted">Fam's {me.fams || "?"} · Prom's {me.proms || "?"}</p>}
       </header>
 

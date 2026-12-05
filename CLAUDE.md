@@ -305,3 +305,10 @@ Branche `claude/retouches-ui`, partie de `claude/deploiement` (PR #7).
 
 Vérifié : build, 78 tests, captures mobile et ordi en mode mock. Branche poussée. Reste à faire :
 ouvrir la PR (cible `claude/deploiement`), appliquer `migrate` là où Kinapp tourne.
+
+## Salut de l'accueil (2026-12-05)
+
+`Home.tsx` affiche « Sal's <bucque> » (un seul s) si la prom's du profil est la plus récente
+(1res années, aujourd'hui 226), « Sal'ss <bucque> » sinon. « Plus récente » = `proms_choices[0]`
+de `/api/me` (année en cours − 1800, `accounts/views.py`), donc juste d'une année à l'autre sans
+valeur codée. Repli : bucque, sinon prénom, sinon nom affiché ; prom's vide = « Sal'ss ».
