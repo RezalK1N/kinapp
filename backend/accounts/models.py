@@ -31,6 +31,10 @@ class Profile(models.Model):
     # Identifiant Lise (école), saisi par le PG pour voir ses cours dans l'agenda. Jamais
     # de mot de passe : le flux iCal de Lise n'en demande pas. Visible par lui seul.
     lise_id = models.CharField("identifiant Lise", max_length=9, blank=True)
+    # Notifications des informations : toutes, seulement les épinglées, aucune.
+    NOTIF_ALL, NOTIF_PINNED, NOTIF_NONE = "all", "pinned", "none"
+    NOTIF_CHOICES = [(NOTIF_ALL, "toutes"), (NOTIF_PINNED, "seulement les épinglées"), (NOTIF_NONE, "aucune")]
+    notif_level = models.CharField("notifications", max_length=6, choices=NOTIF_CHOICES, default=NOTIF_ALL)
     # Règles d'usage acceptées (version et date), mémorisé dans Kinapp seulement.
     terms_version = models.CharField("règles d'usage acceptées (version)", max_length=20, blank=True)
     terms_accepted_at = models.DateTimeField("règles d'usage acceptées le", null=True, blank=True)

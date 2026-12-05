@@ -110,6 +110,13 @@ docker compose exec api python manage.py createsuperuser   # compte de secours p
 Test local depuis la VM : `curl -s -H 'Host: kinapp.example.org' http://localhost/api/health`
 doit répondre `{"ok": true}`.
 
+Notifications push (une seule fois) : `docker compose exec api python manage.py vapid_keys`,
+copier les trois lignes `VAPID_*` dans le `.env` (mettre l'adresse du bureau dans
+`VAPID_SUBJECT`), puis `docker compose up -d api`. Ne jamais regénérer les clés ensuite :
+tous les appareils seraient désabonnés. Il faut le site en https et une sortie https de la
+VM vers les services push (Google, Apple, Mozilla, Microsoft). Vérifier : Profil →
+Notifications → « Activer sur cet appareil » puis « Essayer ».
+
 ## 5. DNS et reverse proxy
 
 1. DNS : un enregistrement `kinapp.example.org` (A vers l'IP publique de la box, ou

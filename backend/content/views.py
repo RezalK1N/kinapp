@@ -1,6 +1,6 @@
 from datetime import datetime, time, timedelta
 
-from django.db.models import Q
+from django.db.models import BooleanField, Case, Q, Value, When
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework import viewsets
@@ -10,26 +10,50 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from .models import Event, News
-from .permissions import PublisherOrReadOnly
+from .permissions import InfoPublisherOrReadOnly, PublisherOrReadOnly
 from .serializers import EventSerializer, NewsSerializer
 
 
 class NewsViewSet(viewsets.ModelViewSet):
+    """Informations. Liste : épinglées d'abord, puis les plus récentes.
+    Filtres : ?pinned=1 (seulement celles épinglées à l'accueil), ?mine=1, ?limit=N.
+    Chaque publication envoie une notification push (notifs.push)."""
+
     serializer_class = NewsSerializer
-    permission_classes = [PublisherOrReadOnly]
+    permission_classes = [InfoPublisherOrReadOnly]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get_queryset(self):
         qs = News.objects.select_related("author__profile")
-        if self.request.query_params.get("mine") == "1":
+        if self.action != "list":
+            return qs
+        params = self.request.query_params
+        if params.get("mine") == "1":
             qs = qs.filter(author=self.request.user)
-        limit = self.request.query_params.get("limit")
-        if self.action == "list" and limit and limit.isdigit():
+        if params.get("pinned") == "1":
+            qs = qs.pinned()
+        now = timezone.now()
+        qs = qs.annotate(
+            pin_now=Case(When(pinned_until__gt=now, then=Value(True)), default=Value(False), output_field=BooleanField())
+        ).order_by("-pin_now", "-created_at")
+        limit = params.get("limit")
+        if limit and limit.isdigit():
             qs = qs[: int(limit)]
         return qs
 
     def perform_create(self, serializer):
-        serializer.save(author=self.request.user)
+        from notifs import push
+
+        info = serializer.save(author=self.request.user)
+        push.schedule(info, push.NEW)
+
+    def perform_update(self, serializer):
+        from notifs import push
+
+        was_pinned = serializer.instance.is_pinned
+        info = serializer.save()
+        if info.is_pinned and not was_pinned:
+            push.schedule(info, push.PIN)
 
 
 def _day_start(value, name):

@@ -69,6 +69,12 @@ a { color: inherit; }
   font-size: 11px; color: var(--mute); text-decoration: none; padding: 4px 0;
 }
 .nav-item.active { color: var(--red); font-weight: 600; }
+/* Mobile : 9 entrées ne tiennent pas sur 375 px, la barre défile de côté au lieu d'empiler les mots. */
+@media (max-width: 899px) {
+  .nav { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav-item { flex: 1 0 60px; white-space: nowrap; }
+}
 @media (min-width: 900px) {
   .shell { display: grid; grid-template-columns: 220px 1fr; }
   .nav {
@@ -375,3 +381,37 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 .kfet-wide { display: flex; align-items: center; gap: 14px; width: 100%; box-sizing: border-box; text-decoration: none; color: inherit; font-size: 18px; }
 .kfet-wide:hover { border-color: var(--ink); }
 .kfet-wide-txt { flex: 1; display: flex; flex-direction: column; }
+
+/* --- Infos (façon WhatsApp : auteur, [Objet], message) --- */
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.page-head .btn { text-decoration: none; }
+.info-who { display: flex; align-items: baseline; gap: 6px; margin: 0 0 2px; font-weight: 600; font-size: 14px; }
+.info-who > span:not(.pin) { flex: 1; min-width: 0; }
+.info-who time { font-weight: 400; white-space: nowrap; }
+.info-obj { margin: 0 0 4px; font-size: 16px; }
+.info.pinned { border-left: 4px solid var(--red); }
+.info.folded summary { display: flex; align-items: flex-start; gap: 4px; cursor: pointer; list-style: none; }
+.info.folded summary::-webkit-details-marker { display: none; }
+.info.folded summary::after { content: "▾"; color: var(--mute); margin-left: auto; transition: transform 0.2s; }
+.info.folded[open] summary::after { transform: rotate(180deg); }
+.info.folded[open] summary { margin-bottom: 8px; }
+.info-fold-txt { display: flex; flex-direction: column; min-width: 0; }
+.info.folded img { width: 100%; margin: 0 0 8px; border-radius: 8px; }
+.pin-box { border: 1px dashed var(--line); border-radius: 10px; padding: 8px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+
+/* --- Notifications --- */
+.notif-veil {
+  position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px;
+  background: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+.notif-ask { max-width: 380px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px 20px; }
+.notif-ask h2 { margin: 4px 0; }
+.notif-ask p { margin: 0 0 6px; }
+.notif-ask .btn { width: 100%; margin-top: 6px; }
+.notif-bell { color: var(--red); }
+.notif-hint { display: flex; align-items: center; gap: 12px; border-color: var(--slate); }
+.notif-hint p { margin: 0; flex: 1; font-size: 14px; }
+.notif-row { align-items: center; }
+.ok { color: #1f8a4c; font-weight: 600; }
+.info-obj { font-family: inherit; font-weight: 700; }
+@media (max-width: 899px) { .page-head { padding-right: 52px; } }

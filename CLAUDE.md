@@ -349,3 +349,53 @@ Kfet n'est plus dans la barre de navigation (`Layout.tsx`) : entrée pleine larg
 (page et URL inchangées). Reste à faire : rien.
 
 Revu : la tuile Kfet `.kfet-wide` est maintenant dans la colonne `aside` de l'accueil, juste sous la carte « Prochain événement ». La tuile fixe « Recharger » est retirée des Raccourcis (l'onglet/la page `/recharger` restent). Conflit probable dans `Home.tsx` avec le thread « Informations » (actus).
+
+## Informations et notifications push (2026-12-05)
+
+Choix de Rézal : « Actualités » devient **Informations**. Modèle `content.News` gardé (même
+table, API `/api/news`), verbose « information ». `title` = objet, `body` = message.
+- Affichage façon WhatsApp (`components/InfoCard.tsx`) : `Prénom Nom "Bucque Fams"` (champ
+  `author.line`, `notifs.push.author_line`), puis `[Objet]`, puis le message.
+- Accueil : seulement les infos **épinglées** (`news?pinned=1`) + lien « Toutes les infos ».
+  Page `/infos` (`pages/Infos.tsx`, nav après Accueil) : épinglées en haut, repliées (objet +
+  auteur, `<details>`), puis les autres (77 dernières). `?i=<id>` (lien des notifs) la déroule.
+  Filtres : plus tard, selon les demandes.
+- Épinglage = `pinned_until` (remplace le booléen `pinned`, migration `content/0003`) : 7 jours
+  max (`KINAPP_INFO_PIN_MAX_DAYS`), date de fin choisie par l'auteur possible, renouvelable
+  (`pinned: true` relance 7 j). API : `pinned` en lecture = épinglée maintenant.
+- Droits (réglables dans le `.env`, rôles Kinapp) : `KINAPP_INFO_PUBLISHER_ROLES` et
+  `KINAPP_INFO_PINNER_ROLES`, par défaut admin, zio, zikfet, comm. Rézal ajoutera d'autres rôles
+  publiants (groupes LDAP à créer) : ajouter le groupe dans `LDAP_GROUP_ROLE_MAP` puis le rôle
+  dans `KINAPP_INFO_PUBLISHER_ROLES`. `/api/me` : `can_post_info`, `can_pin_info`.
+  Événements de l'agenda : `PUBLISHER_ROLES` = comm, admin, zikfet, zio (ZiKfet ajoutée).
+- Notifications (app `backend/notifs`, `pywebpush`) : chaque info publiée notifie les PG
+  réglés sur « toutes » ; une info épinglée (à la publication, ou épinglée plus tard, au plus
+  1 fois / 24 h) notifie aussi « seulement les épinglées », titre `📌 [Objet]`, Urgency high,
+  reste à l'écran (`requireInteraction`). Jamais l'auteur. Une modif de texte ne renotifie pas.
+  Envoi après commit dans un fil (8 en parallèle), abonnements 404/410 supprimés.
+- `PushSubscription` (user CASCADE, endpoint unique, p256dh, auth), 10 appareils max par PG.
+  `Profile.notif_level` = all (défaut) / pinned / none (migration `accounts/0009`).
+  API : `GET push/config`, `POST push/subscribe`, `POST push/unsubscribe`, `POST push/test`
+  (1/min). **Sécurité** : le serveur POSTe vers l'endpoint fourni par le navigateur, donc seuls
+  https + services push connus (`PUSH_ALLOWED_HOSTS` : FCM, Apple, Mozilla, Windows), sans
+  redirection.
+- Front : `public/push-sw.js` (chargé par le SW via `workbox.importScripts`), `src/push.ts`,
+  `components/NotifPrompt.tsx` (dans `Layout`) : fenêtre « Active les notifications » à la
+  première ouverture (le navigateur impose la demande ; « Plus tard » = redemandé 3 j après) ;
+  iPhone hors écran d'accueil = bandeau explicatif (push seulement en PWA installée, iOS 16.4+).
+  Si l'autorisation est déjà donnée, l'abonnement est réenregistré à chaque ouverture.
+  Profil → Notifications : Toutes / Épinglées / Aucune, Activer / Couper sur cet appareil, Essayer.
+- Clés VAPID **uniquement dans le `.env`** : `manage.py vapid_keys` (une seule fois, changer de
+  clés désabonne tout le monde), `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
+  Vide = notifications désactivées. Https obligatoire en prod.
+- RGPD : registre et page Confidentialité mis à jour (abonnements = données perso, services
+  push hors UE, contenu chiffré de bout en bout).
+- Barre du bas mobile : 9 entrées, elle défile de côté (< 900 px).
+
+Vérifié : 109 tests backend (dont chiffrement réel avec les clés générées, sans envoi),
+build, captures mobile et ordi. **Pas testé** : réception réelle d'une notification (Chromium
+headless ne gère pas le push) ; à tester en prod avec Profil → « Essayer », sur Android et
+sur iPhone (appli installée). Sur mobile l'accueil empile encore les infos épinglées sous
+« Prochain événement » et « Raccourcis » (`home-cols` en column-reverse) : à régler avec la
+réorganisation de l'accueil.
+Reste à faire : générer les clés VAPID sur la VM, liste des rôles publiants (Rézal).

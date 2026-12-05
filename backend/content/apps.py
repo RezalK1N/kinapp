@@ -3,4 +3,4 @@ from django.apps import AppConfig
 
 class ContentConfig(AppConfig):
     name = "content"
-    verbose_name = "Actus et agenda"
+    verbose_name = "Infos et agenda"

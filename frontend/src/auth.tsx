@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, ApiError, ensureCsrf, type Me } from "./api";
+import { api, ApiError, ensureCsrf, type Me, type NotifLevel } from "./api";
 
 type AuthState = {
   me: Me | null;
@@ -13,6 +13,7 @@ type AuthState = {
 
 export type MeChanges = {
   hide_phone?: boolean;
+  notif_level?: NotifLevel;
   lise_id?: string;
   custom_bucque?: string;
   kgibs?: string;

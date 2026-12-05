@@ -2,8 +2,8 @@ import { Link } from "react-router-dom";
 import type { EventItem, Me, News, Service } from "../api";
 import { useMe } from "../auth";
 import EventRow from "../components/EventRow";
+import InfoCard from "../components/InfoCard";
 import ServiceTile from "../components/ServiceTile";
-import { authorName, fmtAgo } from "../format";
 import { useApi } from "../hooks";
 import Icon from "../components/Icon";
 
@@ -19,7 +19,7 @@ function salut(me: Me): string {
 export default function Home() {
   const me = useMe();
   const next = useApi<EventItem | null>("events/next");
-  const news = useApi<News[]>("news?limit=46");
+  const pinned = useApi<News[]>("news?pinned=1");
   const services = useApi<Service[]>("services");
   const shortcuts = (services.data ?? []).filter((s) => s.shortcut);
 
@@ -38,20 +38,11 @@ export default function Home() {
 
       <div className="home-cols">
         <section>
-          <h2>Actualités</h2>
-          {news.error && <p className="error">{news.error}</p>}
-          {news.data?.length === 0 && <p className="muted">Rien de neuf pour l'instant.</p>}
-          {news.data?.map((n) => (
-            <article key={n.id} className="card news">
-              {n.image && <img src={n.image} alt="" loading="lazy" />}
-              <h3>
-                {n.pinned && <span className="pin" title="Épinglée"><Icon name="pin" size={16} /></span>}
-                {n.title}
-              </h3>
-              {n.body && <p className="news-body">{n.body}</p>}
-              <p className="muted small">{authorName(n.author)} · {fmtAgo(n.created_at)}</p>
-            </article>
-          ))}
+          <h2>Infos épinglées</h2>
+          {pinned.error && <p className="error">{pinned.error}</p>}
+          {pinned.data?.length === 0 && <p className="muted">Aucune info épinglée pour l'instant.</p>}
+          {pinned.data?.map((n) => <InfoCard key={n.id} n={n} />)}
+          <Link to="/infos" className="more">Toutes les infos</Link>
         </section>
 
         <aside>

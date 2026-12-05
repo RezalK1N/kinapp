@@ -20,8 +20,8 @@ ROLE_LABELS = {
 # Rôles qui en donnent d'autres : le ZiO (zt_cercle) a aussi les droits admin.
 IMPLIED_ROLES = {ZIO: {ADMIN}}
 
-# Qui peut publier des actus et des événements.
-PUBLISHER_ROLES = {COMM, ADMIN}
+# Qui peut publier des événements dans l'agenda (Rézal, 2026-12-05).
+PUBLISHER_ROLES = {COMM, ADMIN, ZIKFET, ZIO}
 
 
 def user_roles(user) -> set[str]:
@@ -43,6 +43,21 @@ def has_any_role(user, roles) -> bool:
 
 def can_publish(user) -> bool:
     return has_any_role(user, PUBLISHER_ROLES)
+
+
+def can_post_info(user) -> bool:
+    """Publier une information (page Infos). Liste de rôles réglable dans le .env
+    (KINAPP_INFO_PUBLISHER_ROLES) pour ajouter les futurs groupes LDAP sans toucher au code."""
+    from django.conf import settings
+
+    return has_any_role(user, settings.KINAPP_INFOS["PUBLISHER_ROLES"])
+
+
+def can_pin_info(user) -> bool:
+    """Épingler une information à l'accueil (KINAPP_INFO_PINNER_ROLES)."""
+    from django.conf import settings
+
+    return has_any_role(user, settings.KINAPP_INFOS["PINNER_ROLES"])
 
 
 def is_admin(user) -> bool:

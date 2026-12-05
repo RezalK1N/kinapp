@@ -91,7 +91,8 @@ export function Confidentialite() {
           <li><b>Infos de la rez</b> : bucque, fam's, prom's, kgib's (chambre), téléphone.</li>
           <li><b>Kfet</b> : solde, historique de consos et de rechargements, stats.</li>
           <li><b>Droits</b> : tes groupes LDAP (résident, bureau, Kfet…), pour savoir ce que tu peux faire.</li>
-          <li><b>Contenus</b> : les actus et événements de l'agenda, avec leur auteur.</li>
+          <li><b>Contenus</b> : les infos et les événements de l'agenda, avec leur auteur (prénom, nom, bucque, fam's).</li>
+          <li><b>Notifications</b>, si tu les autorises : l'adresse d'abonnement de chaque appareil (fournie par ton navigateur) et ton choix (toutes, épinglées, aucune).</li>
           <li><b>Ce que tu saisis</b> dans ton profil : bucque, kgib's, fam's, prom's, « masquer mon numéro ».</li>
           <li><b>Cours de l'école</b>, si tu le choisis : ton identifiant Lise (jamais ton mot de passe) et ton emploi du temps.</li>
           <li><b>Technique</b> : un cookie de session pour rester connecté, et la date de ta dernière connexion.</li>
@@ -115,11 +116,13 @@ export function Confidentialite() {
           <li>Te connecter avec ton compte niki et te donner les bons droits.</li>
           <li>L'annuaire des résidents, pour se retrouver entre PG.</li>
           <li>Ton compte Kfet : solde, historique, stats, rechargement.</li>
-          <li>L'agenda et les actus de la rez, avec tes cours si tu as saisi ton identifiant Lise.</li>
+          <li>L'agenda et les infos de la rez, avec tes cours si tu as saisi ton identifiant Lise.</li>
+          <li>Te prévenir des nouvelles infos par notification, si tu l'as accepté.</li>
         </ul>
         <p className="muted small">
           Base : l'intérêt de l'asso à faire tourner la rez pour ses membres. Pour les cours : ton accord, que tu
-          retires en effaçant ton identifiant Lise.
+          retires en effaçant ton identifiant Lise. Pour les notifications : ton accord, donné à ton navigateur, que
+          tu retires dans ton profil (« Aucune » ou « Couper sur cet appareil ») ou dans les réglages du téléphone.
         </p>
       </section>
 
@@ -131,9 +134,12 @@ export function Confidentialite() {
           <li>{kfetVisibility(legal)}</li>
           <li>Les admins de Kinapp (bureau, rezal) peuvent voir la base pour la maintenance.</li>
           <li>Ton identifiant Lise et tes cours ne sont visibles que par toi (ni annuaire, ni admins via l'interface).</li>
+          <li>Une info publiée est visible par tous les résidents connectés, avec le nom, la bucque et la fam's de son auteur.</li>
           <li>
-            Rien n'est transmis à l'extérieur, sauf quand tu recharges (le paiement se fait chez HelloAsso) et ton
-            identifiant Lise, envoyé à Lise pour lire ton emploi du temps.
+            Rien n'est transmis à l'extérieur, sauf quand tu recharges (le paiement se fait chez HelloAsso), ton
+            identifiant Lise, envoyé à Lise pour lire ton emploi du temps, et les notifications : elles passent par
+            le service de ton navigateur (Google pour Chrome et Android, Apple pour iPhone et Safari, Mozilla pour
+            Firefox, Microsoft pour Edge), chiffrées de bout en bout, donc illisibles pour lui.
           </li>
         </ul>
       </section>
@@ -145,6 +151,7 @@ export function Confidentialite() {
           <li>Les infos lues dans niki, la Kfet et le LDAP restent dans ces outils, avec leurs propres règles.</li>
           <li>Tes cours ne sont pas enregistrés : Kinapp les garde en mémoire 7 jours au plus, pour les afficher si Lise ne répond pas.</li>
           <li>La trace d'un rechargement est gardée pour la comptabilité de l'asso, même après suppression du profil.</li>
+          <li>L'abonnement d'un appareil aux notifications est effacé dès que tu les coupes, que ton navigateur l'abandonne, ou avec ton profil.</li>
         </ul>
       </section>
 

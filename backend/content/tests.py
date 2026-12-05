@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 
 from django.utils import timezone
 from rest_framework.test import APIClient
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from accounts.backends import sync_user
 from accounts.providers.mock import MOCK_USERS
@@ -39,10 +39,59 @@ class NewsPermissionTests(TestCase):
         self.assertEqual(client_for("admin").delete(f"/api/news/{n2.id}").status_code, 204)
 
     def test_pinned_first(self):
-        News.objects.create(title="vieille épinglée", pinned=True)
+        News.objects.create(title="vieille épinglée", pinned_until=timezone.now() + timedelta(days=1))
+        News.objects.create(title="plus épinglée", pinned_until=timezone.now() - timedelta(minutes=1))
         News.objects.create(title="récente")
-        titles = [n["title"] for n in client_for("pg").get("/api/news").json()]
-        self.assertEqual(titles[0], "vieille épinglée")
+        data = client_for("pg").get("/api/news").json()
+        self.assertEqual([n["title"] for n in data], ["vieille épinglée", "récente", "plus épinglée"])
+        self.assertEqual([n["pinned"] for n in data], [True, False, False])
+        self.assertIsNone(data[2]["pinned_until"])
+        pinned = client_for("pg").get("/api/news?pinned=1").json()
+        self.assertEqual([n["title"] for n in pinned], ["vieille épinglée"])
+
+
+@override_settings(KINAPP_INFOS={"PUBLISHER_ROLES": {"admin", "zio", "zikfet", "comm"},
+                                 "PINNER_ROLES": {"admin", "comm"}, "PIN_MAX_DAYS": 7})
+class InfoPinTests(TestCase):
+    def test_pin_defaults_to_max_days_and_can_renew(self):
+        c = client_for("comm")
+        r = c.post("/api/news", {"title": "Coupure d'eau", "body": "mardi", "pinned": True}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        n = News.objects.get(pk=r.json()["id"])
+        self.assertAlmostEqual((n.pinned_until - timezone.now()).total_seconds(), 7 * 86400, delta=60)
+        News.objects.filter(pk=n.pk).update(pinned_until=timezone.now() - timedelta(hours=1))
+        self.assertFalse(c.get(f"/api/news/{n.pk}").json()["pinned"])
+        self.assertTrue(c.patch(f"/api/news/{n.pk}", {"pinned": True}, format="json").json()["pinned"])
+        self.assertFalse(c.patch(f"/api/news/{n.pk}", {"pinned": False}, format="json").json()["pinned"])
+
+    def test_end_date_limited(self):
+        c = client_for("comm")
+        soon = (timezone.now() + timedelta(days=2)).isoformat()
+        r = c.post("/api/news", {"title": "a", "pinned": True, "pinned_until": soon}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        late = (timezone.now() + timedelta(days=9)).isoformat()
+        self.assertEqual(c.post("/api/news", {"title": "b", "pinned_until": late}, format="json").status_code, 400)
+        past = (timezone.now() - timedelta(days=1)).isoformat()
+        self.assertEqual(c.post("/api/news", {"title": "c", "pinned_until": past}, format="json").status_code, 400)
+
+    def test_publisher_without_pin_right(self):
+        c = client_for("zikfet")  # publie, mais n'épingle pas avec ce réglage
+        self.assertEqual(c.post("/api/news", {"title": "Kfet fermée"}, format="json").status_code, 201)
+        r = c.post("/api/news", {"title": "Kfet fermée", "pinned": True}, format="json")
+        self.assertEqual(r.status_code, 400)
+        me = c.get("/api/me").json()
+        self.assertTrue(me["can_post_info"])
+        self.assertFalse(me["can_pin_info"])
+
+    def test_author_format(self):
+        c = client_for("comm")
+        r = c.post("/api/news", {"title": "Objet"}, format="json")
+        self.assertEqual(r.json()["author"]["line"], 'Camille Martin "Kom\' 87"')
+
+    def test_zikfet_publishes_events(self):
+        start = (timezone.now() + timedelta(days=1)).isoformat()
+        r = client_for("zikfet").post("/api/events", {"title": "Soirée", "start": start}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
 
 
 class EventTests(TestCase):

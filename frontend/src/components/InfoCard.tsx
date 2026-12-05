@@ -1,0 +1,49 @@
+import type { News } from "../api";
+import { fmtAgo, fmtDay, fmtTime } from "../format";
+import Icon from "./Icon";
+
+/** Ligne d'auteur façon WhatsApp : Prénom Nom "Bucque Fams". */
+export const authorLine = (n: News) => n.author?.line ?? "";
+
+function Body({ n }: { n: News }) {
+  return (
+    <>
+      {n.image && <img src={n.image} alt="" loading="lazy" />}
+      {n.body && <p className="news-body">{n.body}</p>}
+      {n.pinned && n.pinned_until && (
+        <p className="muted small">Épinglée à l'accueil jusqu'au {fmtDay(n.pinned_until)} {fmtTime(n.pinned_until)}</p>
+      )}
+    </>
+  );
+}
+
+/** Une information : auteur, [Objet], message. */
+export default function InfoCard({ n }: { n: News }) {
+  return (
+    <article id={`info-${n.id}`} className={`card news info${n.pinned ? " pinned" : ""}`}>
+      <p className="info-who">
+        {n.pinned && <span className="pin" title="Épinglée"><Icon name="pin" size={15} /></span>}
+        <span>{authorLine(n)}</span>
+        <time className="muted small" dateTime={n.created_at}>{fmtAgo(n.created_at)}</time>
+      </p>
+      <h3 className="info-obj">[{n.title}]</h3>
+      <Body n={n} />
+    </article>
+  );
+}
+
+/** Info épinglée en haut du fil : objet et auteur seulement, se déroule au clic. */
+export function FoldedInfo({ n, open }: { n: News; open?: boolean }) {
+  return (
+    <details id={`info-${n.id}`} className="card news info pinned folded" open={open}>
+      <summary>
+        <span className="pin" title="Épinglée"><Icon name="pin" size={15} /></span>
+        <span className="info-fold-txt">
+          <strong>[{n.title}]</strong>
+          <span className="muted small">{authorLine(n)} · {fmtAgo(n.created_at)}</span>
+        </span>
+      </summary>
+      <Body n={n} />
+    </details>
+  );
+}

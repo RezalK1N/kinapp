@@ -10,7 +10,14 @@ export type Me = {
   proms: string;
   roles: string[];
   role_labels: string[];
+  /** Publier des événements (agenda). */
   can_publish: boolean;
+  /** Publier une information (page Infos). */
+  can_post_info: boolean;
+  /** Épingler une information à l'accueil. */
+  can_pin_info: boolean;
+  /** Notifications reçues : toutes, seulement les épinglées, aucune. */
+  notif_level: NotifLevel;
   is_admin: boolean;
   can_access_admin: boolean;
   hide_phone: boolean;
@@ -36,14 +43,28 @@ export type DirectoryEntry = {
   name: string; // bucque, sinon prénom nom
 };
 
-export type Author = { username: string; bucque: string; name: string } | null;
+export type NotifLevel = "all" | "pinned" | "none";
 
+export type Author = {
+  username: string;
+  bucque: string;
+  fams: string;
+  first_name: string;
+  last_name: string;
+  name: string;
+  /** Prénom Nom "Bucque Fams" */
+  line: string;
+} | null;
+
+/** Une information (page Infos). `title` = objet, `body` = message. */
 export type News = {
   id: number;
   title: string;
   body: string;
   image: string | null;
+  /** Épinglée à l'accueil en ce moment (jusqu'à `pinned_until`). */
   pinned: boolean;
+  pinned_until: string | null;
   author: Author;
   created_at: string;
   updated_at: string;

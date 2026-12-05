@@ -15,7 +15,7 @@ export default defineConfig({
         id: "/?xlvi",
         name: "Kinapp",
         short_name: "Kinapp",
-        description: "L'appli de la rez : actus, agenda et services.",
+        description: "L'appli de la rez : infos, agenda et services.",
         lang: "fr",
         start_url: "/",
         display: "standalone",
@@ -29,6 +29,8 @@ export default defineConfig({
       },
       workbox: {
         cacheId: "kinapp-xlvi",
+        // Réception et clic des notifications push (public/push-sw.js).
+        importScripts: ["push-sw.js"],
         // L'API, l'admin et les médias ne passent jamais par le cache de l'appli.
         navigateFallbackDenylist: [/^\/api\//, /^\/admin/, /^\/media\//, /^\/static\//],
       },
