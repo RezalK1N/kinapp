@@ -7,12 +7,6 @@ import { authorName, fmtAgo } from "../format";
 import { useApi } from "../hooks";
 import Icon from "../components/Icon";
 
-// Raccourci vers une page de Kinapp : fixe, les autres viennent de /admin (services).
-const RECHARGE: Service = {
-  id: 0, name: "Recharger", subtitle: "compte Kfet", url: "/recharger", icon: "card",
-  shortcut: true, coming_soon: false, restricted: false,
-};
-
 // « Sal's » (un seul s) pour la prom's la plus récente (1res années), « Sal'ss » pour les autres.
 // La plus récente = proms_choices[0], calculée côté API d'après l'année en cours.
 function salut(me: Me): string {
@@ -42,12 +36,6 @@ export default function Home() {
         </Link>
       )}
 
-      <Link to="/kfet" className="card kfet-wide">
-        <Icon name="kfet" size={28} />
-        <span className="kfet-wide-txt"><strong>Kfet</strong><span className="muted small">Mon solde, mes consos, stats, chercher un PG</span></span>
-        <span aria-hidden="true">→</span>
-      </Link>
-
       <div className="home-cols">
         <section>
           <h2>Actualités</h2>
@@ -72,9 +60,14 @@ export default function Home() {
             {next.data ? <EventRow e={next.data} /> : <p className="muted">Rien de prévu.</p>}
             <Link to="/agenda" className="more">Tout l'agenda</Link>
           </section>
+          <Link to="/kfet" className="card kfet-wide">
+            <Icon name="kfet" size={28} />
+            <span className="kfet-wide-txt"><strong>Kfet</strong><span className="muted small">Mon solde, mes consos, stats, chercher un PG</span></span>
+            <span aria-hidden="true">→</span>
+          </Link>
           <section>
             <h2 className="h-small">Raccourcis</h2>
-            <div className="tiles">{[RECHARGE, ...shortcuts].map((s) => <ServiceTile key={s.id} s={s} />)}</div>
+            <div className="tiles">{shortcuts.map((s) => <ServiceTile key={s.id} s={s} />)}</div>
           </section>
         </aside>
       </div>
