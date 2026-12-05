@@ -328,11 +328,17 @@ Reste à faire (côté Rézal) : faire pointer DNS interne et proxy vers l'adres
 `createsuperuser` (facultatif au lancement) ; test de connexion avec un vrai compte et vérifications
 de `docs/deploiement.md` §6. Ensuite retirer le droit sudo temporaire
 (`/etc/sudoers.d/90-kinapp-install`) et décider du sort de la clé SSH sans phrase de passe
-du PC de dev. VAPID (`manage.py vapid_keys`) : après fusion de la PR des notifications.
-Recharge : désactivée tant que `recharge.php` n'est pas posé.
+du PC de dev. Recharge : désactivée tant que `recharge.php` n'est pas posé.
 
 À corriger (vu dans le code) : un admin niki reçoit `is_staff` mais aucune permission Django,
 donc `/admin` s'ouvre vide pour lui ; seul un superutilisateur peut y modifier quelque chose.
+
+Mise à jour du 2026-12-05 au soir : PR 13 à 16 fusionnées dans `main` (migration Fam's
+renumérotée `accounts/0010`) et déployées (`KINAPP_TAG` = commit, images précédentes gardées,
+`.env` d'avant la mise à jour copié à côté des sauvegardes). Clés VAPID générées dans le `.env`
+de la VM (`VAPID_SUBJECT` = adresse du site). Vérifié : migrations, service worker,
+`push/config`, section Notifications du Profil. Réception réelle d'une notification à tester.
+Pour mettre à jour : `backup.sh`, `git pull`, `KINAPP_TAG`, `docker compose build`, `up -d`.
 
 ## Retouches esthétiques (2026-12-05)
 
