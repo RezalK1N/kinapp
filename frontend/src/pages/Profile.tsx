@@ -1,0 +1,191 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth, useMe } from "../auth";
+
+type InstallEvent = Event & { prompt: () => Promise<void> };
+
+export default function Profile() {
+  const me = useMe();
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  const [install, setInstall] = useState<InstallEvent | null>(null);
+  const standalone = window.matchMedia("(display-mode: standalone)").matches;
+
+  useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      setInstall(e as InstallEvent);
+    };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
+  }, []);
+
+  return (
+    <div className="page narrow">
+      <header className="profile-head">
+        <div className="avatar">{me.display_name.slice(0, 1).toUpperCase()}</div>
+        <div>
+          <h1>{me.display_name}</h1>
+          <p className="muted">{me.first_name} {me.last_name}</p>
+        </div>
+      </header>
+
+      <dl className="card facts">
+        <div><dt>Fam's</dt><dd>{me.fams || "–"}</dd></div>
+        <div><dt>Prom's</dt><dd>{me.proms || "–"}</dd></div>
+        <div><dt>Identifiant niki</dt><dd>{me.username}</dd></div>
+      </dl>
+
+      <section className="card">
+        <h2 className="h-small">Mes droits</h2>
+        <div>{me.role_labels.map((r) => <span key={r} className="chip">{r}</span>)}</div>
+        <p className="muted small">Tes droits viennent du LDAP, ils ne se modifient pas ici.</p>
+      </section>
+
+      <DirectoryForm />
+
+      <Link to="/kfet" className="card nav-card">
+        <h2 className="h-small">Kfet</h2>
+        <span>Mon solde, mon historique et mes stats →</span>
+      </Link>
+
+      {!standalone && (
+        <section className="card">
+          <h2 className="h-small">Installer l'appli</h2>
+          {install ? (
+            <button className="btn ghost" onClick={() => install.prompt()}>Ajouter à l'écran d'accueil</button>
+          ) : (
+            <p className="muted small">
+              Sur iPhone : bouton Partager puis « Sur l'écran d'accueil ». Sur Android : menu ⋮ puis « Installer l'application ».
+            </p>
+          )}
+        </section>
+      )}
+
+      <section className="card">
+        <h2 className="h-small">Mes données</h2>
+        <p className="muted small">
+          Ce que Kinapp utilise et pourquoi : <Link to="/confidentialite">Confidentialité</Link> ·{" "}
+          <Link to="/mentions-legales">Mentions légales</Link>
+        </p>
+        <DeleteProfile />
+      </section>
+
+      {me.can_access_admin && <a className="btn ghost" href="/admin/">Administration</a>}
+      <button className="btn" onClick={() => logout().then(() => navigate("/", { replace: true }))}>Se déconnecter</button>
+    </div>
+  );
+}
+
+/** Ce que le PG renseigne lui-même pour l'annuaire (stocké dans Kinapp, pas dans niki). */
+function DirectoryForm() {
+  const me = useMe();
+  const { updateMe } = useAuth();
+  const [bucque, setBucque] = useState(me.bucque);
+  const [kgibs, setKgibs] = useState(me.kgibs);
+  const [fams, setFams] = useState(me.fams);
+  const [proms, setProms] = useState(me.proms);
+  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const dirty = bucque.trim() !== me.bucque || kgibs.trim() !== me.kgibs || fams.trim() !== me.fams || proms !== me.proms;
+  // La prom's de niki peut être hors de la liste (ancienne) : on la garde proposée.
+  const promsOptions = me.proms_choices.includes(me.niki_proms) || !me.niki_proms
+    ? me.proms_choices : [...me.proms_choices, me.niki_proms];
+  const edit = <T,>(set: (v: T) => void) => (v: T) => { set(v); setState("idle"); };
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setState("saving");
+    setError(null);
+    try {
+      // Bucque identique à celle de niki : on n'enregistre rien de spécial.
+      // Une valeur identique à celle de niki n'est pas enregistrée à part.
+      const own = (v: string, niki: string) => (v.trim() === niki ? "" : v.trim());
+      await updateMe({
+        custom_bucque: own(bucque, me.niki_bucque),
+        kgibs: kgibs.trim(),
+        custom_fams: own(fams, me.niki_fams),
+        custom_proms: own(proms, me.niki_proms),
+      });
+      setState("saved");
+    } catch (err) {
+      setError((err as Error).message);
+      setState("idle");
+    }
+  }
+
+  return (
+    <form className="card form" onSubmit={submit}>
+      <h2 className="h-small">Mes infos dans l'annuaire</h2>
+      <div className="row">
+        <label>Bucque<input value={bucque} maxLength={46} placeholder={me.niki_bucque || "ta bucque"}
+          onChange={(e) => { setBucque(e.target.value); setState("idle"); }} /></label>
+        <label>Kgib's<input value={kgibs} maxLength={20} placeholder="n° de chambre"
+          onChange={(e) => { setKgibs(e.target.value); setState("idle"); }} /></label>
+      </div>
+      <div className="row">
+        <label>Fam's<input value={fams} inputMode="numeric" pattern="[0-9]{1,3}" maxLength={3}
+          title="Un nombre entre 1 et 999" placeholder={me.niki_fams || "n°"}
+          onChange={(e) => edit(setFams)(e.target.value.replace(/\D/g, ""))} /></label>
+        <label>Prom's
+          <select value={proms} onChange={(e) => edit(setProms)(e.target.value)}>
+            {!proms && <option value="">–</option>}
+            {promsOptions.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+        </label>
+      </div>
+      <p className="muted small">Ces infos sont enregistrées dans Kinapp uniquement, niki n'est pas modifié.</p>
+      <label className="check">
+        <input type="checkbox" checked={me.hide_phone} onChange={(e) => updateMe({ hide_phone: e.target.checked })} />
+        Masquer mon numéro dans l'annuaire
+      </label>
+      {error && <p className="error">{error}</p>}
+      <div className="row" style={{ alignItems: "center" }}>
+        <button className="btn" disabled={!dirty || state === "saving"}>Enregistrer</button>
+        {state === "saved" && !dirty && <span className="muted small">Enregistré.</span>}
+      </div>
+    </form>
+  );
+}
+
+/** Suppression du profil Kinapp : ne touche jamais niki ni la Kfet. */
+function DeleteProfile() {
+  const { deleteMe } = useAuth();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function confirm() {
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteMe();
+      navigate("/", { replace: true });
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  if (!open) return <button className="btn ghost sm" onClick={() => setOpen(true)}>Supprimer mon profil Kinapp</button>;
+  return (
+    <div className="danger-box">
+      <p className="small">
+        Kinapp efface ce qu'elle garde sur toi : tes saisies (bucque, kgib's, fam's, prom's), « masquer mon
+        numéro », le lien vers ta fiche Kfet et tes sessions. Tes actus restent, sans auteur ; la trace de tes
+        rechargements reste pour la compta.
+      </p>
+      <p className="small">
+        <b>niki et la Kfet ne sont pas modifiés</b> : l'annuaire, lu dans niki, t'affichera encore (avec ton
+        numéro, puisque le réglage est effacé). Pour en sortir, écris au bureau. Si tu te reconnectes, un
+        profil neuf est recréé.
+      </p>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="row">
+        <button className="btn danger" disabled={busy} onClick={confirm}>{busy ? "Suppression…" : "Supprimer définitivement"}</button>
+        <button className="btn ghost" disabled={busy} onClick={() => setOpen(false)}>Annuler</button>
+      </div>
+    </div>
+  );
+}

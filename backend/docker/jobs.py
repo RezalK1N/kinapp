@@ -1,0 +1,48 @@
+"""Tâches périodiques de Kinapp, lancées par le service « jobs » du compose.
+
+- toutes les heures : stats générales de la Kfet (kfet_stats) ;
+- une fois par jour : purge des profils Kinapp sans connexion (purge_profils).
+Une tâche qui échoue est journalisée et retentée au tour suivant, sans arrêter la boucle.
+"""
+import logging
+import os
+import sys
+import time
+from pathlib import Path
+
+import django
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # le projet Django
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "kinapp.settings")
+django.setup()
+
+from django.core.management import call_command  # noqa: E402
+
+log = logging.getLogger("kinapp.jobs")
+HOUR = 3600
+JOBS = [("kfet_stats", HOUR), ("purge_profils", 24 * HOUR)]
+last: dict[str, float] = {}
+
+
+def run(name):
+    if name == "kfet_stats":
+        from kfet import db
+
+        if not db.enabled():
+            return  # Kfet non branchée (KFET_DATABASE_URL vide)
+    try:
+        call_command(name)
+        log.info("%s terminé", name)
+    except Exception:
+        log.exception("%s a échoué", name)
+
+
+if __name__ == "__main__":
+    log.info("tâches périodiques : %s", ", ".join(n for n, _ in JOBS))
+    while True:
+        now = time.monotonic()
+        for name, every in JOBS:
+            if now - last.get(name, -every) >= every:
+                last[name] = now
+                run(name)
+        time.sleep(60)

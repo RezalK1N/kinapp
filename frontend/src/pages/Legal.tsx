@@ -1,0 +1,223 @@
+/**
+ * Confidentialité, mentions légales et règles d'usage.
+ *
+ * Les coordonnées (asso, bureau, hébergeur) viennent de GET /api/legal, donc du .env :
+ * rien de réel dans le repo public. Ces textes sont un minimum de bonne foi, pas un
+ * avis juridique : ils sont à faire relire par le bureau (voir docs/registre-traitements.md).
+ */
+import { useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "../auth";
+import { useApi } from "../hooks";
+
+export type Legal = {
+  org_name: string;
+  org_address: string;
+  org_id: string;
+  director: string;
+  contact_email: string;
+  host_name: string;
+  host_address: string;
+  retention_days: number;
+  terms_version: string;
+  updated: string;
+  kfet_balance_public: boolean;
+  kfet_history_public: boolean;
+};
+
+/** Valeur du .env, ou un repère visible tant qu'elle n'est pas remplie. */
+function Field({ value, label }: { value?: string; label: string }) {
+  return value ? <>{value}</> : <span className="lg-todo">[{label} à compléter]</span>;
+}
+
+function Contact({ legal }: { legal: Legal | null }) {
+  const mail = legal?.contact_email;
+  return mail ? <a href={`mailto:${mail}`}>{mail}</a> : <Field label="adresse de contact du bureau" />;
+}
+
+function LegalPage({ title, children }: { title: string; children: ReactNode }) {
+  const { me } = useAuth();
+  return (
+    <div className={me ? "page narrow lgl" : "lgl lg-out"}>
+      {!me && <Link to="/" className="muted small">← Connexion</Link>}
+      <h1>{title}</h1>
+      {children}
+      <p className="muted small lg-links">
+        <Link to="/confidentialite">Confidentialité</Link> · <Link to="/mentions-legales">Mentions légales</Link>
+      </p>
+    </div>
+  );
+}
+
+function retention(legal: Legal | null) {
+  const days = legal?.retention_days ?? 365;
+  return days % 365 === 0 ? `${days / 365} an${days > 365 ? "s" : ""}` : `${days} jours`;
+}
+
+function kfetVisibility(legal: Legal | null) {
+  if (!legal) return "Ta Kfet : …";
+  const shown = [legal.kfet_balance_public && "ton solde", legal.kfet_history_public && "tes consos et tes stats"].filter(Boolean);
+  return shown.length
+    ? `Les résidents connectés peuvent voir ${shown.join(" et ")} en te cherchant dans l'onglet Kfet.`
+    : "Ton solde et ton historique Kfet ne sont visibles que par toi et l'équipe de la Kfet.";
+}
+
+export function Confidentialite() {
+  const { data: legal } = useApi<Legal>("legal");
+  return (
+    <LegalPage title="Confidentialité">
+      <p className="muted small">Mise à jour : {legal?.updated ?? "…"}</p>
+      <section className="card">
+        <h2 className="h-small">En bref</h2>
+        <p>
+          Kinapp est l'appli de la rez, réservée aux résidents. Elle affiche des infos qui existent déjà
+          ailleurs (niki, la Kfet, le LDAP) et ne les modifie jamais. Elle ne sert à rien d'autre que la vie
+          de la rez : pas de pub, pas de revente, pas de pistage.
+        </p>
+      </section>
+
+      <section className="card">
+        <h2 className="h-small">Qui est responsable</h2>
+        <p>
+          <Field value={legal?.org_name} label="nom de l'asso" />, l'association qui gère la rez. Pour toute
+          question sur tes données : <Contact legal={legal} />.
+        </p>
+      </section>
+
+      <section className="card">
+        <h2 className="h-small">Les données utilisées</h2>
+        <ul>
+          <li><b>Identité</b> : identifiant niki, nom, prénom, adresse mail.</li>
+          <li><b>Infos de la rez</b> : bucque, fam's, prom's, kgib's (chambre), téléphone.</li>
+          <li><b>Kfet</b> : solde, historique de consos et de rechargements, stats.</li>
+          <li><b>Droits</b> : tes groupes LDAP (résident, bureau, Kfet…), pour savoir ce que tu peux faire.</li>
+          <li><b>Contenus</b> : les actus et événements de l'agenda, avec leur auteur.</li>
+          <li><b>Ce que tu saisis</b> dans ton profil : bucque, kgib's, fam's, prom's, « masquer mon numéro ».</li>
+          <li><b>Technique</b> : un cookie de session pour rester connecté, et la date de ta dernière connexion.</li>
+        </ul>
+      </section>
+
+      <section className="card">
+        <h2 className="h-small">D'où elles viennent</h2>
+        <ul>
+          <li><b>niki</b> : ton compte (identifiant, nom, mail, bucque, chambre, téléphone). Le mot de passe est vérifié par niki, Kinapp ne le garde pas.</li>
+          <li><b>La Kfet</b> : solde, consos, bucque, fam's et prom's. Lecture seule.</li>
+          <li><b>Le LDAP</b> : tes groupes. Lecture seule.</li>
+          <li><b>Toi</b> : ce que tu modifies dans ton profil, stocké dans Kinapp uniquement.</li>
+        </ul>
+      </section>
+
+      <section className="card">
+        <h2 className="h-small">À quoi elles servent</h2>
+        <ul>
+          <li>Te connecter avec ton compte niki et te donner les bons droits.</li>
+          <li>L'annuaire des résidents, pour se retrouver entre PG.</li>
+          <li>Ton compte Kfet : solde, historique, stats, rechargement.</li>
+          <li>L'agenda et les actus de la rez.</li>
+        </ul>
+        <p className="muted small">Base : l'intérêt de l'asso à faire tourner la rez pour ses membres.</p>
+      </section>
+
+      <section className="card">
+        <h2 className="h-small">Qui les voit</h2>
+        <ul>
+          <li>L'annuaire n'est visible que par les résidents connectés qui ont accepté les règles d'usage.</li>
+          <li>Tu peux <b>masquer ton numéro</b> dans ton profil.</li>
+          <li>{kfetVisibility(legal)}</li>
+          <li>Les admins de Kinapp (bureau, rezal) peuvent voir la base pour la maintenance.</li>
+          <li>Rien n'est transmis à l'extérieur, sauf quand tu recharges : le paiement se fait chez HelloAsso.</li>
+        </ul>
+      </section>
+
+      <section className="card">
+        <h2 className="h-small">Combien de temps</h2>
+        <ul>
+          <li>Ton profil Kinapp (tes saisies) est effacé après {retention(legal)} sans connexion, ou tout de suite si tu le demandes.</li>
+          <li>Les infos lues dans niki, la Kfet et le LDAP restent dans ces outils, avec leurs propres règles.</li>
+          <li>La trace d'un rechargement est gardée pour la comptabilité de l'asso, même après suppression du profil.</li>
+        </ul>
+      </section>
+
+      <section className="card">
+        <h2 className="h-small">Tes droits</h2>
+        <p>
+          Tu peux voir tes données (ton profil et l'onglet Kfet), les corriger (ton profil, ou niki et la Kfet
+          pour ce qui vient de là), et demander leur suppression : <b>Profil → Supprimer mon profil Kinapp</b>.
+          Pour tout le reste (disparaître de l'annuaire, corriger niki ou la Kfet, une question), écris au
+          bureau : <Contact legal={legal} />. Tu peux aussi saisir la CNIL (cnil.fr).
+        </p>
+      </section>
+    </LegalPage>
+  );
+}
+
+export function MentionsLegales() {
+  const { data: legal } = useApi<Legal>("legal");
+  return (
+    <LegalPage title="Mentions légales">
+      <section className="card">
+        <h2 className="h-small">Éditeur</h2>
+        <p>
+          <Field value={legal?.org_name} label="nom de l'asso" /><br />
+          <Field value={legal?.org_address} label="adresse" /><br />
+          {legal?.org_id && <>{legal.org_id}<br /></>}
+          Directeur de la publication : <Field value={legal?.director} label="fonction" /><br />
+          Contact : <Contact legal={legal} />
+        </p>
+      </section>
+      <section className="card">
+        <h2 className="h-small">Hébergement</h2>
+        <p>
+          <Field value={legal?.host_name} label="hébergeur" /><br />
+          <Field value={legal?.host_address} label="adresse de l'hébergeur" />
+        </p>
+      </section>
+      <section className="card">
+        <h2 className="h-small">Usage</h2>
+        <p>Kinapp est réservée aux résidents. Les données personnelles sont décrites dans la page <Link to="/confidentialite">Confidentialité</Link>.</p>
+      </section>
+    </LegalPage>
+  );
+}
+
+export const TERMS = [
+  "L'annuaire et les infos des autres PG restent dans la rez : pas de capture d'écran, d'export ni de partage à l'extérieur.",
+  "Pas de démarchage, de spam ni d'usage commercial des numéros et des infos de l'annuaire.",
+  "Ton compte est personnel : tu ne le prêtes pas.",
+  "Ce que tu publies respecte les autres résidents.",
+];
+
+/** Écran affiché tant que la version courante des règles n'est pas acceptée. */
+export function TermsGate() {
+  const { acceptTerms, logout } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function accept() {
+    setBusy(true);
+    setError(null);
+    try {
+      await acceptTerms();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="login">
+      <div className="login-card lg-terms">
+        <img className="logo big" src="/pwa-192.png" alt="" />
+        <h1>Règles d'usage</h1>
+        <p className="muted">Kinapp montre des infos sur les résidents. En l'utilisant, tu t'engages à :</p>
+        <ul>{TERMS.map((t) => <li key={t}>{t}</li>)}</ul>
+        <p className="muted small">
+          Ce que Kinapp fait de tes données : <Link to="/confidentialite">Confidentialité</Link>.
+        </p>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="btn" disabled={busy} onClick={accept}>J'accepte</button>
+        <button className="btn ghost" disabled={busy} onClick={() => logout()}>Refuser et me déconnecter</button>
+      </div>
+    </div>
+  );
+}

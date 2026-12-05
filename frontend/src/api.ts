@@ -1,0 +1,253 @@
+// Petit client pour l'API Django (cookies de session + jeton CSRF).
+
+export type Me = {
+  username: string;
+  first_name: string;
+  last_name: string;
+  bucque: string;
+  display_name: string;
+  fams: string;
+  proms: string;
+  roles: string[];
+  role_labels: string[];
+  can_publish: boolean;
+  is_admin: boolean;
+  can_access_admin: boolean;
+  hide_phone: boolean;
+  niki_bucque: string;
+  niki_fams: string;
+  niki_proms: string;
+  proms_choices: string[];
+  kgibs: string;
+  terms_accepted: boolean;
+};
+
+export type DirectoryEntry = {
+  username: string;
+  bucque: string;
+  fams: string;
+  proms: string;
+  first_name: string;
+  last_name: string;
+  chambre: string;
+  phone: string;
+  name: string; // bucque, sinon prénom nom
+};
+
+export type Author = { username: string; bucque: string; name: string } | null;
+
+export type News = {
+  id: number;
+  title: string;
+  body: string;
+  image: string | null;
+  pinned: boolean;
+  author: Author;
+  created_at: string;
+  updated_at: string;
+  can_edit: boolean;
+};
+
+export type EventItem = {
+  id: number;
+  /** « kinapp » (publié ici) ; plus tard « ecole » (planning importé de l'école). */
+  source: "kinapp" | "ecole" | string;
+  title: string;
+  description: string;
+  location: string;
+  start: string;
+  end: string | null;
+  author: Author;
+  can_edit: boolean;
+};
+
+export type Service = {
+  id: number;
+  name: string;
+  subtitle: string;
+  url: string;
+  icon: string;
+  restricted: boolean;
+  shortcut: boolean;
+  coming_soon: boolean;
+};
+
+export class ApiError extends Error {
+  status: number;
+  data: unknown;
+  constructor(status: number, message: string, data: unknown) {
+    super(message);
+    this.status = status;
+    this.data = data;
+  }
+}
+
+function csrfToken(): string {
+  const m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+
+function errorMessage(data: unknown): string {
+  if (data && typeof data === "object") {
+    const d = data as Record<string, unknown>;
+    if (typeof d.detail === "string") return d.detail;
+    const first = Object.entries(d)[0];
+    if (first) {
+      const [field, val] = first;
+      const msg = Array.isArray(val) ? val[0] : val;
+      return field === "non_field_errors" ? String(msg) : `${field} : ${msg}`;
+    }
+  }
+  return "Une erreur est survenue.";
+}
+
+export async function api<T>(path: string, options: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const { json, headers, ...rest } = options;
+  const method = (rest.method ?? "GET").toUpperCase();
+  const h = new Headers(headers);
+  if (json !== undefined) h.set("Content-Type", "application/json");
+  if (method !== "GET") h.set("X-CSRFToken", csrfToken());
+  const res = await fetch(`/api/${path}`, {
+    credentials: "same-origin",
+    ...rest,
+    method,
+    headers: h,
+    body: json !== undefined ? JSON.stringify(json) : rest.body,
+  });
+  if (res.status === 204) return undefined as T;
+  const data = res.headers.get("content-type")?.includes("json") ? await res.json() : null;
+  if (!res.ok) throw new ApiError(res.status, errorMessage(data), data);
+  return data as T;
+}
+
+export const ensureCsrf = () => api<{ ok: boolean }>("auth/csrf");
+
+export type KfetFiche = { id: number; bucque: string; fams: string; proms: string; name: string };
+
+export type KfetMe =
+  | { linked: false; pending: KfetFiche | null; can_validate: boolean }
+  | {
+      linked: true;
+      can_validate: boolean;
+      bucque: string;
+      fams: string;
+      proms: string;
+      balance: string;
+      stats: {
+        total_year: string;
+        count_year: number;
+        per_month: { month: string; amount: string }[];
+        top_products: { name: string; quantity: number }[];
+        pie_entities: PieSlice[];
+        pie_products: PieSlice[];
+        pie_categories: PieSlice[];
+      };
+      id: number;
+      can_see_others: boolean;
+    };
+
+export type PieSlice = { label: string; amount: string };
+export type KfetPersonalStats = Extract<KfetMe, { linked: true }>["stats"];
+
+export type KfetPgPage = {
+  id: number;
+  bucque: string;
+  fams: string;
+  proms: string;
+  name: string;
+  balance: string | null;
+  is_me: boolean;
+  stats: KfetPersonalStats;
+};
+
+export type KfetItem = {
+  kind: "conso" | "operation" | "recharge";
+  id: string;
+  date: number;
+  label: string;
+  entity: string;
+  quantity: number;
+  amount: string;
+  for: string; // consommateur, s'il n'est pas le payeur
+};
+
+export type KfetClaim = {
+  id: number;
+  account: { username: string; name: string; display: string };
+  fiche: KfetFiche | null;
+  already_linked_to: string[];
+  asked_at: string;
+};
+
+export type KfetStats = {
+  days: number;
+  total: string;
+  count: number;
+  per_day: { day: string; amount: string }[];
+  top_products: { name: string; entity: string; quantity: number }[];
+  per_entity: { entity: string; amount: string }[];
+  per_hour: { hour: number; count: number }[];
+  computed_at: string;
+};
+
+export type KfetPg = { id: number; bucque: string; fams: string; proms: string; name: string; balance: string | null };
+
+export type CvisProduct = {
+  id: number;
+  name: string;
+  category: string;
+  price: string | null;
+  stock: number | null;
+  active: boolean;
+  sold_30d: number;
+  last_sale: string | null;
+};
+export type CvisCatalog = {
+  products: CvisProduct[];
+  has_price: boolean;
+  has_stock: boolean;
+  active_rule: "deleted" | "sales";
+  active_days: number;
+};
+
+export type Machine = {
+  id: string;
+  name: string;
+  kind: "washer" | "dryer";
+  /** « unknown » : le site ne sait pas (sèche-linge) ou texte non reconnu. */
+  state: "available" | "running" | "unknown";
+  /** Heure de fin annoncée, « HH:MM » (Paris), approximative. */
+  end: string | null;
+  end_passed: boolean | null;
+};
+export type MachinesStatus = {
+  available: boolean;
+  reason: "not_configured" | "unreachable" | null;
+  machines: Machine[];
+  checked_at: string;
+};
+
+export type RechargeAccount = { id: number; bucque: string; fams: string; proms: string; name: string };
+
+export type RechargeItem = {
+  id: string;
+  /** created : demande créée ; redirected : envoyé chez HelloAsso ; credited : crédit vu dans la Kfet. */
+  status: "created" | "redirected" | "failed" | "credited";
+  amount: string;
+  label: string;
+  kfet_user_id: number;
+  created_at: string;
+  credited_at: string | null;
+  balance?: string | null;
+};
+
+export type RechargeConfig = {
+  enabled: boolean;
+  min: string;
+  max: string;
+  presets: string[];
+  fallback_url: string;
+  me: (RechargeAccount & { balance: string }) | null;
+  payer: { firstName?: string; lastName?: string; email?: string };
+  recent: RechargeItem[];
+};

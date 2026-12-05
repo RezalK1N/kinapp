@@ -1,0 +1,276 @@
+"""Réglages Django de Kinapp.
+
+Tout se configure par variables d'environnement (voir `.env.example` à la racine).
+Sans aucune variable, l'appli démarre en mode dev : SQLite, DEBUG, comptes fictifs.
+"""
+import sys
+from pathlib import Path
+
+import environ
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Les tests n'utilisent jamais le .env local (sinon ils tenteraient de joindre niki).
+TESTING = len(sys.argv) > 1 and sys.argv[1] == "test"
+
+env = environ.Env()
+if not TESTING:
+    # parse_comments : « LDAP_BIND_DN=   # vide » doit donner une valeur vide.
+    environ.Env.read_env(BASE_DIR.parent / ".env", overwrite=False, parse_comments=True)
+
+DEBUG = env.bool("DJANGO_DEBUG", default=True)
+SECRET_KEY = env("DJANGO_SECRET_KEY", default="dev-uniquement-a-changer-en-prod")
+ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
+# En prod, sans DJANGO_CSRF_TRUSTED_ORIGINS : https://<chaque nom de ALLOWED_HOSTS>.
+
+
+def default_csrf_origins(debug: bool, hosts: list[str]) -> list[str]:
+    return ["http://localhost:4677"] if debug else [f"https://{h}" for h in hosts if h and h[0] not in ".*"]
+
+
+# Variable absente ou vide = valeur par défaut.
+CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[]) or default_csrf_origins(DEBUG, ALLOWED_HOSTS)
+
+if not DEBUG and SECRET_KEY.startswith("dev-"):
+    raise RuntimeError("DJANGO_SECRET_KEY doit être défini en production.")
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "rest_framework",
+    "accounts",
+    "content",
+    "portal",
+    "kfet",
+    "machines",
+    "recharge",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "kinapp.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "kinapp.wsgi.application"
+
+DATABASES = {"default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}")}
+DATABASES["default"]["CONN_MAX_AGE"] = env.int("DB_CONN_MAX_AGE", default=60)
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
+# BDD de niki, en lecture seule (NIKI_METHOD=db). Idéalement un utilisateur SQL avec
+# uniquement SELECT sur la table des comptes.
+if env("NIKI_DATABASE_URL", default=""):
+    DATABASES["niki"] = env.db("NIKI_DATABASE_URL")
+    if DATABASES["niki"]["ENGINE"] == "django.db.backends.postgresql":
+        DATABASES["niki"]["ENGINE"] = "kinapp.niki_backend"  # niki est en PostgreSQL 13
+DATABASE_ROUTERS = ["kinapp.dbrouter.NikiRouter"]
+
+LANGUAGE_CODE = "fr-fr"
+TIME_ZONE = "Europe/Paris"
+USE_I18N = True
+USE_TZ = True
+
+STATIC_URL = "/static/"
+STATIC_ROOT = Path(env("STATIC_ROOT", default=str(BASE_DIR / "staticfiles")))
+# Fichiers de l'admin servis par whitenoise, compressés au collectstatic (image Docker).
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
+MEDIA_URL = "/media/"
+MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "media")))
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+# Durée de cache de l'annuaire (secondes) : niki n'est lu qu'une fois par période.
+KINAPP_DIRECTORY_TTL = env.int("KINAPP_DIRECTORY_TTL", default=460)
+
+# --- Sécurité des cookies -------------------------------------------------
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 46  # 46 jours : on reste connecté sur son blairal
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+# Derrière un reverse proxy qui termine le HTTPS : il doit envoyer X-Forwarded-Proto
+# (Caddy du compose le relaie s'il fait confiance au proxy, voir TRUSTED_PROXIES).
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+USE_X_FORWARDED_HOST = True
+# La redirection http -> https est faite par le reverse proxy, pas par Django.
+SECURE_SSL_REDIRECT = env.bool("DJANGO_SSL_REDIRECT", default=False)
+# HSTS : à activer (ex. 31536000) une fois le HTTPS en place et vérifié.
+SECURE_HSTS_SECONDS = env.int("DJANGO_HSTS_SECONDS", default=0)
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+
+# --- API ------------------------------------------------------------------
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "UNAUTHENTICATED_USER": None,
+    "DEFAULT_THROTTLE_RATES": {"login": env("KINAPP_LOGIN_RATE", default="10/min")},
+}
+
+# --- Identité : niki + LDAP -----------------------------------------------
+# KINAPP_AUTH_MODE :
+#   "mock" : comptes fictifs (dev), voir accounts/providers/mock.py
+#   "niki" : identifiants vérifiés par niki, rôles lus dans le LDAP
+KINAPP_AUTH_MODE = "mock" if TESTING else env("KINAPP_AUTH_MODE", default="mock")
+if not DEBUG and KINAPP_AUTH_MODE == "mock" and not env.bool("KINAPP_ALLOW_MOCK_IN_PROD", default=False):
+    raise RuntimeError("Le mode d'auth 'mock' est interdit en production (KINAPP_AUTH_MODE=niki).")
+
+AUTHENTICATION_BACKENDS = ["accounts.backends.KinappBackend", "django.contrib.auth.backends.ModelBackend"]
+
+NIKI = {
+    # Méthode de vérification :
+    #   "db"        : lecture directe de la table des comptes de niki (hash Django)
+    #   "http"      : endpoint Django dédié dans niki (voir docs/niki.md)
+    #   "ldap_bind" : bind LDAP si les comptes niki y sont aussi
+    "METHOD": env("NIKI_METHOD", default="db"),
+    # Tables et colonnes lues en mode "db" (schéma réel de niki, PostgreSQL "nikiDB").
+    "DB_TABLE": env("NIKI_DB_TABLE", default="auth_user"),
+    "DB_COL_ID": env("NIKI_DB_COL_ID", default="id"),
+    "DB_COL_USERNAME": env("NIKI_DB_COL_USERNAME", default="username"),
+    "DB_COL_PASSWORD": env("NIKI_DB_COL_PASSWORD", default="password"),
+    "DB_COL_FIRST_NAME": env("NIKI_DB_COL_FIRST_NAME", default="first_name"),
+    "DB_COL_LAST_NAME": env("NIKI_DB_COL_LAST_NAME", default="last_name"),
+    "DB_COL_EMAIL": env("NIKI_DB_COL_EMAIL", default="email"),
+    "DB_COL_ACTIVE": env("NIKI_DB_COL_ACTIVE", default="is_active"),
+    # Fiche PG (héritage multi-tables Django). Vide = pas de fiche lue dans niki.
+    "DB_PROFILE_TABLE": env("NIKI_DB_PROFILE_TABLE", default="appuser_utilisateur"),
+    "DB_PROFILE_FK": env("NIKI_DB_PROFILE_FK", default="user_ptr_id"),
+    "DB_COL_BUCQUE": env("NIKI_DB_COL_BUCQUE", default="bucque"),
+    "DB_COL_FAMS": env("NIKI_DB_COL_FAMS", default="fams"),
+    "DB_COL_PROMS": env("NIKI_DB_COL_PROMS", default="proms"),
+    "DB_COL_CHAMBRE": env("NIKI_DB_COL_CHAMBRE", default="chambre"),
+    "DB_COL_PHONE": env("NIKI_DB_COL_PHONE", default="phone"),
+    "LOGIN_URL": env("NIKI_LOGIN_URL", default=""),
+    "API_TOKEN": env("NIKI_API_TOKEN", default=""),
+    "TIMEOUT": env.int("NIKI_TIMEOUT", default=5),
+}
+
+# --- Kfet : BDD de GestionKIN (MySQL 5.5, latin1), en lecture seule ----------
+# Connexion directe en PyMySQL : Django 5.2 n'accepte pas MySQL 5.5, et Kinapp ne
+# fait que des SELECT. Vide = onglet Kfet désactivé.
+KFET = {
+    "DATABASE_URL": env("KFET_DATABASE_URL", default=""),
+    "CHARSET": env("KFET_CHARSET", default="latin1"),
+    # Rapprochement automatique compte niki -> fiche Kfet, dans l'ordre : téléphone, prénom + nom normalisés, email.
+    "MATCH": env.list("KFET_MATCH", default=["phone", "name", "email"]),
+    # Stats générales recalculées au plus une fois par période (secondes).
+    "STATS_TTL": env.int("KFET_STATS_TTL", default=4677),
+    "STATS_DAYS": env.int("KFET_STATS_DAYS", default=30),
+    # La recherche de PG affiche-t-elle le solde des autres (comme le site Kfet) ?
+    "SEARCH_SHOW_BALANCE": env.bool("KFET_SEARCH_SHOW_BALANCE", default=True),
+    # Qui peut ouvrir la page de consos d'un autre PG : vide = tout PG connecté,
+    # sinon des rôles séparés par des virgules (ex. "admin,zikfet").
+    "OTHERS_PAGE_ROLES": env.list("KFET_OTHERS_PAGE_ROLES", default=[]),
+    # Onglet C'vis : entité GestionKIN dont on liste les produits (table `entities`).
+    "CVIS_ENTITY_ID": env.int("KFET_CVIS_ENTITY_ID", default=2),
+    # Sans la colonne `produits.deleted`, un produit est « à la carte » s'il s'est vendu
+    # dans ce nombre de jours.
+    "CVIS_ACTIVE_DAYS": env.int("KFET_CVIS_ACTIVE_DAYS", default=180),
+}
+
+# --- Machines à laver : page du site machines, lue en GET (lecture seule) ---------
+# Vide = onglet Machines « non branché ». La page n'est relue qu'une fois par TTL.
+MACHINES = {
+    "URL": env("MACHINES_URL", default=""),
+    "TIMEOUT": env.float("MACHINES_TIMEOUT", default=3),
+    "TTL": env.int("MACHINES_TTL", default=60),
+}
+
+# --- Recharge Kfet par HelloAsso, lancée depuis Kinapp -----------------------------
+# Kinapp demande un lien de paiement au service de la VM HelloAsso (appel signé HMAC) ;
+# c'est la VM qui parle à HelloAsso et qui crédite la Kfet. URL ou secret vide = onglet
+# « pas encore branché » (hello.rezal.fr reste proposé). Voir docs/recharge.md.
+HELLOASSO_RECHARGE = {
+    "URL": env("HELLOASSO_RECHARGE_URL", default=""),
+    "SECRET": env("HELLOASSO_RECHARGE_SECRET", default=""),
+    "TIMEOUT": env.float("HELLOASSO_RECHARGE_TIMEOUT", default=15),
+    # Adresse publique de Kinapp pour les retours HelloAsso (vide = déduite de la requête).
+    "PUBLIC_URL": env("KINAPP_PUBLIC_URL", default=""),
+    "MIN_CENTS": env.int("HELLOASSO_RECHARGE_MIN_CENTS", default=100),
+    "MAX_CENTS": env.int("HELLOASSO_RECHARGE_MAX_CENTS", default=20000),
+    "PRESETS": env.list("HELLOASSO_RECHARGE_PRESETS", default=["10", "20", "30", "50"]),
+    "MAX_PER_10_MIN": env.int("HELLOASSO_RECHARGE_MAX_PER_10_MIN", default=5),
+    # Produits GestionKIN des crédits HelloAsso, pour voir quand le crédit arrive.
+    "KFET_PRODUCT_IDS": env.list("HELLOASSO_KFET_PRODUCT_IDS", default=["8309"]),
+    # Le PG n'est jamais renvoyé ailleurs que chez HelloAsso.
+    "REDIRECT_HOSTS": env.list("HELLOASSO_REDIRECT_HOSTS", default=["helloasso.com", "helloasso-sandbox.com"]),
+    "FALLBACK_URL": env("HELLOASSO_FALLBACK_URL", default="https://hello.rezal.fr"),
+}
+
+LDAP = {
+    "URI": env("LDAP_URI", default=""),
+    "BIND_DN": env("LDAP_BIND_DN", default="").strip(),  # vide = bind anonyme
+    "BIND_PASSWORD": env("LDAP_BIND_PASSWORD", default="").strip(),
+    "USER_BASE": env("LDAP_USER_BASE", default=""),
+    # Annuaire de la rez : utilisateurs dans ou=users, identifiés par cn (= identifiant niki).
+    "USER_FILTER": env("LDAP_USER_FILTER", default="(cn={username})"),
+    "GROUP_BASE": env("LDAP_GROUP_BASE", default=""),
+    # Groupes groupOfNames dans ou=groups.
+    "GROUP_FILTER": env("LDAP_GROUP_FILTER", default="(member={dn})"),
+    # Correspondance groupe LDAP (cn, sans tenir compte de la casse) -> rôle Kinapp,
+    # Bind anonyme possible : BIND_DN vide. Com_int est à créer dans le LDAP.
+    "GROUP_ROLE_MAP": env.dict(
+        "LDAP_GROUP_ROLE_MAP",
+        default=dict(p.split("=") for p in "team_rezal=admin,ViziO=admin,MT=admin,zt_cercle=zio,team_kfet=zikfet,Com_int=comm".split(",")),
+    ),
+    "ATTR_BUCQUE": env("LDAP_ATTR_BUCQUE", default=""),
+    "ATTR_FAMS": env("LDAP_ATTR_FAMS", default=""),
+    "ATTR_PROMS": env("LDAP_ATTR_PROMS", default=""),
+}
+
+# --- Confidentialité, mentions légales, règles d'usage ---
+# Les vraies coordonnées vont dans le .env (jamais dans le repo public). Champ vide =
+# « à compléter » affiché sur la page. Textes à faire relire par le bureau.
+KINAPP_LEGAL = {
+    "ORG_NAME": env("KINAPP_LEGAL_ORG_NAME", default=""),          # éditeur : l'asso
+    "ORG_ADDRESS": env("KINAPP_LEGAL_ORG_ADDRESS", default=""),
+    "ORG_ID": env("KINAPP_LEGAL_ORG_ID", default=""),              # n° RNA ou SIREN
+    "DIRECTOR": env("KINAPP_LEGAL_DIRECTOR", default=""),          # directeur de publication (fonction)
+    "CONTACT_EMAIL": env("KINAPP_LEGAL_CONTACT_EMAIL", default=""),  # contact du bureau / données perso
+    "HOST_NAME": env("KINAPP_LEGAL_HOST_NAME", default=""),        # hébergeur
+    "HOST_ADDRESS": env("KINAPP_LEGAL_HOST_ADDRESS", default=""),
+    # Durée sans connexion après laquelle un profil Kinapp est supprimé (purge_profils).
+    "RETENTION_DAYS": env.int("KINAPP_RETENTION_DAYS", default=365),
+    # Changer la version fait réaccepter les règles d'usage à tout le monde.
+    "TERMS_VERSION": env("KINAPP_TERMS_VERSION", default="2026-12"),
+    "UPDATED": env("KINAPP_LEGAL_UPDATED", default="4 décembre 2026"),
+}
+
+# Journaux sur la sortie standard : `docker compose logs` (rotation par Docker).
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"std": {"format": "%(asctime)s %(levelname)s %(name)s : %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "std"}},
+    "root": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
+}

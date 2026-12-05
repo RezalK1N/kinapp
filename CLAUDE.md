@@ -1,0 +1,307 @@
+# Kinapp : contexte pour Claude
+
+Portail PWA de la rez (Django 5.2 + DRF dans `backend/`, React 19 + Vite dans `frontend/`).
+Vue d'ensemble dans `README.md`, branchements dans `docs/identite.md` et `docs/kfet.md`.
+Le repo est public : aucune IP réelle, aucun secret, aucune donnée personnelle ici
+(les vraies valeurs sont dans le `.env` local).
+
+## Sources de données (toutes en lecture seule)
+
+| Source | Ce qu'on y lit | Accès Kinapp |
+| --- | --- | --- |
+| niki (Postgres) | comptes `auth_user` + fiche `appuser_utilisateur` (bucque, fams, proms, chambre, phone) | `kinapp_ro`, SELECT par colonnes |
+| Kfet GestionKIN (MySQL 5.5, latin1) | `users` (bucque, fams, proms, nom, prenom, credit…), `consos`, `consos_lydia` | `kinapp_ro`, SELECT par colonnes |
+| LDAP | groupes → rôles ; fiches `inetOrgPerson` (cn, sn, givenName, mail, uid). Pas de bucque/fams/proms | bind anonyme, limité à 500 entrées |
+
+L'annuaire part des comptes niki **actifs** (`accounts/directory.py`) puis complète
+bucque/fam's/prom's avec la fiche Kfet. Les fiches Kfet `deleted = 1` sont ignorées
+partout (`kfet/linking.py`, `kfet/views.py`).
+
+## Agenda (vue semaine, 2026-12-04)
+
+L'onglet Agenda est une grille semaine façon agenda scolaire (`frontend/src/pages/Agenda.tsx`,
+placement dans `frontend/src/agenda.ts`, styles `.wk*` dans `styles.css`) : 7 colonnes,
+8h à 23h (`DAY_START`/`DAY_END`), bandeau gris un bloc de 2 h sur deux, trait fin à chaque
+heure, ligne rouge « maintenant », clic sur un créneau = détail sous la grille.
+Hauteur d'une heure : 30 px mobile, 36 px ≥ 560 px, 44 px ≥ 900 px.
+Règles de placement : sans fin = 1 h ; coupé à 8h/23h (bord pointillé) ; un événement
+entièrement hors plage reste visible au bord, le jour où il commence seulement ;
+chevauchements côte à côte.
+
+API : `GET /api/events?from=&to=` renvoie les événements qui **chevauchent** la période
+(une soirée commencée la veille compte). Filtre `?source=`.
+
+Modèle `content.Event` prêt pour plusieurs sources : `source` (`kinapp` par défaut,
+`ecole`), `external_id` (unique par source quand rempli), `start`, `end`, `title`,
+`location`, `description`. Un événement hors `kinapp` n'est pas modifiable via l'API
+(403, `can_edit = false`) : il appartient à sa synchro. Couleurs : rouge = rez,
+bleu ardoise `#2e6f8e` = école, légende affichée dès que deux sources sont présentes.
+
+### Chantier futur : planning de l'école
+
+But : fusionner planning scolaire et extrascolaire dans la même grille. À faire :
+1. Trouver l'API de l'école (format, auth, planning par PG ou par groupe/prom's ?).
+2. Une commande `sync_ecole` (cron) qui fait `update_or_create(source="ecole",
+   external_id=…)` et supprime ce qui a disparu côté école sur la période synchronisée.
+3. Si le planning dépend du PG (groupe de TD…), ajouter un lien événement ↔ public
+   (groupe ou utilisateur) et filtrer `GET /api/events` selon l'utilisateur connecté.
+4. Secrets de l'API école dans `.env` uniquement.
+
+## Onglet C'vis (2026-12-04)
+
+`GET /api/cvis/products` (`backend/kfet/cvis.py`) + page `frontend/src/pages/Cvis.tsx`
+(entrée de nav après Kfet, styles `.cv-*`). Produits = `produits` dont la catégorie
+appartient à l'entité `KFET_CVIS_ENTITY_ID` (2 = « C'VIS » : Snack Sucré, Repas, Biaude,
+Hygiène…). Groupés par catégorie, recherche sans accents, filtre catégorie, « vendus en
+30 j » tiré de `consos`. Cache 5 min. Par défaut seuls les produits « à la carte » sont
+envoyés ; `?all=1` ajoute les ~1100 anciens (la catégorie historique « CVIS »).
+
+Stock = `produits.dispos` (trouvé dans le code du site, `ConsosController` le décrémente
+à chaque conso ; -1 = stock non suivi, renvoyé `null`). Pas de table de stock à part.
+Droits : `kinapp_ro` ne lit que `id, name, categorie_id` de `produits` ; `prix`, `deleted`,
+`dispos` (et `ref`) existent mais sont refusés tant que le GRANT n'est pas fait.
+`cvis.readable_columns()` teste ces colonnes (cache 10 min) et s'en passe si refusées :
+sans `deleted`, « à la carte » = vendu dans les `KFET_CVIS_ACTIVE_DAYS` (180) derniers
+jours. Front : « N en stock », « Plus que N » (≤ 3), « Rupture » (0, filtre dédié).
+`kinapp_ro` MySQL existe pour deux hôtes (PC de dev et VM de prod), pas en `'%'` : chaque
+GRANT est à faire pour les deux.
+
+GRANT `SELECT (prix, deleted, dispos)` fait par Rézal le 2026-12-04 sur les deux hôtes.
+Vérifié : 149 produits à la carte (deleted = 0), 116 avec stock suivi dont 45 à 0, prix
+pour tous. Le site ramène le stock à 0 au lieu de le passer en négatif : un produit à 0
+qui se vend encore n'a souvent juste pas été réapprovisionné dans la Kfet.
+
+Reste à faire : aligner la liste sur l'action `carte` de `ProduitsController` (filtres
+exacts du site, non vus).
+
+## Anciens PG et arbre généalogique (exploration du 2026-12-04)
+
+Constat : les prom's 217 à 220 sont dans la Kfet mais marquées `deleted = 1` (ce que la
+Kfet affiche comme « non-débucquable »). La colonne `users.debucquable` existe mais
+`kinapp_ro` n'a pas le droit de la lire.
+
+Fiches Kfet par prom's (deleted = supprimées / total, bucque et fam's remplies) :
+
+| Prom's | Fiches | dont deleted | bucque | fam's | nom+prénom |
+| --- | --- | --- | --- | --- | --- |
+| 215–216 | 6 | 5 | 6 | 6 | 5 |
+| 217 | 139 | 139 | 139 | 138 | 115 |
+| 218 | 148 | 148 | 148 | 148 | 141 |
+| 219 | 145 | 145 | 145 | 145 | 101 |
+| 220 | 151 | 141 | 151 | 149 | 146 |
+| 221–225 | ~750 | ~19 | toutes | ~toutes | ~95 % |
+
+Avant 215 : quasi rien (une vingtaine de fiches isolées 165–211). La Kfet démarre en 2017.
+
+niki : quasi rien sur les anciens (218 : 2, 219 : 6, 220 : 27 comptes, tous actifs ;
+217 absente). 503 fiches ont une prom's vide, 213 sont au format « .24 »/« .25 ».
+72 comptes inactifs, tous récents (.24, 221–223 ou prom's vide).
+
+LDAP : aucune bucque/fam's/prom's. Recoupement nom/mail avec les fiches Kfet faible pour
+217–220 (6 à 42 par prom's sur ~145), et la lecture anonyme s'arrête à 500 entrées.
+
+Conclusion : **la Kfet est la seule source pour 217–220** (bucque + fam's quasi
+complètes, nom souvent présent). Rien d'exploitable avant 217.
+
+Format des fam's (217–225, 1322 fiches) : 682 simples (« 46 »), 363 « 46-77 », 272
+autres (« 46x77 », « 46µ77 », « 46bis », « 46*77 », « 46+77 », flèches…), 5 vides.
+Numéros 1 à ~335. 72 numéros présents dans les 9 prom's. 80 couples (prom's, fam's) ont
+plusieurs fiches (bis, doublons). Prom's avec préfixe de tabagn's (« Bo225 », « Cl223 »,
+« LI 219 », « Me215 ») ou texte libre (« 219 birse », « Hors prom's 218 »).
+
+### Pour un arbre multi-années, il manque
+
+1. Une table Kinapp « PG historique » (prom's, tabagn's, fam's normalisées en liste de
+   numéros, bucque, lien optionnel vers un compte), importée de la Kfet (y compris
+   `deleted = 1`) puis corrigeable à la main.
+2. Un parseur de fam's (séparateurs `- x µ * + /`, bis/ter, flèches) et de prom's
+   (préfixe tabagn's, texte libre).
+3. La règle de filiation à valider avec Rézal (même numéro de fam's en prom's n−1 ?).
+4. Les prom's d'avant 217 : aucune source dans l'infra, saisie manuelle ou fichier des
+   anciens à trouver.
+5. Côté droits : `GRANT SELECT (debucquable)` sur `users` si on veut distinguer
+   « supprimé » de « non-débucquable ».
+
+## Onglet Machines (2026-12-04)
+
+`machines.rezal.fr` est un CNAME public vers le reverse proxy de la rez (nginx 1.14, IP
+publique de la box), qui redirige http → https et relaie vers la VM machines (nginx 1.18,
+IP dans la mémoire, joignable en direct depuis le VPN, nom `.kin`). La page est un
+`index.php` rendu côté serveur (Semantic UI) : machines A, B, C (« disponible » ou « en
+cours, fin vers HHhMM ») et sèche-linge (toujours « ne peut être déterminée »). Aucune API
+JSON.
+
+Source réelle (lue sur la machine le 2026-12-04) : c'est un Raspberry Pi (Raspbian 11,
+nginx 1.18 + PHP 7.4-fpm, SSH `pi`, site dans `/var/www/html`). Données dans un MySQL
+local, base `LavageKIN`, table `transactions (id, id_machine, date)` : une ligne = un
+paiement Lydia. `index.php` prend la dernière transaction de chaque machine (1, 2, 3 =
+A, B, C) : en cours si `date + 40 min` est dans le futur. Aucun capteur, sèche-linge
+jamais suivi. Le PHP formate l'heure avec `g\hi` (12 h sans AM/PM), d'où le bug ci-dessous.
+
+Kinapp lit cette page : `GET /api/machines` (`backend/machines/status.py`, app `machines`)
++ page `frontend/src/pages/Machines.tsx` (nav après C'vis, styles `.mc-*`).
+- Config : `MACHINES_URL` (vide = « pas encore branché »), `MACHINES_TIMEOUT` (3 s),
+  `MACHINES_TTL` (60 s). L'URL réelle (IP de la VM) est dans le `.env` seulement.
+- Lecture seule stricte : un GET sans redirection, rien d'autre.
+- Cache 60 s du résultat, succès comme échec, avec un verrou : une lecture de la page par
+  minute et par processus, quelle que soit l'affluence. Le front se rafraîchit chaque
+  minute quand l'onglet est visible.
+- Parsing tolérant (`html.parser`, sans dépendance) : une `div` de classe `column` (pas
+  la grille) = une machine ; nom = premier texte ; état par mots-clés (« disponible »,
+  « en cours »/« terminera », « ne peut » → `unknown`).
+- Heure de fin : le site l'écrit **sur 12 h sans AM/PM** (« 8h59 » vu à 20h40 = 20h59,
+  trouvé par Rézal, vérifié sur la vraie page). `status.end_time` prend h ou h + 12, la
+  veille, le jour même ou le lendemain, dans la fenêtre [maintenant − 1 h, maintenant
+  + 11 h[ ; `end` = « HH:MM » sur 24 h, `end_passed` si la fin est passée (moins d'1 h).
+- Échec réseau, HTTP ≠ 200, ou aucune machine reconnue → 200 avec `available = false`
+  et `reason` (`unreachable` / `not_configured`), jamais d'erreur.
+
+**Dépendance au HTML du site** : si la page change (textes, classes `column`), l'onglet
+passe en « indisponible ». Les tests (`machines/tests.py`) utilisent une copie fictive de
+la page.
+
+C'est la borne de paiement : `~/prog/main.py` (écran LCD, clavier, relais) lit le QR
+Lydia, démarre la machine par relais et insère la ligne dans `transactions`. Les 40 min
+sont fixes : une machine arrêtée avant ou lancée sans paiement n'est pas vue. Petit bug
+du site sans effet pour Kinapp : la couleur d'en-tête de C suit l'état de B.
+
+Reste à faire (optionnel) : lire `LavageKIN.transactions` directement. MariaDB 10.5
+n'écoute que sur 127.0.0.1 (vérifié) : il faudrait l'ouvrir au réseau et créer un compte
+en SELECT, donc changer la prod. Le HTML donne la même information (heure à la minute
+près) : la lecture de la page suffit. Le service « Machines » (lien vers le site, migration `portal/0002`) existe
+toujours dans Services.
+
+## Rechargement HelloAsso (2026-12-04)
+
+But de Rézal : recharger son compte Kfet depuis Kinapp, infos du payeur préremplies,
+contribution HelloAsso à 0 € d'office.
+
+### Site actuel (hello.rezal.fr, VM helloasso, IP dans la mémoire)
+
+Apache + PHP. `qrcode/qrcode.php` : formulaire montant + PG, envoyé à `qrcode_verif.php`.
+Côté Kfet, le crédit est écrit directement dans le MySQL : produit `helloasso` (id 8309,
+depuis début novembre 2026, ~670 recharges/mois, surtout 10/20/30 €, montants entiers =
+la contribution n'est pas créditée), colonnes `consos.acheteur_helloasso` et
+`consos.helloasso_payment_id` (UNIQUE), table `suivi_tresorerie` (paiements HelloAsso
+autres que les recharges). Avant, produit « Lydia » (3222).
+Des points de sécurité de la VM ont été signalés à Rézal (détail hors du repo public).
+
+### Ce que permet l'API HelloAsso (doc officielle, dev.helloasso.com, lue le 2026-12-04)
+
+- `POST /v5/organizations/{slug}/checkout-intents` (droit « Checkout » du clientId) :
+  `totalAmount`/`initialAmount` en centimes, `itemName`, `backUrl`, `errorUrl`,
+  `returnUrl`, `containsDonation`, `metadata` (JSON renvoyé dans les notifications),
+  `payer` optionnel (`firstName`, `lastName`, `email`, `dateOfBirth`, `address`, `city`,
+  `zipCode`, `country` sur 3 lettres, `companyName`). La doc dit « pre-fill payer info » ;
+  si le payeur peut encore les modifier n'est pas documenté (tester en sandbox,
+  `api.helloasso-sandbox.com`). `redirectUrl` valable 15 min.
+- **Contribution volontaire** : aucun champ pour la masquer, la mettre à 0 ou changer le
+  taux, ni réglage d'organisation documenté. C'est le seul revenu de HelloAsso ; leur
+  guide d'intégration demande au contraire de l'expliquer avant le paiement. Seul le
+  payeur peut la baisser à 0 sur la page HelloAsso. On peut au mieux l'écrire dans
+  Kinapp (« tu peux mettre la contribution à 0 € »), ou demander à HelloAsso.
+- Validation : ne jamais se fier au `returnUrl` ; webhook Order/Payment (non signé,
+  relances jusqu'à ~27 h) puis vérification par `GET checkout-intents/{id}` (champ
+  `order`, paiements `state = Authorized`, `amount`, `amountTip` à part). Abandon après
+  45 min sans paiement.
+
+### Implémenté (2026-12-04, branche `claude/recharge`, PR #5)
+
+Détail, contrat, déploiement pas à pas et doublons de l'historique : `docs/recharge.md`.
+- Mécanisme du site (code lu le 2026-12-04) : `qrcode_verif.php` insère une ligne « en
+  attente » dans `consos_lydia` (montant négatif) et envoie son id en `metadata.order_ref` ;
+  le webhook retrouve cette ligne, insère la conso produit 8309, remplit
+  `consos_lydia.transaction_identifier`/`id_consos` et crédite `users.credit`. Le site lit
+  ses identifiants HelloAsso et la BDD dans son `config.php` (variables `$conn`, `$ha_*`).
+- Kinapp : app `backend/recharge` (`RechargeRequest` avec `order_ref`, `GET/POST
+  /api/recharge`, `GET /api/recharge/<uuid>`, commande `recharge_check` = test à blanc), page
+  `frontend/src/pages/Recharger.tsx` (nav après Kfet, routes `/recharger/retour|annule|erreur/:id`,
+  styles `.rc-*`). Réglages `HELLOASSO_RECHARGE_*`, `KINAPP_PUBLIC_URL` ; URL ou secret vide =
+  « pas encore branché » + lien vers hello.rezal.fr. Kinapp n'a ni carte, ni secret HelloAsso,
+  n'écrit ni Kfet ni niki ; redirection acceptée seulement vers helloasso.com en https.
+  « Crédité » = conso produit 8309, même PG, même montant, après la demande.
+- VM : fichier NEUF `deploy/helloasso/www/kinapp/recharge.php` (même logique que
+  qrcode_verif.php, PG par id, `payer` prérempli, SQL préparé, modes `dry_run` et `sandbox`
+  sans écriture) + config `/etc/kinapp-recharge/config.php` (secret partagé, IP, retours).
+- **Pas encore déployé** et PHP jamais exécuté (pas de PHP sur le PC). Préremplissage à
+  confirmer en sandbox ou par une recharge réelle de 1 €.
+- Bug Kinapp à corriger : l'historique Kfet affiche `consos_lydia` en plus des consos →
+  chaque recharge en double et ~300 paiements abandonnés/mois affichés comme recharges.
+
+## Confidentialité, mentions légales, règles d'usage (2026-12-04)
+
+Minimum RGPD, **à faire relire par le bureau** (pas un avis juridique). Registre :
+`docs/registre-traitements.md` (finalités, données, durées, droits, « à compléter »).
+- Pages `/confidentialite` et `/mentions-legales` (`frontend/src/pages/Legal.tsx`, styles
+  `.lg*`), lisibles sans connexion, liées depuis le login et le profil. Coordonnées via
+  `GET /api/legal` (AllowAny) = variables `KINAPP_LEGAL_*` du `.env` (vide = « [… à
+  compléter] » en rouge). La phrase sur la visibilité Kfet suit `KFET_SEARCH_SHOW_BALANCE`
+  et `KFET_OTHERS_PAGE_ROLES` (par défaut : tout PG connecté voit solde et consos d'un autre).
+- Règles d'usage (`TERMS` dans `Legal.tsx`) : écran `TermsGate` tant que
+  `Profile.terms_version` ≠ `KINAPP_TERMS_VERSION` (changer la version redemande à tous).
+  `POST /api/me/accept-terms`. `GET /api/annuaire` renvoie 403 sans acceptation.
+- Suppression : Profil → « Supprimer mon profil Kinapp » → `POST /api/me/delete`
+  `{"confirm": true}` : efface le compte Django local, `Profile`, `KfetLink` et les
+  sessions ; actus/événements gardés sans auteur, rechargements gardés sans payeur
+  (`RechargeRequest.user` passé en SET_NULL, migration `recharge/0002`). Refusé pour un
+  superutilisateur. Jamais d'écriture dans niki ni la Kfet : l'annuaire (niki) affiche
+  toujours la personne, et « masquer mon numéro » est effacé avec le profil (dit à l'écran).
+- Conservation : `manage.py purge_profils [--dry-run] [--days N]` supprime les profils
+  sans connexion depuis `KINAPP_RETENTION_DAYS` (365) ; à mettre en cron en prod.
+
+## Mise en prod en Docker (2026-12-04)
+
+Guide pas à pas : `docs/deploiement.md` (VM Proxmox, Docker, nginx/Caddy + Let's Encrypt,
+vérifications, sauvegarde, mise à jour, retour arrière). Config uniquement par `.env`,
+modèle neutre `.env.production.example` (IP en 192.0.2.x, `example.org`).
+- `docker-compose.yml` (projet `kinapp`) : `db` (postgres:17, réseau `internal` sans
+  sortie), `migrate` (one-shot, l'API attend `service_completed_successfully`), `api`
+  (gunicorn, `backend/docker/gunicorn.conf.py`), `jobs` (`backend/docker/jobs.py` :
+  kfet_stats chaque heure si la Kfet est branchée, purge_profils chaque jour), `web`
+  (Caddy, seul exposé). Logs json-file 5 × 10 Mo, `restart: unless-stopped`, healthchecks
+  (`/api/health` pour l'API, admin Caddy :2019 pour le web).
+- Images multi-stage : `backend/Dockerfile` (venv construit à part depuis
+  `requirements.lock`, versions exactes ; régénérer le lock après un changement de
+  `requirements.txt`), `frontend/Dockerfile` (build Vite puis Caddy, `caddy validate`).
+  Point d'entrée `backend/docker/entrypoint.sh` : `serve` / `migrate` / `jobs` / commande.
+  Migrations jamais lancées par `serve` sauf `KINAPP_MIGRATE_ON_START=1`.
+- Images nommées `${KINAPP_IMAGE_API}:${KINAPP_TAG}` : retour arrière = ancien tag.
+- Derrière le reverse proxy de la rez : `SITE_ADDRESS=:80` et `TRUSTED_PROXIES` = IP du
+  proxy (sinon Caddy n'en croit pas `X-Forwarded-Proto` et Django refuse le CSRF).
+- Django prod : `DJANGO_CSRF_TRUSTED_ORIGINS` vide = `https://<ALLOWED_HOSTS>` ;
+  `SECURE_SSL_REDIRECT` (défaut off, fait par le proxy), `DJANGO_HSTS_SECONDS` (défaut 0),
+  `X_FRAME_OPTIONS = DENY`, `CONN_MAX_AGE` 60 s, statiques whitenoise compressés.
+  `GET /api/health` (sans connexion) ne teste que la base Kinapp.
+- Sauvegardes : `deploy/kinapp/backup.sh` (pg_dump custom + tar des media, rotation
+  `BACKUP_KEEP_DAYS`), `deploy/kinapp/restore.sh` (sauvegarde de sécurité puis
+  remplacement, confirmation « restaurer »).
+- CI `.github/workflows/images.yml` : `docker compose config`, démarrage complet de la
+  pile avec l'exemple de `.env` (health, front, manifest, statiques, cookie Secure,
+  `check --deploy`), build des deux images ; push sur GHCR pour `main` et `v*`.
+
+Pas testé sur le PC de dev (pas d'accès au démon Docker, pas de plugin compose) : build
+des images, `docker compose config`, démarrage réel. C'est la CI de la PR qui le vérifie.
+Testé en local : réglages de prod avec gunicorn (health, Host refusé, statiques, cookie
+CSRF Secure, CSRF accepté derrière https), `entrypoint.sh migrate`, boucle `jobs`.
+
+Reste à faire : créer la VM, remplir le `.env`, DNS + reverse proxy (Rézal), autoriser
+l'IP de la VM sur niki (pg_hba) et la Kfet (`GRANT … @'<IP VM>'`), cron de `backup.sh`.
+
+## Retouches esthétiques (2026-12-05)
+
+Branche `claude/retouches-ui`, partie de `claude/deploiement` (PR #7).
+- Icône : l'esperluette fournie par Rézal, noire sur fond blanc, dans `frontend/public/`
+  (`favicon.ico`, `favicon-96.png`, `pwa-192.png`, `pwa-512.png`, `pwa-512-maskable.png`,
+  `apple-touch-icon.png` ; `icon.svg` supprimé). Sert aussi de logo (barre latérale,
+  connexion, règles d'usage). Une PWA déjà installée peut garder l'ancienne icône un moment.
+- Accueil, « Raccourcis » : tuile fixe « Recharger » (`Home.tsx`, lien interne), suivie des
+  services cochés « raccourci » dans /admin. Migration `portal/0004` décoche Kfet et
+  Machines (les tuiles restent dans Services, l'onglet Machines aussi). `ServiceTile` ouvre
+  dans le même onglet une URL qui commence par « / ».
+- Signature « Usiné par Clio XLVI-77 KIN225 » : `.credit` dans `Layout.tsx`, en bas de
+  chaque page connectée (pas sur la connexion).
+- Corrigé : connecté, les pages Confidentialité et Mentions légales étaient écrasées sur
+  14 px (classe `.lg` en double avec la légende de Services) ; Legal utilise `.lgl`.
+
+Vérifié : build, 78 tests, captures mobile et ordi en mode mock. Branche poussée. Reste à faire :
+ouvrir la PR (cible `claude/deploiement`), appliquer `migrate` là où Kinapp tourne.

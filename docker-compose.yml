@@ -1,0 +1,118 @@
+# Kinapp en production (VM Proxmox). Guide complet : docs/deploiement.md
+#   cp .env.production.example .env   # puis remplir
+#   docker compose up -d --build      # ou « docker compose pull » avec les images de la CI
+# Toute la configuration vient du .env : rien de propre à la rez dans ce fichier.
+name: kinapp
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+# Réglages communs aux trois services qui tournent sur l'image de l'API.
+# (même image pour migrate, api et jobs : construite une fois, le cache sert aux autres)
+x-api: &api
+  image: ${KINAPP_IMAGE_API:-kinapp-api}:${KINAPP_TAG:-local}
+  build:
+    context: ./backend
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://kinapp:${POSTGRES_PASSWORD:?à définir dans .env}@db:5432/kinapp
+    DJANGO_DEBUG: "false"
+    MEDIA_ROOT: /data/media
+  volumes:
+    - media:/data/media
+  networks: [internal, egress]
+  logging: *logging
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kinapp
+      POSTGRES_USER: kinapp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?à définir dans .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kinapp -d kinapp"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    stop_grace_period: 30s
+    logging: *logging
+
+  # Migrations : une fois, avant l'API, puis le conteneur s'arrête. Si elles échouent,
+  # l'API ne démarre pas (l'ancienne version reste en place lors d'une mise à jour).
+  migrate:
+    <<: *api
+    command: ["migrate"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *api
+    command: ["serve"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "docker/healthcheck.py"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # Tâches périodiques (stats Kfet chaque heure, purge des profils inactifs chaque jour).
+  jobs:
+    <<: *api
+    command: ["jobs"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+
+  web:
+    image: ${KINAPP_IMAGE_WEB:-kinapp-web}:${KINAPP_TAG:-local}
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-private_ranges}
+    ports:
+      - "${HTTP_BIND:-0.0.0.0}:${HTTP_PORT:-80}:80"
+      - "${HTTP_BIND:-0.0.0.0}:${HTTPS_PORT:-443}:443"
+    volumes:
+      - media:/data/media:ro
+      - caddy_data:/data/caddy
+      - caddy_config:/config/caddy
+    networks: [internal, egress]
+    depends_on:
+      api:
+        condition: service_healthy
+    logging: *logging
+
+networks:
+  # Postgres n'est joignable que depuis les conteneurs Kinapp.
+  internal:
+    internal: true
+  # Sortie vers le réseau local (niki, LDAP, Kfet, machines, VM HelloAsso) et Internet.
+  egress: {}
+
+volumes:
+  pgdata:
+  media:
+  caddy_data:
+  caddy_config:
