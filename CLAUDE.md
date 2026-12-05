@@ -303,6 +303,37 @@ CSRF Secure, CSRF accepté derrière https), `entrypoint.sh migrate`, boucle `jo
 Reste à faire : créer la VM, remplir le `.env`, DNS + reverse proxy (Rézal), autoriser
 l'IP de la VM sur niki (pg_hba) et la Kfet (`GRANT … @'<IP VM>'`), cron de `backup.sh`.
 
+## État du déploiement (2026-12-05)
+
+VM Kinapp créée (Ubuntu 24.04), installée par SSH depuis le PC de dev : disque étendu,
+Docker + Compose (réseaux déplacés, le LAN de la rez recoupe les plages par défaut), ufw +
+règles `DOCKER-USER` (SSH, 80, 443 depuis le réseau local), dépôt dans `/opt/kinapp`
+(`main`, `KINAPP_TAG` = commit), `.env` (600) avec secrets générés sur la VM, pile démarrée,
+migrations à jour, `/api/health` OK, `check --deploy` : HSTS et SSL_REDIRECT seulement.
+`backup.sh` testé, cron chaque nuit. Depuis les conteneurs : LDAP, page machines, Lise,
+HelloAsso joignables. Adresses réelles hors du dépôt.
+
+Site public en HTTPS vérifié (health, front, manifest, admin, CSRF). Le reverse proxy de la
+rez visait déjà une ancienne adresse prévue pour Kinapp, sur un autre port que 80 : en
+attendant, la VM porte cette adresse en second (fichier netplan
+`60-kinapp-adresse-temporaire.yaml`), `HTTP_PORT` du `.env` et le pare-feu suivent le port
+du proxy, `TRUSTED_PROXIES` = IP du proxy. Les sorties partent bien de l'adresse principale.
+
+niki et la Kfet autorisent l'IP de la VM et sont branchés (vérifié : comptes niki lus,
+`kfet_stats` passe). Côté MySQL Kfet, `RENAME USER` d'un ancien hôte vers l'IP de la VM.
+
+Reste à faire (côté Rézal) : faire pointer DNS interne et proxy vers l'adresse principale
+(même port) puis supprimer le fichier netplan temporaire (`netplan apply`) ;
+`KINAPP_LEGAL_CONTACT_EMAIL` (le reste des mentions légales est rempli) ;
+`createsuperuser` (facultatif au lancement) ; test de connexion avec un vrai compte et vérifications
+de `docs/deploiement.md` §6. Ensuite retirer le droit sudo temporaire
+(`/etc/sudoers.d/90-kinapp-install`) et décider du sort de la clé SSH sans phrase de passe
+du PC de dev. VAPID (`manage.py vapid_keys`) : après fusion de la PR des notifications.
+Recharge : désactivée tant que `recharge.php` n'est pas posé.
+
+À corriger (vu dans le code) : un admin niki reçoit `is_staff` mais aucune permission Django,
+donc `/admin` s'ouvre vide pour lui ; seul un superutilisateur peut y modifier quelque chose.
+
 ## Retouches esthétiques (2026-12-05)
 
 Branche `claude/retouches-ui`, partie de `claude/deploiement` (PR #7).

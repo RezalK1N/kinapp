@@ -61,13 +61,33 @@ sudo usermod -aG docker "$USER"   # puis se reconnecter
 docker compose version
 ```
 
+Sur Ubuntu : mêmes commandes avec `linux/ubuntu` à la place de `linux/debian`.
+
 **Plages d'adresses** : Docker crée ses réseaux dans `172.17.0.0/16` et suivantes. Si le
 LAN ou le VPN de la rez utilise déjà ces plages, la VM ne joindrait plus ces machines.
-Dans ce cas, avant le premier lancement, choisir une plage libre dans
-`/etc/docker/daemon.json` puis `sudo systemctl restart docker` :
+Dans ce cas, choisir des plages libres dans `/etc/docker/daemon.json`, de préférence avant
+d'installer Docker (sinon `sudo systemctl restart docker` après coup). `bip` déplace aussi
+le pont `docker0` :
 
 ```json
-{ "default-address-pools": [{ "base": "10.199.0.0/16", "size": 24 }] }
+{ "bip": "10.198.0.1/24",
+  "default-address-pools": [{ "base": "10.199.0.0/16", "size": 24 }] }
+```
+
+**Pare-feu** : les ports publiés par Docker contournent `ufw`. Pour limiter SSH et le web au
+réseau local (`192.0.2.0/24` ici, interface `ens18`) :
+
+```bash
+sudo ufw default deny incoming
+for p in 22 80 443; do sudo ufw allow from 192.0.2.0/24 to any port $p proto tcp; done
+# Même règle pour les conteneurs : à ajouter à la fin de /etc/ufw/after.rules
+#   *filter
+#   :DOCKER-USER - [0:0]
+#   -F DOCKER-USER
+#   -A DOCKER-USER -i ens18 ! -s 192.0.2.0/24 -p tcp -m conntrack --ctstate NEW --ctorigdstport 80 -j DROP
+#   -A DOCKER-USER -i ens18 ! -s 192.0.2.0/24 -p tcp -m conntrack --ctstate NEW --ctorigdstport 443 -j DROP
+#   COMMIT
+sudo ufw enable && sudo ufw reload
 ```
 
 ## 3. Récupérer Kinapp et le configurer
