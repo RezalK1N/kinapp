@@ -38,7 +38,7 @@ function Contact({ legal }: { legal: Legal | null }) {
 function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   const { me } = useAuth();
   return (
-    <div className={me ? "page narrow lg" : "lg lg-out"}>
+    <div className={me ? "page narrow lgl" : "lgl lg-out"}>
       {!me && <Link to="/" className="muted small">← Connexion</Link>}
       <h1>{title}</h1>
       {children}
@@ -207,7 +207,7 @@ export function TermsGate() {
   return (
     <div className="login">
       <div className="login-card lg-terms">
-        <span className="logo big">K</span>
+        <img className="logo big" src="/pwa-192.png" alt="" />
         <h1>Règles d'usage</h1>
         <p className="muted">Kinapp montre des infos sur les résidents. En l'utilisant, tu t'engages à :</p>
         <ul>{TERMS.map((t) => <li key={t}>{t}</li>)}</ul>

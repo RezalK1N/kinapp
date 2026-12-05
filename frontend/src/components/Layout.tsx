@@ -19,7 +19,7 @@ export default function Layout() {
     <div className="shell">
       <nav className="nav" aria-label="Navigation principale">
         <div className="brand">
-          <span className="logo">K</span>
+          <img className="logo" src="/pwa-192.png" alt="" />
           <span>Kinapp</span>
         </div>
         {items.map((it) => (
@@ -39,6 +39,7 @@ export default function Layout() {
       </NavLink>
       <main className="main">
         <Outlet />
+        <footer className="credit">Usiné par Clio XLVI-77 KIN225</footer>
       </main>
     </div>
   );

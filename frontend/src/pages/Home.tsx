@@ -7,6 +7,12 @@ import { authorName, fmtAgo } from "../format";
 import { useApi } from "../hooks";
 import Icon from "../components/Icon";
 
+// Raccourci vers une page de Kinapp : fixe, les autres viennent de /admin (services).
+const RECHARGE: Service = {
+  id: 0, name: "Recharger", subtitle: "compte Kfet", url: "/recharger", icon: "card",
+  shortcut: true, coming_soon: false, restricted: false,
+};
+
 export default function Home() {
   const me = useMe();
   const next = useApi<EventItem | null>("events/next");
@@ -51,12 +57,10 @@ export default function Home() {
             {next.data ? <EventRow e={next.data} /> : <p className="muted">Rien de prévu.</p>}
             <Link to="/agenda" className="more">Tout l'agenda</Link>
           </section>
-          {shortcuts.length > 0 && (
-            <section>
-              <h2 className="h-small">Raccourcis</h2>
-              <div className="tiles">{shortcuts.map((s) => <ServiceTile key={s.id} s={s} />)}</div>
-            </section>
-          )}
+          <section>
+            <h2 className="h-small">Raccourcis</h2>
+            <div className="tiles">{[RECHARGE, ...shortcuts].map((s) => <ServiceTile key={s.id} s={s} />)}</div>
+          </section>
         </aside>
       </div>
     </div>

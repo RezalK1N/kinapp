@@ -25,7 +25,7 @@ export default function Login() {
   return (
     <div className="login">
       <form className="login-card" onSubmit={submit}>
-        <span className="logo big">K</span>
+        <img className="logo big" src="/pwa-192.png" alt="" />
         <h1>Kinapp</h1>
         <p className="muted">L'appli de la rez</p>
         <label>

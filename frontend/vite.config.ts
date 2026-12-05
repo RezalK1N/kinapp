@@ -10,7 +10,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["icon.svg", "apple-touch-icon.png"],
+      includeAssets: ["favicon.ico", "favicon-96.png", "apple-touch-icon.png"],
       manifest: {
         id: "/?xlvi",
         name: "Kinapp",

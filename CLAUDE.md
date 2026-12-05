@@ -286,3 +286,22 @@ CSRF Secure, CSRF accepté derrière https), `entrypoint.sh migrate`, boucle `jo
 
 Reste à faire : créer la VM, remplir le `.env`, DNS + reverse proxy (Rézal), autoriser
 l'IP de la VM sur niki (pg_hba) et la Kfet (`GRANT … @'<IP VM>'`), cron de `backup.sh`.
+
+## Retouches esthétiques (2026-12-05)
+
+Branche `claude/retouches-ui`, partie de `claude/deploiement` (PR #7).
+- Icône : l'esperluette fournie par Rézal, noire sur fond blanc, dans `frontend/public/`
+  (`favicon.ico`, `favicon-96.png`, `pwa-192.png`, `pwa-512.png`, `pwa-512-maskable.png`,
+  `apple-touch-icon.png` ; `icon.svg` supprimé). Sert aussi de logo (barre latérale,
+  connexion, règles d'usage). Une PWA déjà installée peut garder l'ancienne icône un moment.
+- Accueil, « Raccourcis » : tuile fixe « Recharger » (`Home.tsx`, lien interne), suivie des
+  services cochés « raccourci » dans /admin. Migration `portal/0004` décoche Kfet et
+  Machines (les tuiles restent dans Services, l'onglet Machines aussi). `ServiceTile` ouvre
+  dans le même onglet une URL qui commence par « / ».
+- Signature « Usiné par Clio XLVI-77 KIN225 » : `.credit` dans `Layout.tsx`, en bas de
+  chaque page connectée (pas sur la connexion).
+- Corrigé : connecté, les pages Confidentialité et Mentions légales étaient écrasées sur
+  14 px (classe `.lg` en double avec la légende de Services) ; Legal utilise `.lgl`.
+
+Vérifié : build, 78 tests, captures mobile et ordi en mode mock. Reste à faire : pousser la
+branche, ouvrir la PR (cible `claude/deploiement`), appliquer `migrate` là où Kinapp tourne.
