@@ -430,3 +430,11 @@ sur iPhone (appli installée). Sur mobile l'accueil empile encore les infos épi
 « Prochain événement » et « Raccourcis » (`home-cols` en column-reverse) : à régler avec la
 réorganisation de l'accueil.
 Reste à faire : générer les clés VAPID sur la VM, liste des rôles publiants (Rézal).
+
+## Fam's libre dans le profil (2026-12-05)
+
+Le champ Fam's du Profil accepte tout texte imprimable de 20 caractères max (« XLVI-77 »,
+« 129μ16 », « 46 bis »), plus seulement un nombre. `custom_fams` passe à 20 (migration
+`accounts/0010`, renumérotée à la fusion : `0009` = réglage des notifications), contrôle côté serveur = pas de caractères de contrôle (`validate_field`),
+affichage échappé par React. Prom's reste un menu 2XX. Dans l'annuaire, le tri par fam's
+place les valeurs non numériques en fin de liste. Reste à faire : rien.
