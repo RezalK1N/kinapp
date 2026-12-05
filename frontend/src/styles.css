@@ -329,6 +329,8 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 
 /* --- Recharger (HelloAsso) --- */
 .rc-h { font-size: 15px; margin: 0 0 10px; }
+.rc-me { width: 100%; margin-bottom: 10px; }
+.rc-me { width: 100%; margin-bottom: 10px; }
 .rc-target { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .rc-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
 .rc-preset {
