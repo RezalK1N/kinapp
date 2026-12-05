@@ -303,5 +303,5 @@ Branche `claude/retouches-ui`, partie de `claude/deploiement` (PR #7).
 - Corrigé : connecté, les pages Confidentialité et Mentions légales étaient écrasées sur
   14 px (classe `.lg` en double avec la légende de Services) ; Legal utilise `.lgl`.
 
-Vérifié : build, 78 tests, captures mobile et ordi en mode mock. Reste à faire : pousser la
-branche, ouvrir la PR (cible `claude/deploiement`), appliquer `migrate` là où Kinapp tourne.
+Vérifié : build, 78 tests, captures mobile et ordi en mode mock. Branche poussée. Reste à faire :
+ouvrir la PR (cible `claude/deploiement`), appliquer `migrate` là où Kinapp tourne.
