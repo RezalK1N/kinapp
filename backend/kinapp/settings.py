@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     "kfet",
     "machines",
     "recharge",
+    "ecole",
 ]
 
 MIDDLEWARE = [
@@ -107,7 +108,10 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "media")))
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+# Cache mémoire par processus. Assez d'entrées pour l'EDT Lise de chaque PG (une par
+# identifiant, voir ecole/lise.py) en plus de l'annuaire, des stats Kfet, etc.
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+                      "OPTIONS": {"MAX_ENTRIES": 4677}}}
 # Durée de cache de l'annuaire (secondes) : niki n'est lu qu'une fois par période.
 KINAPP_DIRECTORY_TTL = env.int("KINAPP_DIRECTORY_TTL", default=460)
 
@@ -204,6 +208,23 @@ MACHINES = {
     "URL": env("MACHINES_URL", default=""),
     "TIMEOUT": env.float("MACHINES_TIMEOUT", default=3),
     "TTL": env.int("MACHINES_TTL", default=60),
+}
+
+# --- EDT de l'école : flux iCal public de Lise (ENSAM), lu en GET -----------------
+# Aucun mot de passe : le flux ne demande que l'identifiant Lise (2024-1234) saisi par le
+# PG dans son profil. Vide = cours désactivés. Voir ecole/lise.py.
+LISE = {
+    "ICAL_URL": env("LISE_ICAL_URL", default="https://lise.ensam.eu/ical_apprenant/{id}"),
+    "TIMEOUT": env.float("LISE_TIMEOUT", default=8),
+    # Lise relue au plus une fois par heure et par PG ; copie de secours gardée 7 jours.
+    "TTL": env.int("LISE_TTL", default=3600),
+    "STALE_TTL": env.int("LISE_STALE_TTL", default=7 * 86400),
+    "RETRY": env.int("LISE_RETRY", default=600),
+    "PAST_DAYS": env.int("LISE_PAST_DAYS", default=56),
+    "FUTURE_DAYS": env.int("LISE_FUTURE_DAYS", default=182),
+    # Si Lise écrit l'heure de Paris suivie d'un « Z » (UTC) par erreur : à vérifier sur
+    # un vrai flux (un cours de 8h doit s'afficher à 8h).
+    "Z_IS_LOCAL": env.bool("LISE_Z_IS_LOCAL", default=False),
 }
 
 # --- Recharge Kfet par HelloAsso, lancée depuis Kinapp -----------------------------

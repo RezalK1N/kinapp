@@ -1,0 +1,277 @@
+"""EDT de l'école : flux iCal public de Lise (portail scolaire de l'ENSAM).
+
+Trouvé dans le code de better-lise (appli open source de gadz, MIT) : Lise publie
+l'emploi du temps de chaque élève en iCal, sans connexion, à
+`https://lise.ensam.eu/ical_apprenant/<identifiant Lise>` (identifiant au format
+`2024-1234`). Kinapp n'a donc besoin d'AUCUN mot de passe Lise.
+
+LECTURE SEULE : un simple GET sur ce flux, jamais rien d'autre, et seulement pour
+l'identifiant que le PG connecté a saisi dans son profil.
+
+Règles :
+- L'identifiant Lise n'apparaît jamais dans les journaux : on écrit une empreinte
+  HMAC (clé = SECRET_KEY), pas un hash simple qu'on retrouverait en essayant les
+  10^8 identifiants possibles. Les erreurs de `requests` contiennent l'URL, donc
+  l'identifiant : on n'en journalise que le type.
+- Rien en base : les cours sont gardés en cache mémoire. Frais pendant `TTL`
+  (1 h), puis gardés `STALE_TTL` (7 j) comme copie de secours si Lise ne répond
+  plus. Après un échec, Lise n'est pas relue avant `RETRY` (10 min).
+- Lise injoignable, réponse ≠ 200, ou contenu qui n'est pas de l'iCal : on renvoie
+  la copie de secours (`stale = true`) ou `available = false`, jamais une erreur.
+
+Dépendance à surveiller : l'URL du flux et la forme de la description (lignes
+« - MODULES : », « - TYPE_ACTIVITE : », « - GROUPES : », « - INTERVENANTS : »,
+reprises de better-lise). Si elles changent, on garde au pire le titre brut.
+"""
+import hashlib
+import hmac
+import logging
+import re
+import threading
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+import requests
+from django.conf import settings
+from django.core.cache import cache
+from django.utils import timezone
+
+log = logging.getLogger(__name__)
+
+PARIS = ZoneInfo("Europe/Paris")
+LISE_ID_RE = re.compile(r"\d{4}-\d{4}")
+MAX_BYTES = 4_000_000
+
+TYPE_LABELS = {
+    "CM": "CM",
+    "ED_TD": "ED",  # à l'ENSAM on dit ED (enseignement dirigé)
+    "TD": "ED",
+    "TPS": "TP",
+    "TP": "TP",
+    "TRAVAIL_AUTONOME": "Travail autonome",
+    "PROJET": "Projet",
+    "EXAMEN": "Examen",
+}
+
+# Famille de cours, pour la couleur dans l'agenda (CM jaune orangé, ED violet…).
+TYPE_CLASSES = {"CM": "cm", "ED_TD": "ed", "TD": "ed", "TPS": "tp", "TP": "tp", "EXAMEN": "exam"}
+
+_locks: dict[str, threading.Lock] = {}
+_locks_guard = threading.Lock()
+
+
+def valid_id(value: str) -> bool:
+    return bool(LISE_ID_RE.fullmatch(value or ""))
+
+
+def fingerprint(lise_id: str) -> str:
+    """Empreinte non réversible de l'identifiant, pour les clés de cache et les journaux."""
+    key = settings.SECRET_KEY.encode()
+    return hmac.new(key, f"lise:{lise_id}".encode(), hashlib.sha256).hexdigest()[:16]
+
+
+# --- Lecture de l'iCal --------------------------------------------------------------
+
+def _unfold(text: str) -> list[str]:
+    """Lignes logiques : une ligne qui commence par une espace continue la précédente."""
+    return re.sub(r"\r?\n[ \t]", "", text).splitlines()
+
+
+def _unescape(value: str) -> str:
+    return re.sub(r"\\(.)", lambda m: "\n" if m[1] in "nN" else m[1], value)
+
+
+def _when(value: str, params: dict) -> datetime:
+    value = value.strip()
+    if re.fullmatch(r"\d{8}", value):  # journée entière
+        return datetime.strptime(value, "%Y%m%d").replace(tzinfo=PARIS)
+    m = re.fullmatch(r"(\d{8}T\d{4})(\d{2})?(Z?)", value)
+    if not m:
+        raise ValueError("date iCal illisible")
+    naive = datetime.strptime(m[1] + (m[2] or "00"), "%Y%m%dT%H%M%S")
+    if m[3] and not settings.LISE["Z_IS_LOCAL"]:
+        return naive.replace(tzinfo=dt_timezone.utc)
+    tzid = (params.get("TZID") or "").strip('"')
+    try:
+        tz = ZoneInfo(tzid) if tzid else PARIS
+    except (ZoneInfoNotFoundError, ValueError):
+        tz = PARIS  # TZID Windows (« Romance Standard Time ») ou inconnu : l'école est à Paris
+    return naive.replace(tzinfo=tz)
+
+
+def _field(description: str, name: str) -> str:
+    m = re.search(rf"^\s*-?\s*{name}\s*:\s*(.+?)\s*$", description, re.MULTILINE | re.IGNORECASE)
+    return m[1].strip() if m else ""
+
+
+def _clean(value: str) -> str:
+    return " ".join(value.replace("_", " ").split())
+
+
+def _sentence(value: str) -> str:
+    """« MECANIQUE DES FLUIDES » -> « Mecanique des fluides » (codes Lise tout en capitales)."""
+    return value[:1] + value[1:].lower() if value.isupper() else value
+
+
+def _event(props: dict) -> dict | None:
+    if "DTSTART" not in props:
+        return None
+    if props.get("STATUS", ("",))[0].strip().upper() == "CANCELLED":
+        return None
+    start = _when(*props["DTSTART"])
+    end = _when(*props["DTEND"]) if "DTEND" in props else None
+    if end and end < start:
+        end = None
+    summary = _clean(_unescape(props.get("SUMMARY", ("",))[0]))
+    raw = _unescape(props.get("DESCRIPTION", ("",))[0])
+    module = _sentence(_clean(_field(raw, "MODULES")))
+    kind_code = _field(raw, "TYPE_ACTIVITE").upper()
+    if not kind_code:  # sinon on tente le début du titre (« CM Mécanique »)
+        m = re.match(r"(CM|ED|TD|TPS?|EXAMEN)\b", summary.upper())
+        kind_code = {"ED": "ED_TD"}.get(m[1], m[1]) if m else ""
+    kind = TYPE_LABELS.get(kind_code, _clean(kind_code).capitalize())
+    group = _clean(_field(raw, "GROUPES"))
+    teacher = _clean(_field(raw, "INTERVENANTS"))
+    if module or kind or group or teacher:
+        parts = [kind, f"Groupe {group}" if group else "", teacher]
+        if module and summary and summary.lower() != module.lower():
+            parts.insert(0, summary)
+        description = " · ".join(p for p in parts if p)
+    else:
+        description = " ".join(raw.split())[:460]
+    uid = _unescape(props.get("UID", ("",))[0]).strip()
+    ident = hashlib.sha256(f"{uid}|{start.isoformat()}|{summary}".encode()).hexdigest()[:16]
+    return {
+        "id": f"lise-{ident}",
+        "source": "ecole",
+        "title": module or summary or "Cours",
+        "description": description,
+        "location": _clean(_unescape(props.get("LOCATION", ("",))[0])),
+        "start": start.isoformat(),
+        "end": end.isoformat() if end else None,
+        "kind": kind,
+        "kind_class": TYPE_CLASSES.get(kind_code, "autre"),
+        "author": None,
+        "can_edit": False,
+    }
+
+
+def parse(text: str) -> list[dict]:
+    """Cours du flux, triés. Lève ValueError si ce n'est pas un calendrier iCal."""
+    if "BEGIN:VCALENDAR" not in text[:2000].upper():
+        raise ValueError("pas un calendrier iCal")
+    events, current = [], None
+    for line in _unfold(text):
+        upper = line.strip().upper()
+        if upper == "BEGIN:VEVENT":
+            current = {}
+        elif upper == "END:VEVENT":
+            if current is not None:
+                try:
+                    ev = _event(current)
+                except ValueError:
+                    ev = None  # un cours illisible ne casse pas tout l'EDT
+                if ev:
+                    events.append(ev)
+            current = None
+        elif current is not None:
+            head, sep, value = line.partition(":")
+            if not sep:
+                continue
+            name, *params = head.split(";")
+            current[name.strip().upper()] = (
+                value,
+                {k.strip().upper(): v for k, _, v in (p.partition("=") for p in params)},
+            )
+    events.sort(key=lambda e: e["start"])
+    return events
+
+
+# --- Récupération avec cache -------------------------------------------------------
+
+def _fetch(lise_id: str) -> list[dict]:
+    conf = settings.LISE
+    r = requests.get(
+        conf["ICAL_URL"].format(id=lise_id),
+        timeout=conf["TIMEOUT"],
+        allow_redirects=False,
+        headers={"User-Agent": "Kinapp (lecture seule)", "Accept": "text/calendar"},
+    )
+    if r.status_code != 200:
+        raise ValueError(f"HTTP {r.status_code}")
+    if len(r.content) > MAX_BYTES:
+        raise ValueError("réponse trop lourde")
+    charset = r.encoding if "charset" in r.headers.get("Content-Type", "").lower() else "utf-8"
+    events = parse(r.content.decode(charset or "utf-8", errors="replace"))
+    # On ne garde qu'une fenêtre autour d'aujourd'hui, pour borner la mémoire.
+    now = timezone.now()
+    lo, hi = now - timedelta(days=conf["PAST_DAYS"]), now + timedelta(days=conf["FUTURE_DAYS"])
+    return [e for e in events if overlaps(e, lo, hi)]
+
+
+def overlaps(ev: dict, lo: datetime, hi: datetime) -> bool:
+    """Le cours chevauche [lo, hi[ (comparaison en instants : UTC ou heure de Paris)."""
+    start = datetime.fromisoformat(ev["start"])
+    end = datetime.fromisoformat(ev["end"]) if ev["end"] else start
+    return start < hi and end >= lo
+
+
+def _lock(key: str) -> threading.Lock:
+    with _locks_guard:
+        return _locks.setdefault(key, threading.Lock())
+
+
+def _result(entry: dict | None, stale: bool, reason: str | None = None) -> dict:
+    if entry is None:
+        return {"available": False, "reason": reason, "stale": False, "updated_at": None, "events": []}
+    return {
+        "available": True,
+        "reason": reason if stale else None,
+        "stale": stale,
+        "updated_at": entry["fetched_at"],
+        "events": entry["events"],
+    }
+
+
+def get_events(lise_id: str) -> dict:
+    """Cours de l'identifiant Lise : `available`, `reason`, `stale`, `updated_at`, `events`."""
+    conf = settings.LISE
+    if not conf["ICAL_URL"]:
+        return _result(None, False, "not_configured")
+    fp = fingerprint(lise_id)
+    key, fail_key = f"lise:{fp}", f"lise:fail:{fp}"
+
+    def fresh(entry):
+        return entry and timezone.now() - datetime.fromisoformat(entry["fetched_at"]) < timedelta(seconds=conf["TTL"])
+
+    entry = cache.get(key)
+    if fresh(entry):
+        return _result(entry, False)
+    if cache.get(fail_key):
+        return _result(entry, True, "unreachable")
+    # Un seul appel à Lise à la fois par identifiant.
+    with _lock(key):
+        entry = cache.get(key)
+        if fresh(entry):
+            return _result(entry, False)
+        try:
+            events = _fetch(lise_id)
+        except (requests.RequestException, ValueError, UnicodeError, LookupError) as e:
+            # Le message des erreurs de requests contient l'URL, donc l'identifiant.
+            plain = type(e) is ValueError
+            detail = str(e) if plain else type(e).__name__
+            log.warning("EDT Lise illisible (empreinte %s) : %s", fp, detail)
+            cache.set(fail_key, 1, conf["RETRY"])
+            return _result(entry, True, "unreachable")
+        entry = {"fetched_at": timezone.now().isoformat(), "events": events}
+        cache.set(key, entry, conf["STALE_TTL"])
+        cache.delete(fail_key)
+        return _result(entry, False)
+
+
+def forget(lise_id: str) -> None:
+    """Efface du cache l'EDT d'un identifiant (changé ou profil supprimé)."""
+    if lise_id:
+        fp = fingerprint(lise_id)
+        cache.delete_many([f"lise:{fp}", f"lise:fail:{fp}"])

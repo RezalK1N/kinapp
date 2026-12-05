@@ -28,6 +28,9 @@ class Profile(models.Model):
     kfet_proms = models.CharField("prom's Kfet", max_length=20, blank=True)
     custom_fams = models.CharField("fam's saisie", max_length=3, blank=True)
     custom_proms = models.CharField("prom's saisie", max_length=3, blank=True)
+    # Identifiant Lise (école), saisi par le PG pour voir ses cours dans l'agenda. Jamais
+    # de mot de passe : le flux iCal de Lise n'en demande pas. Visible par lui seul.
+    lise_id = models.CharField("identifiant Lise", max_length=9, blank=True)
     # Règles d'usage acceptées (version et date), mémorisé dans Kinapp seulement.
     terms_version = models.CharField("règles d'usage acceptées (version)", max_length=20, blank=True)
     terms_accepted_at = models.DateTimeField("règles d'usage acceptées le", null=True, blank=True)

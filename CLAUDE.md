@@ -20,13 +20,16 @@ partout (`kfet/linking.py`, `kfet/views.py`).
 ## Agenda (vue semaine, 2026-12-04)
 
 L'onglet Agenda est une grille semaine façon agenda scolaire (`frontend/src/pages/Agenda.tsx`,
-placement dans `frontend/src/agenda.ts`, styles `.wk*` dans `styles.css`) : 7 colonnes,
+placement dans `frontend/src/agenda.ts`, styles `.wk*` dans `styles.css`) : lundi à vendredi,
+plus samedi et/ou dimanche seulement s'il y a un événement ou un cours ce jour-là (Rézal, 2026-12-05),
 8h à 23h (`DAY_START`/`DAY_END`), bandeau gris un bloc de 2 h sur deux, trait fin à chaque
 heure, ligne rouge « maintenant », clic sur un créneau = détail sous la grille.
 Hauteur d'une heure : 30 px mobile, 36 px ≥ 560 px, 44 px ≥ 900 px.
 Règles de placement : sans fin = 1 h ; coupé à 8h/23h (bord pointillé) ; un événement
 entièrement hors plage reste visible au bord, le jour où il commence seulement ;
 chevauchements côte à côte.
+
+Cours Lise du PG ajoutés par-dessus, voir plus bas.
 
 API : `GET /api/events?from=&to=` renvoie les événements qui **chevauchent** la période
 (une soirée commencée la veille compte). Filtre `?source=`.
@@ -37,15 +40,28 @@ Modèle `content.Event` prêt pour plusieurs sources : `source` (`kinapp` par d�
 (403, `can_edit = false`) : il appartient à sa synchro. Couleurs : rouge = rez,
 bleu ardoise `#2e6f8e` = école, légende affichée dès que deux sources sont présentes.
 
-### Chantier futur : planning de l'école
+### Cours de l'école (Lise), 2026-12-05
 
-But : fusionner planning scolaire et extrascolaire dans la même grille. À faire :
-1. Trouver l'API de l'école (format, auth, planning par PG ou par groupe/prom's ?).
-2. Une commande `sync_ecole` (cron) qui fait `update_or_create(source="ecole",
-   external_id=…)` et supprime ce qui a disparu côté école sur la période synchronisée.
-3. Si le planning dépend du PG (groupe de TD…), ajouter un lien événement ↔ public
-   (groupe ou utilisateur) et filtrer `GET /api/events` selon l'utilisateur connecté.
-4. Secrets de l'API école dans `.env` uniquement.
+Détail, risques et vérifications : `docs/edt-lise.md`. Branche `claude/project-thread-tdot6e`.
+- Source (trouvée dans better-lise, appli open source de gadz) : flux iCal **public**
+  `https://lise.ensam.eu/ical_apprenant/<identifiant Lise>` (format `2024-1234`). Aucun mot de
+  passe Lise, jamais demandé ni stocké.
+- Le PG saisit son identifiant une fois dans Profil (`Profile.lise_id`, migration
+  `accounts/0008`, `PATCH /api/me`, masqué dans l'admin). `GET /api/edt?from=&to=` lit le flux
+  de SON identifiant seulement (`backend/ecole/lise.py`, app `ecole`) : cache mémoire 1 h,
+  copie de secours 7 j, pas de nouvel essai 10 min après un échec, toujours 200
+  (`reason` = `no_id` / `not_configured` / `unreachable`, `stale`). Rien en base, cours hors
+  de `content.Event`. Identifiant jamais dans les logs (empreinte HMAC).
+- Front : l'Agenda fusionne événements de la rez et cours (case « Afficher mes cours (Lise) »).
+  Couleurs : CM jaune orangé `--ev-cm`, ED violet `--ev-ed`, autres cours `--ev-ecole`
+  (`:root` de `styles.css`) ; **codes définitifs à recevoir de Rézal**. Titre = module
+  (`- MODULES :`), type lu dans `- TYPE_ACTIVITE :` (`ED_TD` affiché « ED »).
+- Réglages `LISE_*` (`LISE_ICAL_URL`, vide = désactivé ; `LISE_Z_IS_LOCAL` si décalage horaire).
+  Cache LocMem passé à 4677 entrées.
+
+Reste à faire : tester avec un vrai identifiant (https, fuseau des dates, profondeur du flux),
+ouvrir la VM vers `lise.ensam.eu:443`, mettre les codes couleur de Rézal, faire valider par le
+bureau l'usage du flux (conditions de l'école). Idée : menus du RU comme better-lise.
 
 ## Onglet C'vis (2026-12-04)
 

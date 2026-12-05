@@ -64,7 +64,7 @@ export default function Publish() {
             <div><span className="chip">événement</span> {e.title} <span className="muted small">{fmtDay(e.start)} {fmtTime(e.start)}</span></div>
             <div className="mine-actions">
               <button className="link" onClick={() => startEdit("event", e)}>modifier</button>
-              <button className="link danger" onClick={() => remove("event", e.id)}>supprimer</button>
+              <button className="link danger" onClick={() => remove("event", e.id as number)}>supprimer</button>
             </div>
           </div>
         ))}

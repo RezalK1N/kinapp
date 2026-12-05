@@ -19,6 +19,8 @@ export type Me = {
   niki_proms: string;
   proms_choices: string[];
   kgibs: string;
+  /** Identifiant Lise (école), « 2024-1234 », vide si non saisi. */
+  lise_id: string;
   terms_accepted: boolean;
 };
 
@@ -49,8 +51,9 @@ export type News = {
 };
 
 export type EventItem = {
-  id: number;
-  /** « kinapp » (publié ici) ; plus tard « ecole » (planning importé de l'école). */
+  /** Nombre pour un événement Kinapp, « lise-… » pour un cours de l'école. */
+  id: number | string;
+  /** « kinapp » (publié ici) ou « ecole » (cours lu sur Lise). */
   source: "kinapp" | "ecole" | string;
   title: string;
   description: string;
@@ -59,6 +62,21 @@ export type EventItem = {
   end: string | null;
   author: Author;
   can_edit: boolean;
+  /** Cours de l'école : type lisible (« CM », « TD »…) et famille pour la couleur. */
+  kind?: string;
+  kind_class?: "cm" | "ed" | "tp" | "exam" | "autre";
+};
+
+/** Cours Lise du PG connecté pour une période (GET /api/edt). */
+export type Edt = {
+  available: boolean;
+  reason: "no_id" | "not_configured" | "unreachable" | null;
+  /** Lise ne répond pas : dernière copie connue (`updated_at`). */
+  stale: boolean;
+  updated_at: string | null;
+  /** Le flux contient au moins un cours (sinon l'identifiant est sans doute faux). */
+  has_courses: boolean;
+  events: EventItem[];
 };
 
 export type Service = {
