@@ -14,7 +14,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH=/venv/bin:$PATH \
     DJANGO_DEBUG=false MEDIA_ROOT=/data/media STATIC_ROOT=/app/staticfiles
 WORKDIR /app
 RUN useradd --uid 4677 --no-create-home --shell /usr/sbin/nologin kinapp \
-    && mkdir -p /data/media && chown kinapp:kinapp /data/media
+    && mkdir -p /data/media /data/photos && chown kinapp:kinapp /data/media /data/photos
 COPY --from=deps /venv /venv
 COPY . .
 # Fichiers statiques de l'admin, figés dans l'image (servis par whitenoise).

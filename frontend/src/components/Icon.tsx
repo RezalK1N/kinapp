@@ -18,6 +18,7 @@ const PATHS: Record<string, string> = {
   card: "M3 6h18v12H3zM3 10h18M7 15h4",
   pin: "M9 4h6l-1 6 3 3H7l3-3zM12 13v7",
   bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0",
+  photo: "M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
   info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h.01",
 };
 

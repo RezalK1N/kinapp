@@ -1,6 +1,8 @@
 """Tâches périodiques de Kinapp, lancées par le service « jobs » du compose.
 
 - toutes les heures : stats générales de la Kfet (kfet_stats) ;
+- toutes les heures : dossiers photos du NAS (photos_index) si le NAS est branché, ou dans la
+  minute après le bouton « Actualiser maintenant » de l'admin ;
 - une fois par jour : purge des profils Kinapp sans connexion (purge_profils).
 Une tâche qui échoue est journalisée et retentée au tour suivant, sans arrêter la boucle.
 """
@@ -20,7 +22,7 @@ from django.core.management import call_command  # noqa: E402
 
 log = logging.getLogger("kinapp.jobs")
 HOUR = 3600
-JOBS = [("kfet_stats", HOUR), ("purge_profils", 24 * HOUR)]
+JOBS = [("kfet_stats", HOUR), ("photos_index", HOUR), ("purge_profils", 24 * HOUR)]
 last: dict[str, float] = {}
 
 
@@ -30,6 +32,11 @@ def run(name):
 
         if not db.enabled():
             return  # Kfet non branchée (KFET_DATABASE_URL vide)
+    if name == "photos_index":
+        from photos import nas
+
+        if not nas.configured():
+            return  # NAS non branché (NAS_PHOTOS_* vides)
     try:
         call_command(name)
         log.info("%s terminé", name)
@@ -37,11 +44,22 @@ def run(name):
         log.exception("%s a échoué", name)
 
 
+def _photos_refresh_requested() -> bool:
+    try:
+        from photos import index
+
+        return index.refresh_requested(clear=True)
+    except Exception:
+        return False
+
+
 if __name__ == "__main__":
     log.info("tâches périodiques : %s", ", ".join(n for n, _ in JOBS))
     while True:
         now = time.monotonic()
         for name, every in JOBS:
+            if name == "photos_index" and _photos_refresh_requested():
+                last[name] = -every  # bouton « Actualiser maintenant » de l'admin
             if now - last.get(name, -every) >= every:
                 last[name] = now
                 run(name)

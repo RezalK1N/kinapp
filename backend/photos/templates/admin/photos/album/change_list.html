@@ -1,0 +1,13 @@
+{% extends "admin/change_list.html" %}
+{% block object-tools-items %}
+  <li>
+    <form method="post" action="{% url 'admin:photos_album_refresh' %}" style="display:inline">{% csrf_token %}
+      <button type="submit" class="button" style="padding:6px 12px;cursor:pointer">Actualiser maintenant</button>
+    </form>
+  </li>
+  {{ block.super }}
+{% endblock %}
+{% block content_title %}
+  {{ block.super }}
+  <p style="margin:4px 0 12px;color:var(--body-quiet-color)">{{ photos_refresh_status }}</p>
+{% endblock %}

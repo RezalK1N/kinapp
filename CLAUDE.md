@@ -438,3 +438,31 @@ Le champ Fam's du Profil accepte tout texte imprimable de 20 caractères max («
 `accounts/0010`, renumérotée à la fusion : `0009` = réglage des notifications), contrôle côté serveur = pas de caractères de contrôle (`validate_field`),
 affichage échappé par React. Prom's reste un menu 2XX. Dans l'annuaire, le tri par fam's
 place les valeurs non numériques en fin de liste. Reste à faire : rien.
+
+## Onglet Photos (NAS Synology), 2026-12-06
+
+Étude de faisabilité (Claude Doc « Galerie photos du NAS ») puis code, branche
+`claude/project-thread-heg5n4`. Détail et mise en place : `docs/photos.md`.
+- NAS : Synology RS2416+, DSM 7.2.2. **Pas de Synology Photos** : un dossier d'équipe
+  Synology Drive par groupe LDAP (`/volume1/drive <groupe>`). Les photos sont dans
+  `drive photss` (190 Go, ~19 500 jpg, albums = dossiers sous `Prom'ss/`, `Drive 225/`,
+  `Team/`). À ne pas publier : `#recycle`, `Transfert Drive 225` (archives brutes).
+  Le service d'accueil des utilisateurs n'est pas activé (pas de clé SSH possible) et
+  Rézal n'administre pas le NAS : on n'y change rien.
+- App `backend/photos` : `Album` (dossier, caché par défaut, publié dans /admin), `Photo`
+  (index, `hidden`), `RemovalRequest`. `nas.py` = client File Station (Auth, List,
+  Download seulement ; empreinte du certificat `NAS_PHOTOS_FINGERPRINT`). `index.py` +
+  commande `photos_index` (`--list` = test sans écriture) dans `jobs` chaque heure, ou dans la
+  minute après le bouton « Actualiser maintenant » de l'admin Albums (fichier `.actualiser` du cache).
+  Miniatures WebP 400/1600 px sans EXIF dans `PHOTOS_CACHE_DIR` (`/data/photos`, disque à
+  part via `PHOTOS_CACHE_HOST`), servies par Caddy après contrôle Django (`X-Accel-Redirect`).
+- Front : onglet Photos (nav après Agenda), `pages/Photos.tsx` : albums, grille par pages de
+  60 au défilement, vue en grand (balayage, flèches), télécharger l'original (limité par
+  jour), « Demander le retrait » (masquée tout de suite). Styles `.ph-*`.
+- RGPD : Confidentialité, registre et règles d'usage complétés (photos) ;
+  `KINAPP_TERMS_VERSION` passé à `2026-12-photos` (tout le monde réaccepte).
+
+Reste à faire : compte NAS `kinapp-photos` en lecture seule (gestionnaire du NAS), 2e disque
+de 20 Go sur la VM 146, `.env` de la VM (`NAS_PHOTOS_*`, `PHOTOS_CACHE_HOST`), test
+`photos_index --list` depuis la VM (vérifier que Download accepte le POST), choix des
+albums, première passe de nuit, bureau : relire le volet droit à l'image.

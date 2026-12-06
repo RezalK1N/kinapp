@@ -290,3 +290,13 @@ export type RechargeConfig = {
   payer: { firstName?: string; lastName?: string; email?: string };
   recent: RechargeItem[];
 };
+
+export type PhotoAlbum = { id: number; title: string; date: string | null; count: number; cover: string | null };
+export type PhotoAlbums = { available: boolean; albums: PhotoAlbum[]; originals: boolean };
+export type PhotoItem = { id: number; w: number; h: number; name: string; taken_at: string | null; thumb: string; large: string };
+export type PhotoAlbumPage = {
+  album: { id: number; title: string; date: string | null };
+  total: number;
+  photos: PhotoItem[];
+  next: number | null;
+};
