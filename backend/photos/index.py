@@ -3,6 +3,7 @@
 Lancé par `manage.py photos_index` (toutes les heures dans le service jobs). Lecture seule
 sur le NAS : List pour les dossiers, Download pour lire chaque nouvelle photo une fois.
 """
+import fcntl
 import logging
 import tempfile
 from pathlib import Path, PurePosixPath
@@ -87,11 +88,11 @@ def scan(nas: Client, album: Album) -> list[int]:
     for e in walk(nas, album.path):
         seen.add(e.path)
         p = known.get(e.path)
+        new = False
         if p is None:
-            p = Photo.objects.filter(path=e.path).first()  # déplacée depuis un autre album
-            if p is None:
-                p = Photo(path=e.path)
-        changed = p.pk is None or p.size != e.size or p.mtime != e.mtime
+            # Déplacée depuis un autre album, ou nouvelle.
+            p, new = Photo.objects.get_or_create(path=e.path, defaults={"album": album, "name": e.name})
+        changed = new or p.size != e.size or p.mtime != e.mtime
         p.album, p.name, p.size, p.mtime, p.missing = album, e.name, e.size, e.mtime, False
         if changed:
             p.ready = p.failed = False
@@ -136,9 +137,26 @@ def run(only_visible: bool = True, limit: int | None = None, log_fn=log.info) ->
     """Une passe complète. Les albums cachés sont recensés mais pas traités (pas de
     miniatures tant qu'ils ne sont pas publiés), sauf only_visible=False."""
     limit = settings.PHOTOS["MAX_PER_RUN"] if limit is None else limit
-    stats = {"albums_new": 0, "done": 0, "failed": 0}
+    stats = {"albums_new": 0, "done": 0, "failed": 0, "skipped": False}
     cache = images.cache_dir()
     cache.mkdir(parents=True, exist_ok=True)
+    # Une seule passe à la fois (service jobs, commande lancée à la main…) : deux passes en
+    # parallèle créaient la même photo deux fois (IntegrityError sur path).
+    lock = open(cache / ".index.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        log_fn("Une autre passe est en cours : rien à faire.")
+        stats["skipped"] = True
+        return stats
+    try:
+        return _run(only_visible, limit, stats, cache, log_fn)
+    finally:
+        lock.close()
+
+
+def _run(only_visible, limit, stats, cache, log_fn):
     with Client() as nas, tempfile.TemporaryDirectory(dir=cache) as tmp:
         stats["albums_new"] = discover(nas)
         albums = Album.objects.all()
