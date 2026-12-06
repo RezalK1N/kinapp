@@ -30,12 +30,14 @@ case "${1:-serve}" in
         wait_db
         if [ "${KINAPP_MIGRATE_ON_START:-0}" = "1" ]; then
             python manage.py migrate --noinput
+            python manage.py createcachetable
         fi
         exec gunicorn -c docker/gunicorn.conf.py kinapp.wsgi
         ;;
     migrate)
         wait_db
         python manage.py migrate --noinput
+        python manage.py createcachetable  # compteurs partagés (limites), sans effet si la table existe
         echo "Migrations à jour."
         ;;
     jobs)

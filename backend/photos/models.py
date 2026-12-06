@@ -82,3 +82,22 @@ class RemovalRequest(models.Model):
 
     def __str__(self):
         return f"Retrait de {self.photo}"
+
+
+class QuotaAlert(models.Model):
+    """Un PG a dépassé une limite du jour (compte volé qui aspire les photos ?)."""
+
+    KINDS = [("thumb", "miniatures"), ("large", "photos en grand"), ("original", "originaux")]
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, verbose_name="compte")
+    day = models.DateField("jour")
+    kind = models.CharField("limite", max_length=10, choices=KINDS)
+    created_at = models.DateTimeField("bloqué à", auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        unique_together = [("user", "day", "kind")]
+        verbose_name = "alerte de limite"
+        verbose_name_plural = "alertes de limite"
+
+    def __str__(self):
+        return f"{self.user} : {self.get_kind_display()} ({self.day})"

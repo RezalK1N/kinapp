@@ -6,7 +6,7 @@ from django.utils.html import format_html
 
 from . import index, nas
 from .index import refresh_counts
-from .models import Album, Photo, RemovalRequest
+from .models import Album, Photo, QuotaAlert, RemovalRequest
 
 
 @admin.register(Album)
@@ -115,3 +115,16 @@ class RemovalRequestAdmin(admin.ModelAdmin):
         qs.update(status=RemovalRequest.REFUSED, handled_at=now)
         refresh_counts()
         self.message_user(request, "Photo remise en ligne.", messages.WARNING)
+
+
+@admin.register(QuotaAlert)
+class QuotaAlertAdmin(admin.ModelAdmin):
+    """Comptes qui ont atteint une limite du jour : un PG normal n'y arrive pas. Si ce
+    n'est pas lui, son mot de passe niki est sans doute connu de quelqu'un d'autre."""
+
+    list_display = ("created_at", "user", "kind", "day")
+    list_filter = ("kind",)
+    readonly_fields = ("user", "day", "kind", "created_at")
+
+    def has_add_permission(self, request):
+        return False

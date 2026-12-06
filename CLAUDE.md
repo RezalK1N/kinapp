@@ -459,10 +459,17 @@ place les valeurs non numériques en fin de liste. Reste à faire : rien.
 - Front : onglet Photos (nav après Agenda), `pages/Photos.tsx` : albums, grille par pages de
   60 au défilement, vue en grand (balayage, flèches), télécharger l'original (limité par
   jour), « Demander le retrait » (masquée tout de suite). Styles `.ph-*`.
+- Sécurité (compte volé) : limites par PG et par jour (8000 miniatures, 1500 en grand, 50
+  originaux ; admins exemptés), dépassement = 429 + `QuotaAlert` dans l'admin. Connexion :
+  verrou par identifiant après `KINAPP_LOGIN_MAX_FAILURES` (10) échecs pendant
+  `KINAPP_LOGIN_LOCK_MINUTES` (15), en plus de la limite par IP. Compteurs dans le cache
+  `shared` (DatabaseCache, table `kinapp_cache`, `createcachetable` lancé par `entrypoint.sh
+  migrate`).
 - RGPD : Confidentialité, registre et règles d'usage complétés (photos) ;
   `KINAPP_TERMS_VERSION` passé à `2026-12-photos` (tout le monde réaccepte).
 
-Reste à faire : compte NAS `kinapp-photos` en lecture seule (gestionnaire du NAS), 2e disque
-de 20 Go sur la VM 146, `.env` de la VM (`NAS_PHOTOS_*`, `PHOTOS_CACHE_HOST`), test
-`photos_index --list` depuis la VM (vérifier que Download accepte le POST), choix des
-albums, première passe de nuit, bureau : relire le volet droit à l'image.
+En prod depuis le 2026-12-06 (compte NAS, 2e disque `/srv/kinapp-photos`, `.env` faits ;
+connexion et Download en POST vérifiés ; 31 albums trouvés, « P2 Blackout » publié pour le
+test : 365 photos, ~180 Ko par photo, ~0,5 s par photo). Reste à faire : droits Photos dans
+l'admin pour les comptes admin (is_staff sans permissions), choix des albums par Rézal,
+bureau : relire le volet droit à l'image.

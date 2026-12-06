@@ -4,10 +4,8 @@ depuis le NAS, à la demande et avec une limite par jour."""
 from urllib.parse import quote
 
 from django.conf import settings
-from django.core.cache import cache
 from django.http import FileResponse, HttpResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
@@ -15,7 +13,7 @@ from rest_framework.response import Response
 from accounts.models import Profile
 from accounts.views import terms_accepted
 
-from . import images, nas
+from . import images, nas, quota
 from .models import Album, Photo, RemovalRequest
 
 SIZES = {"thumb", "large"}
@@ -86,6 +84,8 @@ def image(request, pk, size):
     if r := _forbidden(request):
         return r
     p = _visible_photo(pk, request)
+    if not quota.take(request.user, size):
+        return Response({"detail": "Limite de photos du jour atteinte. Réessaie demain."}, status=429)
     path = images.file_path(p.pk, size)
     headers = {"Cache-Control": "private, max-age=604800"}
     if settings.PHOTOS["ACCEL"]:
@@ -107,11 +107,8 @@ def original(request, pk):
     if limit <= 0 or not nas.configured():
         return Response({"detail": "Téléchargement des originaux désactivé."}, status=404)
     p = _visible_photo(pk)
-    key = f"photos:orig:{request.user.pk}:{timezone.localdate().isoformat()}"
-    n = cache.get(key, 0)
-    if n >= limit:
+    if not quota.take(request.user, "original"):
         return Response({"detail": f"Limite de {limit} originaux par jour atteinte."}, status=429)
-    cache.set(key, n + 1, 86400)
     client = nas.Client()
 
     def stream():
@@ -125,7 +122,7 @@ def original(request, pk):
         gen = stream()
         first = next(gen)  # échoue ici (et proprement) si le NAS ne répond pas
     except (nas.NasError, StopIteration):
-        cache.set(key, n, 86400)
+        quota.give_back(request.user, "original")
         return Response({"detail": "Original indisponible (NAS injoignable)."}, status=503)
 
     def chain():

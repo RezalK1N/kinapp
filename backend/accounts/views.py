@@ -1,4 +1,8 @@
+import hashlib
+
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
+from django.core.cache import caches
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework.authentication import SessionAuthentication
 from rest_framework import status
@@ -86,9 +90,11 @@ def csrf(request):
 
 
 class LoginThrottle(AnonRateThrottle):
-    """Limite les tentatives de connexion par IP (KINAPP_LOGIN_RATE)."""
+    """Limite les tentatives de connexion par IP (KINAPP_LOGIN_RATE), compteur partagé
+    entre les processus."""
 
     scope = "login"
+    cache = caches["shared"]
 
     def get_cache_key(self, request, view):
         return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
@@ -101,6 +107,13 @@ def login_view(request):
     enforce_csrf(request)
     username = (request.data.get("username") or "").strip()
     password = request.data.get("password") or ""
+    fails_key = "login-fail:" + hashlib.sha256(username.lower().encode()).hexdigest()[:32]
+    shared = caches["shared"]
+    if shared.get(fails_key, 0) >= settings.KINAPP_LOGIN_MAX_FAILURES:
+        return Response(
+            {"detail": f"Trop d'essais ratés pour ce compte. Réessaie dans {settings.KINAPP_LOGIN_LOCK_MINUTES} minutes."},
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
     try:
         user = authenticate(request, username=username, password=password)
     except Exception:
@@ -109,7 +122,11 @@ def login_view(request):
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
     if user is None:
+        if username:
+            # Chaque échec relance les 15 minutes : le verrou dure tant que les essais continuent.
+            shared.set(fails_key, shared.get(fails_key, 0) + 1, settings.KINAPP_LOGIN_LOCK_MINUTES * 60)
         return Response({"detail": "Identifiant ou mot de passe incorrect."}, status=status.HTTP_400_BAD_REQUEST)
+    shared.delete(fails_key)
     login(request, user)
     _refresh_from_kfet(user)
     return Response(serialize_me(user))

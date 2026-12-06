@@ -21,8 +21,12 @@ Kinapp ne crée, ne déplace et n'efface rien sur le NAS.
      n'est jamais gardé. Au plus `PHOTOS_MAX_PER_RUN` (1500) photos par passe.
 - API (connexion + règles d'usage acceptées) : `GET /api/photos/albums`,
   `GET /api/photos/albums/<id>?offset=` (pages de 60), `GET /api/photos/<id>/thumb|large`,
-  `GET /api/photos/<id>/original` (relayé du NAS, `PHOTOS_ORIGINALS_PER_DAY` par PG et par
-  jour, approximatif car compté par processus), `POST /api/photos/<id>/retrait`.
+  `GET /api/photos/<id>/original` (relayé du NAS), `POST /api/photos/<id>/retrait`.
+- Limites par PG et par jour, contre l'aspiration avec un compte volé :
+  `PHOTOS_THUMBS_PER_DAY` (8000), `PHOTOS_LARGE_PER_DAY` (1500), `PHOTOS_ORIGINALS_PER_DAY`
+  (50). Au-delà : 429 jusqu'au lendemain et une ligne dans l'admin *Alertes de limite*. Les
+  admins n'ont pas de limite. Compteurs dans le cache partagé (table `kinapp_cache`, créée par
+  `createcachetable` dans le service migrate), donc valables pour tous les processus.
 - En prod, Django contrôle la session puis répond `X-Accel-Redirect` : Caddy envoie le
   fichier du cache (`frontend/Caddyfile`). Le cache n'est jamais servi sans ce contrôle.
 - Retrait : « Demander le retrait » masque la photo tout de suite. Admin Django →
