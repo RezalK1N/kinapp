@@ -164,7 +164,7 @@ function Viewer({ photos, index, originals, onIndex, onClose, onRemoved }: {
   };
 
   return (
-    <div className="ph-viewer" role="dialog" aria-modal="true" aria-label={p.name}
+    <div className="ph-viewer" role="dialog" aria-modal="true" aria-label={p.name} data-swipe="local"
       onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
       onTouchEnd={(e) => {
         if (touch.current === null) return;

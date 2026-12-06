@@ -192,6 +192,10 @@ def _event(props: dict) -> dict | None:
         description = "\n".join(p for p in [details, meta] if p)[:1000]
     else:
         description = " ".join(raw.split())[:460]
+    kind_class = TYPE_CLASSES.get(kind_code, "autre")
+    # Tout cours qui parle de « test » est un contrôle : en rouge dans l'agenda (Rézal).
+    if re.search(r"\btests?\b", " ".join([module, summary, details, raw_summary]), re.IGNORECASE):
+        kind_class = "exam"
     uid = _unescape(props.get("UID", ("",))[0]).strip()
     ident = hashlib.sha256(f"{uid}|{start.isoformat()}|{summary}".encode()).hexdigest()[:16]
     return {
@@ -204,7 +208,7 @@ def _event(props: dict) -> dict | None:
         "end": end.isoformat() if end else None,
         "details": details,  # texte libre de Lise (« Droit et SST »), aussi en tête de description
         "kind": kind,
-        "kind_class": TYPE_CLASSES.get(kind_code, "autre"),
+        "kind_class": kind_class,
         "author": None,
         "can_edit": False,
     }

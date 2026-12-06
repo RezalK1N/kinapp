@@ -3,14 +3,17 @@ import { Link } from "react-router-dom";
 import type { Edt, EventItem } from "../api";
 import { BLOCK, DAY_END, DAY_START, eventEnd, layoutDay } from "../agenda";
 import { useMe } from "../auth";
+import { useSwipe } from "../swipe";
 import EventRow from "../components/EventRow";
 import { addDays, fmtTime, isoDate, mondayOf } from "../format";
 import { useApi } from "../hooks";
 
 const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 /** Légende : la rez, puis les cours par type (une couleur par famille). */
-const LEGEND: [string, string][] = [["kinapp", "Rez"], ["cm", "CM"], ["ed", "ED"], ["tp", "TP"], ["autre", "Autres cours"]];
-const KIND_COLORS = new Set(["cm", "ed", "tp"]);
+const LEGEND: [string, string][] = [
+  ["kinapp", "Rez"], ["cm", "CM"], ["ed", "ED"], ["tp", "TP"], ["exam", "Contrôles"], ["autre", "Autres cours"],
+];
+const KIND_COLORS = new Set(["cm", "ed", "tp", "exam"]);
 const SHOW_COURSES_KEY = "kinapp.agenda.cours";
 const legendKey = (e: EventItem) =>
   e.source !== "ecole" ? "kinapp" : e.kind_class && KIND_COLORS.has(e.kind_class) ? e.kind_class : "autre";
@@ -80,13 +83,19 @@ export default function Agenda() {
   const today = isoDate(now);
   const nowMin = now.getHours() * 60 + now.getMinutes();
 
+  const [dir, setDir] = useState<"next" | "prev" | null>(null);
   const move = (n: number) => {
-    setMonday(n === 0 ? mondayOf(new Date()) : addDays(monday, 7 * n));
+    const target = n === 0 ? mondayOf(new Date()) : addDays(monday, 7 * n);
+    setDir(target > monday ? "next" : target < monday ? "prev" : null);
+    setMonday(target);
     setSelected(null);
   };
+  // Dans l'agenda, balayer change de semaine (et pas de page : `data-swipe="local"`).
+  const pageRef = useRef<HTMLDivElement>(null);
+  useSwipe(pageRef, (d) => move(d));
 
   return (
-    <div className="page agenda">
+    <div className="page agenda" ref={pageRef} data-swipe="local">
       <h1>Agenda</h1>
       <div className="week-head">
         <button className="btn ghost sm" onClick={() => move(-1)} aria-label="Semaine précédente">‹</button>
@@ -101,7 +110,7 @@ export default function Agenda() {
       {error && <p className="error">{error}</p>}
       <CoursesStatus edt={me.lise_id ? edt.data : null} liseId={me.lise_id} show={showCourses} onToggle={toggleCourses} />
 
-      <div className="wk" style={{ "--hours": HOURS, "--days": days.length } as CSSProperties} aria-busy={loading}>
+      <div key={isoDate(monday)} className={`wk${dir ? ` wk-anim from-${dir}` : ""}`} style={{ "--hours": HOURS, "--days": days.length } as CSSProperties} aria-busy={loading}>
         <div className="wk-corner" />
         {days.map(({ day, key, label }) => (
           <div key={key} className={`wk-day${key === today ? " today" : ""}`}>

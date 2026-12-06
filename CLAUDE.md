@@ -31,6 +31,19 @@ chevauchements côte à côte.
 
 Cours Lise du PG ajoutés par-dessus, voir plus bas.
 
+Couleurs (Rézal, 2026-12-06) : activités de la rez en **vert** (`--ev-rez: #17834a`),
+contrôles en **rouge** (`kind-exam` : types TEST/TEST_OH/EXAMEN, ou mot « test » dans le
+module, le titre ou la description Lise), TP bleu franc, ED violet, CM jaune orangé.
+
+Balayage (swipe) gauche/droite, 2026-12-06 (`frontend/src/swipe.ts`, hook `useSwipe`) :
+- Partout (`Layout.tsx`, sur `<main>`) : page suivante/précédente dans l'ordre de la barre
+  (Accueil → Infos → Agenda → Photos → …), une sous-page compte comme son onglet, rien
+  au-delà des bords. La page arrive en glissant du bon côté (`data-dir` sur `main`).
+- Agenda (`data-swipe="local"`) : le geste change de **semaine**, jamais de page (on
+  quitte l'agenda par la barre). Visionneuse photo aussi en `local` (photo suivante).
+- Ignoré : champs de saisie, dialogues, zones qui défilent de côté, `.no-swipe`.
+  Seuils : 60 px, nettement horizontal (×1,6), moins de 0,7 s.
+
 API : `GET /api/events?from=&to=` renvoie les événements qui **chevauchent** la période
 (une soirée commencée la veille compte). Filtre `?source=`.
 

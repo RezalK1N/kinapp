@@ -129,6 +129,18 @@ class ParseTests(TestCase):
         self.assertEqual(vacances["description"], "Indisponible · Groupe PGE")
         self.assertEqual((tp["title"], tp["kind_class"]), ("UEF Mécanique des Solides", "tp"))
 
+    def test_mot_test_en_controle(self):
+        ics = (
+            "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20261207T080000\nSUMMARY:x\n"
+            "DESCRIPTION:- TYPE_ACTIVITE : ED_TD\\n- MODULES : Anglais\\n- DESCRIPTION : Test de mi-semestre\\n\n"
+            "END:VEVENT\nBEGIN:VEVENT\nDTSTART:20261208T080000\nSUMMARY:x\n"
+            "DESCRIPTION:- TYPE_ACTIVITE : TEST_OH\\n- MODULES : Méca\\n\n"
+            "END:VEVENT\nBEGIN:VEVENT\nDTSTART:20261209T080000\nSUMMARY:x\n"
+            "DESCRIPTION:- TYPE_ACTIVITE : ED_TD\\n- MODULES : Protestantisme et industrie\\n\n"
+            "END:VEVENT\nEND:VCALENDAR"
+        )
+        self.assertEqual([e["kind_class"] for e in lise.parse(ics)], ["exam", "exam", "ed"])
+
     def test_renommage(self):
         self.assertEqual(lise.rename_module("UEI Organiser excellence opérationnelle"), "GIPA")
         self.assertEqual(lise.rename_module("UEI Réaliser-Produit"), "UEI Réaliser-Produit")
