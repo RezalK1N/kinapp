@@ -93,6 +93,14 @@ a { color: inherit; }
 
 .page { animation: arrive var(--fade) ease-out; }
 @keyframes arrive { from { opacity: 0; transform: translateY(4px); } }
+/* Arrivée par balayage : la page glisse du côté d'où vient le doigt. */
+.main[data-dir="next"] .page, .wk-anim.from-next { animation: from-next 0.28s ease-out; }
+.main[data-dir="prev"] .page, .wk-anim.from-prev { animation: from-prev 0.28s ease-out; }
+@keyframes from-next { from { opacity: 0.3; transform: translateX(36px); } }
+@keyframes from-prev { from { opacity: 0.3; transform: translateX(-36px); } }
+@media (prefers-reduced-motion: reduce) {
+  .main[data-dir] .page, .wk-anim { animation: none !important; }
+}
 .page.narrow { max-width: 620px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px; }
 .card.soon { opacity: 0.5; border-style: dashed; }
@@ -159,7 +167,7 @@ textarea { resize: vertical; }
   --hour: 30px; --gutter: 30px;
   --stripe: color-mix(in srgb, var(--panel) 70%, transparent);
   --tick: color-mix(in srgb, var(--line) 55%, transparent);
-  --ev-rez: var(--red); /* mêmes teintes en clair et en sombre (voir :root pour les cours) */
+  --ev-rez: #17834a; /* activités de la rez en vert (Rézal) ; mêmes teintes en clair et en sombre */
   display: grid; grid-template-columns: var(--gutter) repeat(var(--days, 7), minmax(0, 1fr));
   grid-template-rows: auto calc(var(--hours) * var(--hour));
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
@@ -192,6 +200,7 @@ textarea { resize: vertical; }
 .wk-ev.kind-cm.cut-top, .wk-ev.kind-cm.cut-bottom { border-color: rgb(0 0 0 / 0.35); }
 .wk-ev.kind-ed { background: var(--ev-ed); }
 .wk-ev.kind-tp { background: var(--ev-tp); }
+.wk-ev.kind-exam { background: var(--red); } /* contrôles (« test ») en rouge */
 .wk-ev.past { filter: saturate(0.3) brightness(0.92); }
 .wk-ev.sel { outline: 2px solid var(--ink); outline-offset: 1px; z-index: 2; opacity: 1; }
 .wk-ev.cut-top { border-top-left-radius: 0; border-top-right-radius: 0; border-top: 2px dashed rgb(255 255 255 / 0.8); }
@@ -208,6 +217,8 @@ textarea { resize: vertical; }
 .wk-legend .wl-cm::before { background: var(--ev-cm); }
 .wk-legend .wl-ed::before { background: var(--ev-ed); }
 .wk-legend .wl-tp::before { background: var(--ev-tp); }
+.wk-legend .wl-kinapp::before { background: #17834a; }
+.wk-legend .wl-exam::before { background: var(--red); }
 .wk-legend .wl-autre::before { background: var(--ev-ecole); }
 .wk-status { margin: 0 0 8px; }
 .wk-status p { margin: 2px 0 0; }
