@@ -461,7 +461,7 @@ place les valeurs non numériques en fin de liste. Reste à faire : rien.
   jour), « Demander le retrait » (masquée tout de suite). Styles `.ph-*`.
 - Sécurité (compte volé) : limites par PG et par jour (8000 miniatures, 1500 en grand, 50
   originaux ; admins exemptés), dépassement = 429 + `QuotaAlert` dans l'admin. Connexion :
-  verrou par identifiant après `KINAPP_LOGIN_MAX_FAILURES` (10) échecs pendant
+  verrou par identifiant après `KINAPP_LOGIN_MAX_FAILURES` (5) échecs pendant
   `KINAPP_LOGIN_LOCK_MINUTES` (15), en plus de la limite par IP. Compteurs dans le cache
   `shared` (DatabaseCache, table `kinapp_cache`, `createcachetable` lancé par `entrypoint.sh
   migrate`).

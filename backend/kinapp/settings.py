@@ -147,7 +147,7 @@ REST_FRAMEWORK = {
 }
 # Bruteforce sur un compte, quelle que soit l'adresse IP : après N échecs, l'identifiant est
 # refusé pendant M minutes.
-KINAPP_LOGIN_MAX_FAILURES = env.int("KINAPP_LOGIN_MAX_FAILURES", default=10)
+KINAPP_LOGIN_MAX_FAILURES = env.int("KINAPP_LOGIN_MAX_FAILURES", default=5)
 KINAPP_LOGIN_LOCK_MINUTES = env.int("KINAPP_LOGIN_LOCK_MINUTES", default=15)
 
 # --- Identité : niki + LDAP -----------------------------------------------
