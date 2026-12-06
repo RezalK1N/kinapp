@@ -17,7 +17,10 @@ https://lise.ensam.eu/ical_apprenant/<identifiant Lise>
   pour les notes et absences (scraping JSF avec `JSESSIONID`), hors sujet ici.
 - Chaque `VEVENT` donne `DTSTART`, `DTEND`, `SUMMARY`, `LOCATION` (salle), `UID`, et une
   `DESCRIPTION` en lignes `- MODULES : …`, `- TYPE_ACTIVITE : CM|ED_TD|TPS|EXAMEN|PROJET|…`,
-  `- GROUPES : …`, `- INTERVENANTS : …`.
+  `- GROUPES : …`, `- INTERVENANTS : …`, `- DESCRIPTION : …` (texte libre, souvent vide ;
+  ses retours à la ligne arrivent en suites d'espaces). Vu dans un vrai flux le 2026-12-06 :
+  `SUMMARY` n'est qu'une suite de codes (`FITE_S7_GICA_AI_2627 (ED_TD) …`), types
+  `CM`, `ED_TD`, `TPS`, `TEST`, `TEST_OH`, `MANIF`, `INDISP` (vacances).
 - better-lise appelle le flux en `http://`. Kinapp utilise `https://` par défaut
   (`LISE_ICAL_URL`), sans suivre de redirection.
 
@@ -70,7 +73,8 @@ Si un cours de 8h s'affiche à 9h ou 10h dans Kinapp, mettre `LISE_Z_IS_LOCAL=1`
   `kind_class` = `cm` / `ed` / `tp` / `exam` / `autre`).
 - `PATCH /api/me {"lise_id": "2024-1234"}` (vide = effacer).
 - Front : `Agenda.tsx` (case « Afficher mes cours (Lise) », mémorisée dans le navigateur),
-  `Profile.tsx` (`LiseForm`), couleurs `--ev-cm`, `--ev-ed`, `--ev-ecole` dans `styles.css`.
+  `Profile.tsx` (`LiseForm`), couleurs `--ev-cm`, `--ev-ed`, `--ev-tp`, `--ev-ecole` dans `styles.css`.
+- Noms de matières corrigés : `MODULE_TITLES` dans `ecole/lise.py`.
 
 ## Déploiement
 
