@@ -228,3 +228,22 @@ class ClientTests(TestCase):
         self.assertFalse(nas.configured())
         with self.assertRaises(nas.NasError):
             nas.Client()
+
+
+class RefreshButtonTests(Base):
+    def test_bouton_actualiser(self):
+        from django.contrib.auth import get_user_model
+
+        admin_user = get_user_model().objects.create_superuser("chef", "chef@example.org", "x")
+        c = self.client
+        c.force_login(admin_user)
+        r = c.get("/admin/photos/album/")
+        self.assertContains(r, "Actualiser maintenant")
+        self.assertContains(r, "Dernière actualisation : jamais")
+        self.assertFalse(index.refresh_requested())
+        r = c.post("/admin/photos/album/actualiser/")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(index.refresh_requested(clear=True))
+        self.assertFalse(index.refresh_requested())
+        index.run()
+        self.assertIsNotNone(index.last_run())

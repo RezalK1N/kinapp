@@ -1,7 +1,10 @@
 from django.contrib import admin, messages
+from django.shortcuts import redirect
+from django.urls import path
 from django.utils import timezone
 from django.utils.html import format_html
 
+from . import index, nas
 from .index import refresh_counts
 from .models import Album, Photo, RemovalRequest
 
@@ -22,10 +25,35 @@ class AlbumAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return False
 
+    def get_urls(self):
+        own = [path("actualiser/", self.admin_site.admin_view(self.refresh), name="photos_album_refresh")]
+        return own + super().get_urls()
+
+    def refresh(self, request):
+        """Bouton « Actualiser maintenant » : la passe démarre dans la minute (service jobs)."""
+        if request.method != "POST" or not self.has_change_permission(request):
+            return redirect("admin:photos_album_changelist")
+        if not nas.configured():
+            self.message_user(request, "Le NAS n'est pas branché (NAS_PHOTOS_* vides).", messages.ERROR)
+        else:
+            index.request_refresh()
+            self.message_user(request, "Actualisation demandée : elle démarre dans la minute. Recharge la page "
+                                       "dans quelques minutes pour voir les nouveaux albums et photos.")
+        return redirect("admin:photos_album_changelist")
+
+    def changelist_view(self, request, extra_context=None):
+        last = index.last_run()
+        status = "Dernière actualisation : " + (
+            timezone.localtime(last).strftime("%d/%m à %Hh%M") if last else "jamais")
+        if index.refresh_requested():
+            status += " · actualisation demandée, en attente"
+        status += ". Automatique toutes les heures."
+        return super().changelist_view(request, {**(extra_context or {}), "photos_refresh_status": status})
+
     @admin.action(description="Publier")
     def publish(self, request, qs):
         qs.update(visible=True)
-        self.message_user(request, "Publié. Les miniatures arrivent à la prochaine indexation (chaque heure).")
+        self.message_user(request, "Publié. Les miniatures arrivent à la prochaine actualisation (chaque heure, ou bouton « Actualiser maintenant »).")
 
     @admin.action(description="Ne plus publier")
     def unpublish(self, request, qs):

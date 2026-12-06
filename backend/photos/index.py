@@ -18,6 +18,38 @@ from .nas import Client, NasError
 log = logging.getLogger("kinapp.photos")
 
 
+REFRESH_FLAG = ".actualiser"
+LAST_RUN = ".derniere-passe"
+
+
+def request_refresh():
+    """Demande une passe tout de suite (bouton de l'admin). Le service jobs regarde ce
+    fichier chaque minute : la passe ne tourne pas dans la requête web."""
+    d = images.cache_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    (d / REFRESH_FLAG).touch()
+
+
+def refresh_requested(clear: bool = False) -> bool:
+    f = images.cache_dir() / REFRESH_FLAG
+    if not f.exists():
+        return False
+    if clear:
+        f.unlink(missing_ok=True)
+    return True
+
+
+def last_run():
+    """Date de fin de la dernière passe (ou None)."""
+    import datetime
+
+    f = images.cache_dir() / LAST_RUN
+    try:
+        return datetime.datetime.fromtimestamp(f.stat().st_mtime, tz=datetime.timezone.utc)
+    except OSError:
+        return None
+
+
 def _excluded(name: str) -> bool:
     return name.startswith("@") or name.startswith(".") or name in settings.PHOTOS["EXCLUDE"]
 
@@ -138,4 +170,5 @@ def run(only_visible: bool = True, limit: int | None = None, log_fn=log.info) ->
         images.remove(pk)
     Photo.objects.filter(missing=True, ready=True).update(ready=False)
     refresh_counts()
+    (cache / LAST_RUN).touch()
     return stats

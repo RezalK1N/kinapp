@@ -10,7 +10,9 @@ Kinapp ne crée, ne déplace et n'efface rien sur le NAS.
 - API utilisée : **File Station** (documentée par Synology, « File Station API Guide ») :
   `SYNO.API.Auth` (session), `SYNO.FileStation.List`, `SYNO.FileStation.Download`.
   Synology Photos n'est pas nécessaire.
-- `manage.py photos_index` (chaque heure dans le service `jobs`) :
+- `manage.py photos_index` (chaque heure dans le service `jobs`, ou dans la minute après le
+  bouton **« Actualiser maintenant »** de l'admin *Albums*, qui dépose le fichier
+  `.actualiser` dans le cache ; la dernière passe est datée par `.derniere-passe`) :
   1. chaque sous-dossier des racines `NAS_PHOTOS_ROOTS` devient un **album caché** ;
   2. pour les albums **publiés** seulement : liste des photos (sous-dossiers compris,
      `jpg`, `jpeg`, `png` par défaut ; `#recycle`, `@eaDir` et les noms en `.`/`@` ignorés) ;

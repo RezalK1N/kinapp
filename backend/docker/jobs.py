@@ -1,7 +1,8 @@
 """Tâches périodiques de Kinapp, lancées par le service « jobs » du compose.
 
 - toutes les heures : stats générales de la Kfet (kfet_stats) ;
-- toutes les heures : dossiers photos du NAS (photos_index) si le NAS est branché ;
+- toutes les heures : dossiers photos du NAS (photos_index) si le NAS est branché, ou dans la
+  minute après le bouton « Actualiser maintenant » de l'admin ;
 - une fois par jour : purge des profils Kinapp sans connexion (purge_profils).
 Une tâche qui échoue est journalisée et retentée au tour suivant, sans arrêter la boucle.
 """
@@ -43,11 +44,22 @@ def run(name):
         log.exception("%s a échoué", name)
 
 
+def _photos_refresh_requested() -> bool:
+    try:
+        from photos import index
+
+        return index.refresh_requested(clear=True)
+    except Exception:
+        return False
+
+
 if __name__ == "__main__":
     log.info("tâches périodiques : %s", ", ".join(n for n, _ in JOBS))
     while True:
         now = time.monotonic()
         for name, every in JOBS:
+            if name == "photos_index" and _photos_refresh_requested():
+                last[name] = -every  # bouton « Actualiser maintenant » de l'admin
             if now - last.get(name, -every) >= every:
                 last[name] = now
                 run(name)

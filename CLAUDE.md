@@ -452,7 +452,8 @@ place les valeurs non numériques en fin de liste. Reste à faire : rien.
 - App `backend/photos` : `Album` (dossier, caché par défaut, publié dans /admin), `Photo`
   (index, `hidden`), `RemovalRequest`. `nas.py` = client File Station (Auth, List,
   Download seulement ; empreinte du certificat `NAS_PHOTOS_FINGERPRINT`). `index.py` +
-  commande `photos_index` (`--list` = test sans écriture) dans `jobs` chaque heure.
+  commande `photos_index` (`--list` = test sans écriture) dans `jobs` chaque heure, ou dans la
+  minute après le bouton « Actualiser maintenant » de l'admin Albums (fichier `.actualiser` du cache).
   Miniatures WebP 400/1600 px sans EXIF dans `PHOTOS_CACHE_DIR` (`/data/photos`, disque à
   part via `PHOTOS_CACHE_HOST`), servies par Caddy après contrôle Django (`X-Accel-Redirect`).
 - Front : onglet Photos (nav après Agenda), `pages/Photos.tsx` : albums, grille par pages de
