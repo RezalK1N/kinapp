@@ -5,6 +5,7 @@ cache quelques minutes : ~300 lignes, le front filtre tout seul, donc la recherc
 instantanée. En mode mock, on renvoie des PGs fictifs.
 """
 import logging
+import re
 
 from django.conf import settings
 from django.core.cache import cache
@@ -91,7 +92,36 @@ def _merge_kfet(data):
         log.warning("Kfet injoignable : annuaire sans les infos Kfet")
 
 
+_NUM = re.compile(r"\d+")
+
+
+def proms_numbers(proms: str) -> list[int]:
+    """Prom's lues dans un texte libre : « 225 », « Bo225 », « 225/226 », « .24 »,
+    « 2024 ». Rien de reconnu = liste vide (prom's vide ou inconnue)."""
+    out = []
+    for m in _NUM.finditer(proms or ""):
+        n = int(m.group())
+        if len(m.group()) == 2:  # « .24 » = entrée 2024 = 224
+            n += 200
+        elif 1900 <= n <= 2100:  # année d'entrée
+            n -= 1800
+        if 100 <= n <= 299:
+            out.append(n)
+    return out
+
+
+def is_archi(proms: str) -> bool:
+    """Archi = une des prom's lues est ≤ KINAPP_DIRECTORY_ARCHI_MAX_PROMS (223).
+    Prom's vide ou illisible : gardé dans l'annuaire."""
+    limit = settings.KINAPP_DIRECTORY_ARCHI_MAX_PROMS
+    return bool(limit) and any(n <= limit for n in proms_numbers(proms))
+
+
 def entries():
+    return [e for e in _entries() if not is_archi(e["proms"])]
+
+
+def _entries():
     data = cache.get(CACHE_KEY)
     if data is None:
         data = _mock_entries() if settings.KINAPP_AUTH_MODE == "mock" else _niki_entries()
