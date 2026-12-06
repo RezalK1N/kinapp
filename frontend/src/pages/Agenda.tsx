@@ -90,14 +90,15 @@ export default function Agenda() {
     setMonday(target);
     setSelected(null);
   };
-  // Dans l'agenda, balayer change de semaine (et pas de page : `data-swipe="local"`).
+  // Balayer change de semaine seulement sur la bande du haut (semaine affichée + ligne des
+  // jours, marquées `data-swipe="local"`) ; ailleurs dans l'agenda, on change d'onglet.
   const pageRef = useRef<HTMLDivElement>(null);
-  useSwipe(pageRef, (d) => move(d));
+  useSwipe(pageRef, (d) => move(d), false, true);
 
   return (
-    <div className="page agenda" ref={pageRef} data-swipe="local">
+    <div className="page agenda" ref={pageRef}>
       <h1>Agenda</h1>
-      <div className="week-head">
+      <div className="week-head" data-swipe="local">
         <button className="btn ghost sm" onClick={() => move(-1)} aria-label="Semaine précédente">‹</button>
         <div className="week-title">
           <span className="month">{weekRange(monday, sunday)}</span>
@@ -111,9 +112,9 @@ export default function Agenda() {
       <CoursesStatus edt={me.lise_id ? edt.data : null} liseId={me.lise_id} show={showCourses} onToggle={toggleCourses} />
 
       <div key={isoDate(monday)} className={`wk${dir ? ` wk-anim from-${dir}` : ""}`} style={{ "--hours": HOURS, "--days": days.length } as CSSProperties} aria-busy={loading}>
-        <div className="wk-corner" />
+        <div className="wk-corner" data-swipe="local" />
         {days.map(({ day, key, label }) => (
-          <div key={key} className={`wk-day${key === today ? " today" : ""}`}>
+          <div key={key} className={`wk-day${key === today ? " today" : ""}`} data-swipe="local">
             <span>{label}</span>
             <b>{day.getDate()}</b>
           </div>

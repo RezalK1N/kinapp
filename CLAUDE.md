@@ -49,8 +49,10 @@ Balayage (swipe) gauche/droite, 2026-12-06 (`frontend/src/swipe.ts`, hook `useSw
 - Partout (`Layout.tsx`, sur `<main>`) : page suivante/précédente dans l'ordre de la barre
   (Accueil → Infos → Agenda → Photos → …), une sous-page compte comme son onglet, rien
   au-delà des bords. La page arrive en glissant du bon côté (`data-dir` sur `main`).
-- Agenda (`data-swipe="local"`) : le geste change de **semaine**, jamais de page (on
-  quitte l'agenda par la barre). Visionneuse photo aussi en `local` (photo suivante).
+- Agenda : le geste change de **semaine** seulement sur la bande du haut (ligne « ‹ dates › »
+  et ligne des jours, marquées `data-swipe="local"`, hook en `onlyLocal`) ; partout ailleurs
+  (titre, grille des heures, détail) il change d'onglet comme les autres pages (Rézal,
+  2026-12-06 : la grille entière en semaines gênait). Visionneuse photo en `local` (photo suivante).
 - Ignoré : champs de saisie, dialogues, zones qui défilent de côté, `.no-swipe`.
   Seuils : 60 px, nettement horizontal (×1,6), moins de 0,7 s.
 

@@ -21,8 +21,14 @@ function scrollsSideways(el: Element | null, stop: Element): boolean {
  * (suivant), `onSwipe(-1)` vers la droite (précédent).
  * Ignoré : multi-doigts, champs de saisie, zones qui défilent de côté, et tout ce qui
  * est dans un élément `data-swipe="local"` quand `skipLocal` (il gère son propre geste).
+ * `onlyLocal` : à l'inverse, seuls les gestes commencés dans un `data-swipe="local"` comptent.
  */
-export function useSwipe(ref: RefObject<HTMLElement | null>, onSwipe: (dir: 1 | -1) => void, skipLocal = false) {
+export function useSwipe(
+  ref: RefObject<HTMLElement | null>,
+  onSwipe: (dir: 1 | -1) => void,
+  skipLocal = false,
+  onlyLocal = false,
+) {
   const cb = useRef(onSwipe);
   cb.current = onSwipe;
   useEffect(() => {
@@ -36,6 +42,7 @@ export function useSwipe(ref: RefObject<HTMLElement | null>, onSwipe: (dir: 1 | 
         e.touches.length !== 1 ||
         target.closest("input, textarea, select, [contenteditable], dialog, [role=dialog], .no-swipe") ||
         (skipLocal && target.closest('[data-swipe="local"]')) ||
+        (onlyLocal && !target.closest('[data-swipe="local"]')) ||
         scrollsSideways(target, el)
       ) {
         start = null;
@@ -61,5 +68,5 @@ export function useSwipe(ref: RefObject<HTMLElement | null>, onSwipe: (dir: 1 | 
       el.removeEventListener("touchend", up);
       el.removeEventListener("touchcancel", cancel);
     };
-  }, [ref, skipLocal]);
+  }, [ref, skipLocal, onlyLocal]);
 }
