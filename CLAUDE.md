@@ -466,3 +466,15 @@ Reste à faire : compte NAS `kinapp-photos` en lecture seule (gestionnaire du NA
 de 20 Go sur la VM 146, `.env` de la VM (`NAS_PHOTOS_*`, `PHOTOS_CACHE_HOST`), test
 `photos_index --list` depuis la VM (vérifier que Download accepte le POST), choix des
 albums, première passe de nuit, bureau : relire le volet droit à l'image.
+
+## Rôles et groupes LDAP : récapitulatif (2026-12-06)
+
+Tout est dans `docs/roles.md` (tableau rôle → groupe LDAP → droits → statut, reste à faire,
+points à trancher). Rien de changé dans le code. À retenir :
+- Rôles relus **à la connexion seulement** (session 46 j) : un retrait de groupe LDAP ne
+  s'applique qu'à la reconnexion.
+- `Com_int` (comm) est branché mais le groupe est à créer dans le LDAP.
+- Les admins LDAP ont `is_staff` sans permission Django : droits donnés à la main (ThomasT sur
+  Photos le 2026-12-06). Idée : groupe Django « Admins Kinapp » rempli à la connexion.
+- Pas encore codés : rôle photos (originaux réservés ?), rôles de débucquage, filtre conscrits
+  (attend le GRANT `is_gadz, is_conscrit` sur niki).

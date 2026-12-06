@@ -95,6 +95,8 @@ résident. Changer la correspondance ne demande qu'un redémarrage, pas de code.
 
 Un groupe peut donner plusieurs rôles avec `|` : `zt_cercle=zio|admin`.
 
+Récapitulatif complet des rôles, des droits et de ce qui reste à faire : `docs/roles.md`.
+
 ## Saisi par le PG dans Kinapp
 
 Les chambres de niki ne sont pas à jour et la bucque n'y est remplie que pour une
