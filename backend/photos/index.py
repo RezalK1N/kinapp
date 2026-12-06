@@ -165,6 +165,7 @@ def run(only_visible: bool = True, limit: int | None = None, log_fn=log.info) ->
             album.indexed_at = timezone.now()
             album.save(update_fields=["missing", "last_error", "indexed_at", "cover"])
             log_fn(f"{album.title} : {len(todo)} à traiter")
+            refresh_counts()  # l'album apparaît dès qu'il est prêt, sans attendre la fin de la passe
     # Fichiers disparus du NAS : on garde la ligne (et son éventuel masquage), pas les images.
     for pk in Photo.objects.filter(missing=True, ready=True).values_list("pk", flat=True):
         images.remove(pk)
