@@ -119,6 +119,8 @@ CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"
           "shared": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "kinapp_cache"}}
 # Durée de cache de l'annuaire (secondes) : niki n'est lu qu'une fois par période.
 KINAPP_DIRECTORY_TTL = env.int("KINAPP_DIRECTORY_TTL", default=460)
+# Archis (prom's <= cette valeur) retirés de l'annuaire ; 0 = personne retiré.
+KINAPP_DIRECTORY_ARCHI_MAX_PROMS = env.int("KINAPP_DIRECTORY_ARCHI_MAX_PROMS", default=223)
 
 # --- Sécurité des cookies -------------------------------------------------
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 46  # 46 jours : on reste connecté sur son blairal

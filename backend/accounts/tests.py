@@ -195,6 +195,31 @@ class AnnuaireTests(TestCase):
         self.assertEqual([(r["name"], r["chambre"]) for r in rows], [("Léa M", "146"), ("Zgeg", "177")])
 
 
+class ArchisTests(TestCase):
+    def test_proms_parsing(self):
+        from accounts.directory import is_archi
+
+        for p in ["223", "217", "Bo223", "LI 219", ".23", "2022", "223/224", "Hors prom's 218"]:
+            self.assertTrue(is_archi(p), p)
+        for p in ["224", "225", "226", "Cl224", ".24", "2025", "225/226", "", "?", "PG"]:
+            self.assertFalse(is_archi(p), p)
+        with override_settings(KINAPP_DIRECTORY_ARCHI_MAX_PROMS=0):
+            self.assertFalse(is_archi("217"))
+
+    def test_annuaire_hides_archis(self):
+        from django.core.cache import cache
+
+        from accounts import directory
+
+        cache.delete(directory.CACHE_KEY)
+        rows = [dict(username=u, bucque=u, fams="", proms=p, first_name="", last_name="", chambre="", phone="")
+                for u, p in [("vieux", "223"), ("jeune", "224"), ("vide", "")]]
+        with mock.patch("accounts.directory._mock_entries", return_value=rows):
+            names = [e["username"] for e in directory.entries()]
+        self.assertEqual(sorted(names), ["jeune", "vide"])
+        cache.delete(directory.CACHE_KEY)
+
+
 class HidePhoneTests(TestCase):
     def test_hide_phone(self):
         from django.core.cache import cache

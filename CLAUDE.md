@@ -17,6 +17,16 @@ L'annuaire part des comptes niki **actifs** (`accounts/directory.py`) puis compl
 bucque/fam's/prom's avec la fiche Kfet. Les fiches Kfet `deleted = 1` sont ignorées
 partout (`kfet/linking.py`, `kfet/views.py`).
 
+## Archis retirés de l'annuaire (2026-12-06)
+
+Demande de Rézal : les archis (prom's 223 et moins) n'apparaissent plus du tout dans
+l'annuaire (`accounts/directory.entries()` filtre après les surcharges du Profil).
+`proms_numbers` lit le texte libre (« Bo223 », « .23 » = 223, « 2022 » = 222, « 223/224 ») ;
+biprom's masquée si une des deux est ≤ 223 ; prom's vide ou illisible = gardée.
+Seuil `KINAPP_DIRECTORY_ARCHI_MAX_PROMS` (223, 0 = désactivé), à monter chaque année.
+`manage.py annuaire_archis` (lecture seule) donne le nombre masqué et les prom's illisibles.
+Reste à faire : lancer cette commande sur la VM pour le chiffre réel.
+
 ## Agenda (vue semaine, 2026-12-04)
 
 L'onglet Agenda est une grille semaine façon agenda scolaire (`frontend/src/pages/Agenda.tsx`,
