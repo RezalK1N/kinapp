@@ -475,3 +475,6 @@ test : 365 photos, ~180 Ko par photo, ~0,5 s par photo). Droits /admin : rôle `
 (toutes les permissions de l'app photos), ajouté ou retiré à chaque connexion
 (`accounts/backends.sync_admin_groups`, `roles.ADMIN_GROUPS`). Reste à faire : choix des albums par Rézal,
 bureau : relire le volet droit à l'image.
+Le 2026-12-06, Rézal a fait cacher tous les albums d'avant le 1er septembre 2026 (les 226 ne
+doivent pas les voir, rôles LDAP pas encore créés) : 3 albums visibles. À faire quand les
+rôles existeront : un champ « visible par » (groupes LDAP ou prom's) sur `Album`.
