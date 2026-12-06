@@ -79,7 +79,7 @@ LDAP_USER_BASE=ou=users,dc=rezal,dc=fr
 LDAP_USER_FILTER=(cn={username})
 LDAP_GROUP_BASE=ou=groups,dc=rezal,dc=fr
 LDAP_GROUP_FILTER=(member={dn})
-LDAP_GROUP_ROLE_MAP=team_rezal=admin,ViziO=admin,MT=admin,zt_cercle=zio,team_kfet=zikfet,Com_int=comm
+LDAP_GROUP_ROLE_MAP=team_rezal=admin|rezal,ViziO=admin,MT=admin,zt_cercle=zio,team_kfet=zikfet,Com_int=comm
 ```
 
 `LDAP_GROUP_ROLE_MAP` associe le `cn` d'un groupe (casse ignorée) à un rôle Kinapp

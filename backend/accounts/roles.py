@@ -8,6 +8,7 @@ COMM = "comm"
 ADMIN = "admin"
 ZIKFET = "zikfet"
 ZIO = "zio"
+REZAL = "rezal"  # team_rezal : gère l'onglet Photos dans /admin
 
 ROLE_LABELS = {
     RESIDENT: "résident",
@@ -15,7 +16,12 @@ ROLE_LABELS = {
     ADMIN: "admin",
     ZIKFET: "ZiKfet",
     ZIO: "ZiO",
+    REZAL: "rezal",
 }
+
+# Groupes Django (permissions dans /admin) donnés selon le rôle, recalculés à chaque
+# connexion : rôle -> (nom du groupe, applis dont il a toutes les permissions).
+ADMIN_GROUPS = {REZAL: ("Gestion des photos", ["photos"])}
 
 # Rôles qui en donnent d'autres : le ZiO (zt_cercle) a aussi les droits admin.
 IMPLIED_ROLES = {ZIO: {ADMIN}}

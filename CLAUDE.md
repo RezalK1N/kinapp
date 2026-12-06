@@ -470,6 +470,8 @@ place les valeurs non numériques en fin de liste. Reste à faire : rien.
 
 En prod depuis le 2026-12-06 (compte NAS, 2e disque `/srv/kinapp-photos`, `.env` faits ;
 connexion et Download en POST vérifiés ; 31 albums trouvés, « P2 Blackout » publié pour le
-test : 365 photos, ~180 Ko par photo, ~0,5 s par photo). Reste à faire : droits Photos dans
-l'admin pour les comptes admin (is_staff sans permissions), choix des albums par Rézal,
+test : 365 photos, ~180 Ko par photo, ~0,5 s par photo). Droits /admin : rôle `rezal`
+(`team_rezal=admin|rezal` dans `LDAP_GROUP_ROLE_MAP`) → groupe Django « Gestion des photos »
+(toutes les permissions de l'app photos), ajouté ou retiré à chaque connexion
+(`accounts/backends.sync_admin_groups`, `roles.ADMIN_GROUPS`). Reste à faire : choix des albums par Rézal,
 bureau : relire le volet droit à l'image.

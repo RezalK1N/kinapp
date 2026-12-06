@@ -307,7 +307,7 @@ LDAP = {
     # Bind anonyme possible : BIND_DN vide. Com_int est à créer dans le LDAP.
     "GROUP_ROLE_MAP": env.dict(
         "LDAP_GROUP_ROLE_MAP",
-        default=dict(p.split("=") for p in "team_rezal=admin,ViziO=admin,MT=admin,zt_cercle=zio,team_kfet=zikfet,Com_int=comm".split(",")),
+        default=dict(p.split("=") for p in "team_rezal=admin|rezal,ViziO=admin,MT=admin,zt_cercle=zio,team_kfet=zikfet,Com_int=comm".split(",")),
     ),
     "ATTR_BUCQUE": env("LDAP_ATTR_BUCQUE", default=""),
     "ATTR_FAMS": env("LDAP_ATTR_FAMS", default=""),
