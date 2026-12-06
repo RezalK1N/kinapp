@@ -102,6 +102,37 @@ class ParseTests(TestCase):
         ics = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20261207T080000\nSUMMARY:CM Maths\nEND:VEVENT\nEND:VCALENDAR"
         self.assertEqual(lise.parse(ics)[0]["kind_class"], "cm")
 
+    def test_flux_reel_description_et_renommage(self):
+        # Forme exacte d'un vrai flux Lise (2026-12-06) : titre en codes, champ DESCRIPTION.
+        ics = (
+            "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20261207T080000\nDTEND:20261207T100000\n"
+            "SUMMARY:FITE_S7_GIPA_AI_2627 (ED_TD) FITE_S7_GIM2_ED3_AI_2627\\n\n"
+            "DESCRIPTION:- TYPE_ACTIVITE : ED_TD\\n- MODULES : UEI Organiser-Excellence Opérationnelle\\n"
+            "- GROUPES : 7GIM2-3\\n- INTERVENANTS : DUPONT Jean\\n- DESCRIPTION : Maitrise des processus"
+            "      Les tiers-temps commencent à 8H40\\n\n"
+            "END:VEVENT\nBEGIN:VEVENT\nDTSTART:20261208T080000\n"
+            "SUMMARY: (MANIF) FITE_AI_1_2627\\n\n"
+            "DESCRIPTION:- TYPE_ACTIVITE : INDISP\\n- MODULES : \\n- GROUPES : PGE\\n- INTERVENANTS :  \\n"
+            "- DESCRIPTION : VACANCES\\n\n"
+            "END:VEVENT\nBEGIN:VEVENT\nDTSTART:20261209T080000\n"
+            "DESCRIPTION:- TYPE_ACTIVITE : TPS\\n- MODULES : UEF Mécanique des Solides\\n- DESCRIPTION : \\n\n"
+            "END:VEVENT\nEND:VCALENDAR"
+        )
+        gipa, vacances, tp = lise.parse(ics)
+        self.assertEqual(gipa["title"], "GIPA")
+        self.assertEqual(
+            gipa["description"],
+            "Maitrise des processus\nLes tiers-temps commencent à 8H40\nED · Groupe 7GIM2-3 · DUPONT Jean",
+        )
+        # Module vide : le champ GROUPES n'est pas pris pour le module, le texte libre sert de titre.
+        self.assertEqual(vacances["title"], "Vacances")
+        self.assertEqual(vacances["description"], "Indisponible · Groupe PGE")
+        self.assertEqual((tp["title"], tp["kind_class"]), ("UEF Mécanique des Solides", "tp"))
+
+    def test_renommage(self):
+        self.assertEqual(lise.rename_module("UEI Organiser excellence opérationnelle"), "GIPA")
+        self.assertEqual(lise.rename_module("UEI Réaliser-Produit"), "UEI Réaliser-Produit")
+
     def test_empreinte(self):
         self.assertTrue(lise.valid_id("2024-1234"))
         for bad in ["", "2024-123", "20241234", "2024-1234/../x", "abcd-efgh"]:

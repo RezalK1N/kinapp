@@ -53,9 +53,19 @@ Détail, risques et vérifications : `docs/edt-lise.md`. Branche `claude/project
   (`reason` = `no_id` / `not_configured` / `unreachable`, `stale`). Rien en base, cours hors
   de `content.Event`. Identifiant jamais dans les logs (empreinte HMAC).
 - Front : l'Agenda fusionne événements de la rez et cours (case « Afficher mes cours (Lise) »).
-  Couleurs : CM jaune orangé `--ev-cm`, ED violet `--ev-ed`, autres cours `--ev-ecole`
-  (`:root` de `styles.css`) ; **codes définitifs à recevoir de Rézal**. Titre = module
+  Couleurs : CM jaune orangé `--ev-cm`, ED violet `--ev-ed`, TP bleu franc `--ev-tp`
+  (`#1565d8`, demandé par Rézal le 2026-12-06), autres cours `--ev-ecole`
+  (`:root` de `styles.css`). Titre = module
   (`- MODULES :`), type lu dans `- TYPE_ACTIVITE :` (`ED_TD` affiché « ED »).
+- Retouches du 2026-12-06 (vrai flux lu) : le champ `- DESCRIPTION :` (« Droit et SST »,
+  consignes de contrôle) est repris en tête de `description` et dans `details` (1re ligne
+  affichée en italique dans la grille sur ordi). Sans module (vacances, manif), ce texte
+  sert de titre. Un champ vide n'avale plus la ligne suivante (avant : module = « - GROUPES : … »).
+  Types ajoutés : TEST/TEST_OH = « Contrôle » (classe `exam`), MANIF, INDISP.
+  Matières renommées : `lise.MODULE_TITLES` (texte cherché sans accents ni casse → nom
+  affiché), pour l'instant « Organiser excellence opérationnelle » → « GIPA ». Liste
+  complète à recevoir de Rézal. Ce module n'apparaît pas dans le flux de l'identifiant du
+  PC de dev (semaines du 30/11 au 19/04) : correspondance à vérifier sur la prod.
 - Réglages `LISE_*` (`LISE_ICAL_URL`, vide = désactivé ; `LISE_Z_IS_LOCAL` si décalage horaire).
   Cache LocMem passé à 4677 entrées.
 

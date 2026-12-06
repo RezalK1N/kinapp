@@ -20,14 +20,16 @@ Règles :
   la copie de secours (`stale = true`) ou `available = false`, jamais une erreur.
 
 Dépendance à surveiller : l'URL du flux et la forme de la description (lignes
-« - MODULES : », « - TYPE_ACTIVITE : », « - GROUPES : », « - INTERVENANTS : »,
-reprises de better-lise). Si elles changent, on garde au pire le titre brut.
+« - TYPE_ACTIVITE : », « - MODULES : », « - GROUPES : », « - INTERVENANTS : »,
+« - DESCRIPTION : », vues dans un vrai flux le 2026-12-06). Si elles changent, on
+garde au pire le titre brut.
 """
 import hashlib
 import hmac
 import logging
 import re
 import threading
+import unicodedata
 from datetime import datetime, timedelta
 from datetime import timezone as dt_timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -52,10 +54,23 @@ TYPE_LABELS = {
     "TRAVAIL_AUTONOME": "Travail autonome",
     "PROJET": "Projet",
     "EXAMEN": "Examen",
+    "TEST": "Contrôle",
+    "TEST_OH": "Contrôle",
+    "MANIF": "Événement",
+    "INDISP": "Indisponible",  # vacances, fermetures
 }
 
 # Famille de cours, pour la couleur dans l'agenda (CM jaune orangé, ED violet…).
-TYPE_CLASSES = {"CM": "cm", "ED_TD": "ed", "TD": "ed", "TPS": "tp", "TP": "tp", "EXAMEN": "exam"}
+TYPE_CLASSES = {
+    "CM": "cm", "ED_TD": "ed", "TD": "ed", "TPS": "tp", "TP": "tp",
+    "EXAMEN": "exam", "TEST": "exam", "TEST_OH": "exam",
+}
+
+# Matières mal nommées dans Lise : texte cherché dans le nom du module (sans accents ni
+# casse, tirets = espaces) -> nom affiché. Demandé par Rézal ; compléter au besoin.
+MODULE_TITLES = {
+    "organiser excellence operationnelle": "GIPA",
+}
 
 _locks: dict[str, threading.Lock] = {}
 _locks_guard = threading.Lock()
@@ -101,8 +116,37 @@ def _when(value: str, params: dict) -> datetime:
 
 
 def _field(description: str, name: str) -> str:
-    m = re.search(rf"^\s*-?\s*{name}\s*:\s*(.+?)\s*$", description, re.MULTILINE | re.IGNORECASE)
+    # [ \t]* et pas \s* : un champ vide (« - MODULES : ») ne doit pas avaler la ligne suivante.
+    m = re.search(rf"^[ \t]*-?[ \t]*{name}[ \t]*:[ \t]*(.*?)[ \t]*$", description, re.MULTILINE | re.IGNORECASE)
     return m[1].strip() if m else ""
+
+
+def _paragraphs(value: str) -> str:
+    """Texte libre de Lise : ses retours à la ligne arrivent en suites d'espaces."""
+    lines = re.split(r"\s*\n\s*| {3,}|\t+", value.strip())
+    text = "\n".join(" ".join(line.split()) for line in lines if line.strip())
+    half = text.split(" - ")  # Lise répète parfois le texte : « X - X »
+    if len(half) == 2 and half[0] == half[1]:
+        text = half[0]
+    return text
+
+
+def _norm(value: str) -> str:
+    plain = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode().lower()
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", plain).split())
+
+
+def rename_module(title: str) -> str:
+    key = _norm(title)
+    for match, new in MODULE_TITLES.items():
+        if _norm(match) in key:
+            return new
+    return title
+
+
+def _is_code(summary: str) -> bool:
+    """Titre Lise fait de codes (« FITE_S7_GICA_AI_2627 (ED_TD) … ») : rien à montrer."""
+    return not summary.strip() or bool(re.search(r"[A-Z0-9]+_[A-Z0-9_]*\d{4}", summary))
 
 
 def _clean(value: str) -> str:
@@ -111,7 +155,8 @@ def _clean(value: str) -> str:
 
 def _sentence(value: str) -> str:
     """« MECANIQUE DES FLUIDES » -> « Mecanique des fluides » (codes Lise tout en capitales)."""
-    return value[:1] + value[1:].lower() if value.isupper() else value
+    # Seulement un vrai mot en capitales : « UEL LV2 » ou « 7GIE2-APE » sont des sigles, on les garde.
+    return value[:1] + value[1:].lower() if value.isupper() and re.search(r"[A-Z]{5,}", value) else value
 
 
 def _event(props: dict) -> dict | None:
@@ -123,9 +168,11 @@ def _event(props: dict) -> dict | None:
     end = _when(*props["DTEND"]) if "DTEND" in props else None
     if end and end < start:
         end = None
-    summary = _clean(_unescape(props.get("SUMMARY", ("",))[0]))
+    raw_summary = _unescape(props.get("SUMMARY", ("",))[0])
+    summary = "" if _is_code(raw_summary) else _clean(raw_summary)
     raw = _unescape(props.get("DESCRIPTION", ("",))[0])
     module = _sentence(_clean(_field(raw, "MODULES")))
+    details = _paragraphs(_field(raw, "DESCRIPTION"))
     kind_code = _field(raw, "TYPE_ACTIVITE").upper()
     if not kind_code:  # sinon on tente le début du titre (« CM Mécanique »)
         m = re.match(r"(CM|ED|TD|TPS?|EXAMEN)\b", summary.upper())
@@ -133,11 +180,16 @@ def _event(props: dict) -> dict | None:
     kind = TYPE_LABELS.get(kind_code, _clean(kind_code).capitalize())
     group = _clean(_field(raw, "GROUPES"))
     teacher = _clean(_field(raw, "INTERVENANTS"))
-    if module or kind or group or teacher:
+    # Sans module (vacances, amphi d'info…), le texte libre sert de titre.
+    title = module or summary or _sentence(details.split("\n")[0][:77]) or kind or "Cours"
+    if not module and not summary and details and _sentence(details.split("\n")[0][:77]) == title:
+        details = "\n".join(details.split("\n")[1:])
+    if module or kind or group or teacher or details:
         parts = [kind, f"Groupe {group}" if group else "", teacher]
         if module and summary and summary.lower() != module.lower():
             parts.insert(0, summary)
-        description = " · ".join(p for p in parts if p)
+        meta = " · ".join(p for p in parts if p)
+        description = "\n".join(p for p in [details, meta] if p)[:1000]
     else:
         description = " ".join(raw.split())[:460]
     uid = _unescape(props.get("UID", ("",))[0]).strip()
@@ -145,11 +197,12 @@ def _event(props: dict) -> dict | None:
     return {
         "id": f"lise-{ident}",
         "source": "ecole",
-        "title": module or summary or "Cours",
+        "title": rename_module(title),
         "description": description,
         "location": _clean(_unescape(props.get("LOCATION", ("",))[0])),
         "start": start.isoformat(),
         "end": end.isoformat() if end else None,
+        "details": details,  # texte libre de Lise (« Droit et SST »), aussi en tête de description
         "kind": kind,
         "kind_class": TYPE_CLASSES.get(kind_code, "autre"),
         "author": None,

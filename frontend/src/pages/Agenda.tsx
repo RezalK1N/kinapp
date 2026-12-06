@@ -9,10 +9,11 @@ import { useApi } from "../hooks";
 
 const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 /** Légende : la rez, puis les cours par type (une couleur par famille). */
-const LEGEND: [string, string][] = [["kinapp", "Rez"], ["cm", "CM"], ["ed", "ED"], ["autre", "Autres cours"]];
+const LEGEND: [string, string][] = [["kinapp", "Rez"], ["cm", "CM"], ["ed", "ED"], ["tp", "TP"], ["autre", "Autres cours"]];
+const KIND_COLORS = new Set(["cm", "ed", "tp"]);
 const SHOW_COURSES_KEY = "kinapp.agenda.cours";
 const legendKey = (e: EventItem) =>
-  e.source !== "ecole" ? "kinapp" : e.kind_class === "cm" || e.kind_class === "ed" ? e.kind_class : "autre";
+  e.source !== "ecole" ? "kinapp" : e.kind_class && KIND_COLORS.has(e.kind_class) ? e.kind_class : "autre";
 const HOURS = (DAY_END - DAY_START) / 60;
 const LABELS = Array.from({ length: Math.ceil((DAY_END - DAY_START) / BLOCK) }, (_, i) => DAY_START + i * BLOCK);
 
@@ -136,6 +137,7 @@ export default function Agenda() {
                 >
                   <span className="wk-time">{fmtTime(s.e.start)}{s.e.kind && ` ${s.e.kind}`}</span>
                   <span className="wk-title">{s.e.title}</span>
+                  {s.e.details && <span className="wk-loc wk-details">{s.e.details.split("\n")[0]}</span>}
                   {s.e.location && <span className="wk-loc">{s.e.location}</span>}
                 </button>
               );

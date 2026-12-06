@@ -9,6 +9,7 @@
   /* Cours de l'école dans l'agenda (couleurs provisoires, codes définitifs à venir de Rézal). */
   --ev-cm: #f2a33a;
   --ev-ed: #7b4fc4;
+  --ev-tp: #1565d8; /* TP : un vrai bleu, distinct de l'ardoise des autres cours (Rézal) */
   --ev-ecole: #2e6f8e;
   --panel: #eef2f4;
   --line: #d5dde1;
@@ -190,12 +191,14 @@ textarea { resize: vertical; }
 .wk-ev.kind-cm { background: var(--ev-cm); color: #241500; } /* fond clair : texte foncé */
 .wk-ev.kind-cm.cut-top, .wk-ev.kind-cm.cut-bottom { border-color: rgb(0 0 0 / 0.35); }
 .wk-ev.kind-ed { background: var(--ev-ed); }
+.wk-ev.kind-tp { background: var(--ev-tp); }
 .wk-ev.past { filter: saturate(0.3) brightness(0.92); }
 .wk-ev.sel { outline: 2px solid var(--ink); outline-offset: 1px; z-index: 2; opacity: 1; }
 .wk-ev.cut-top { border-top-left-radius: 0; border-top-right-radius: 0; border-top: 2px dashed rgb(255 255 255 / 0.8); }
 .wk-ev.cut-bottom { border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: 2px dashed rgb(255 255 255 / 0.8); }
 .wk-time { font-weight: 600; opacity: 0.9; font-variant-numeric: tabular-nums; }
 .wk-title { font-weight: 600; overflow-wrap: break-word; hyphens: auto; }
+.wk-details { font-style: italic; }
 .wk-loc { display: none; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wk-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--red); z-index: 3; pointer-events: none; }
 .wk-now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
@@ -204,6 +207,7 @@ textarea { resize: vertical; }
 .wk-legend { flex-wrap: wrap; row-gap: 4px; }
 .wk-legend .wl-cm::before { background: var(--ev-cm); }
 .wk-legend .wl-ed::before { background: var(--ev-ed); }
+.wk-legend .wl-tp::before { background: var(--ev-tp); }
 .wk-legend .wl-autre::before { background: var(--ev-ecole); }
 .wk-status { margin: 0 0 8px; }
 .wk-status p { margin: 2px 0 0; }

@@ -86,6 +86,8 @@ export type EventItem = {
   /** Cours de l'école : type lisible (« CM », « TD »…) et famille pour la couleur. */
   kind?: string;
   kind_class?: "cm" | "ed" | "tp" | "exam" | "autre";
+  /** Cours de l'école : texte libre de Lise (« Droit et SST »), vide le plus souvent. */
+  details?: string;
 };
 
 /** Cours Lise du PG connecté pour une période (GET /api/edt). */
