@@ -113,7 +113,10 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Cache mémoire par processus. Assez d'entrées pour l'EDT Lise de chaque PG (une par
 # identifiant, voir ecole/lise.py) en plus de l'annuaire, des stats Kfet, etc.
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-                      "OPTIONS": {"MAX_ENTRIES": 4677}}}
+                      "OPTIONS": {"MAX_ENTRIES": 4677}},
+          # Compteurs partagés entre les processus gunicorn (limites de connexion et de
+          # photos) : table créée par « manage.py createcachetable » (service migrate).
+          "shared": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "kinapp_cache"}}
 # Durée de cache de l'annuaire (secondes) : niki n'est lu qu'une fois par période.
 KINAPP_DIRECTORY_TTL = env.int("KINAPP_DIRECTORY_TTL", default=460)
 
@@ -142,6 +145,10 @@ REST_FRAMEWORK = {
     "UNAUTHENTICATED_USER": None,
     "DEFAULT_THROTTLE_RATES": {"login": env("KINAPP_LOGIN_RATE", default="10/min")},
 }
+# Bruteforce sur un compte, quelle que soit l'adresse IP : après N échecs, l'identifiant est
+# refusé pendant M minutes.
+KINAPP_LOGIN_MAX_FAILURES = env.int("KINAPP_LOGIN_MAX_FAILURES", default=5)
+KINAPP_LOGIN_LOCK_MINUTES = env.int("KINAPP_LOGIN_LOCK_MINUTES", default=15)
 
 # --- Identité : niki + LDAP -----------------------------------------------
 # KINAPP_AUTH_MODE :
@@ -238,8 +245,11 @@ PHOTOS = {
     # false = Django les envoie lui-même (dev).
     "ACCEL": env.bool("PHOTOS_ACCEL", default=False),
     "PAGE_SIZE": env.int("PHOTOS_PAGE_SIZE", default=60),
-    # Originaux téléchargeables par PG et par jour (0 = bouton masqué).
-    "ORIGINALS_PER_DAY": env.int("PHOTOS_ORIGINALS_PER_DAY", default=200),
+    # Limites par PG et par jour, contre l'aspiration avec un compte volé (0 = originaux
+    # désactivés). Au-delà : refus jusqu'au lendemain et alerte dans l'admin.
+    "ORIGINALS_PER_DAY": env.int("PHOTOS_ORIGINALS_PER_DAY", default=50),
+    "LARGE_PER_DAY": env.int("PHOTOS_LARGE_PER_DAY", default=1500),
+    "THUMBS_PER_DAY": env.int("PHOTOS_THUMBS_PER_DAY", default=8000),
     # Nombre max de nouvelles photos traitées par passe horaire (0 = sans limite). La
     # première passe d'un gros album se lance plutôt à la main, la nuit (docs/photos.md).
     "MAX_PER_RUN": env.int("PHOTOS_MAX_PER_RUN", default=1500),
@@ -297,7 +307,7 @@ LDAP = {
     # Bind anonyme possible : BIND_DN vide. Com_int est à créer dans le LDAP.
     "GROUP_ROLE_MAP": env.dict(
         "LDAP_GROUP_ROLE_MAP",
-        default=dict(p.split("=") for p in "team_rezal=admin,ViziO=admin,MT=admin,zt_cercle=zio,team_kfet=zikfet,Com_int=comm".split(",")),
+        default=dict(p.split("=") for p in "team_rezal=admin|rezal,ViziO=admin,MT=admin,zt_cercle=zio,team_kfet=zikfet,Com_int=comm".split(",")),
     ),
     "ATTR_BUCQUE": env("LDAP_ATTR_BUCQUE", default=""),
     "ATTR_FAMS": env("LDAP_ATTR_FAMS", default=""),

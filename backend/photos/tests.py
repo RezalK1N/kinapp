@@ -14,7 +14,7 @@ from accounts.models import Profile
 from accounts.providers.base import Identity
 
 from . import images, index, nas
-from .models import Album, Photo, RemovalRequest
+from .models import Album, Photo, QuotaAlert, RemovalRequest
 
 
 def jpeg(w=3000, h=2000, gps=True) -> bytes:
@@ -203,6 +203,16 @@ class ApiTests(Base):
             self.assertTrue(b"".join(r.streaming_content).startswith(b"\xff\xd8"))
             self.assertIn("attachment", r["Content-Disposition"])
             self.assertEqual(self.c.get(f"/api/photos/{p.pk}/original").status_code, 429)
+
+    def test_limite_du_jour_et_alerte(self):
+        p = Photo.objects.first()
+        with override_settings(PHOTOS={**settings.PHOTOS, "LARGE_PER_DAY": 2}):
+            codes = [self.c.get(f"/api/photos/{p.pk}/large").status_code for _ in range(4)]
+        self.assertEqual(codes, [200, 200, 429, 429])
+        a = QuotaAlert.objects.get()
+        self.assertEqual((a.user, a.kind), (self.user, "large"))
+        # Les miniatures ont leur propre compteur.
+        self.assertEqual(self.c.get(f"/api/photos/{p.pk}/thumb").status_code, 200)
 
 
 class ClientTests(TestCase):

@@ -38,6 +38,7 @@ def sync_user(identity):
     # Les admins Kinapp ont accès à /admin (modération, dépannage).
     user.is_staff = is_admin or user.is_superuser
     user.save()
+    sync_admin_groups(user, identity.roles)
     Profile.objects.update_or_create(
         user=user,
         defaults={
@@ -49,3 +50,20 @@ def sync_user(identity):
         },
     )
     return user
+
+
+def sync_admin_groups(user, roles):
+    """Groupes de permissions de /admin selon les rôles (R.ADMIN_GROUPS) : ajoutés ou
+    retirés à chaque connexion, donc toujours alignés sur le LDAP."""
+    from django.contrib.auth.models import Group, Permission
+
+    roles = set(roles)
+    for role, (name, apps) in R.ADMIN_GROUPS.items():
+        group, created = Group.objects.get_or_create(name=name)
+        perms = Permission.objects.filter(content_type__app_label__in=apps)
+        if created or group.permissions.count() != perms.count():
+            group.permissions.set(perms)
+        if role in roles:
+            user.groups.add(group)
+        else:
+            user.groups.remove(group)

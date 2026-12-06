@@ -29,6 +29,27 @@ class MockLoginTests(TestCase):
         r = self.client.post("/api/auth/login", {"username": "pg", "password": "x"}, format="json", HTTP_X_CSRFTOKEN=token)
         self.assertEqual(r.status_code, 400)
 
+    @override_settings(KINAPP_LOGIN_MAX_FAILURES=3)
+    def test_compte_verrouille_apres_echecs(self):
+        token = self._csrf()
+        post = lambda pw, u="pg": self.client.post(  # noqa: E731
+            "/api/auth/login", {"username": u, "password": pw}, format="json", HTTP_X_CSRFTOKEN=token)
+        self.assertEqual([post("x").status_code for _ in range(3)], [400, 400, 400])
+        r = post("kinapp")  # bon mot de passe, mais compte verrouillé
+        self.assertEqual(r.status_code, 429)
+        self.assertIn("Trop d'essais", r.json()["detail"])
+        self.assertEqual(post("kinapp", "PG").status_code, 429)  # même compte, casse différente
+        self.assertEqual(post("kinapp", "comm").status_code, 200)  # les autres comptes ne sont pas touchés
+
+    def test_succes_remet_le_compteur_a_zero(self):
+        post = lambda pw: self.client.post(  # noqa: E731
+            "/api/auth/login", {"username": "pg", "password": pw}, format="json", HTTP_X_CSRFTOKEN=self._csrf())
+        with override_settings(KINAPP_LOGIN_MAX_FAILURES=2):
+            post("x")
+            self.assertEqual(post("kinapp").status_code, 200)
+            post("x")
+            self.assertEqual(post("kinapp").status_code, 200)
+
     def test_login_requires_csrf(self):
         r = self.client.post("/api/auth/login", {"username": "pg", "password": "kinapp"}, format="json")
         self.assertEqual(r.status_code, 403)
@@ -254,7 +275,7 @@ class DefaultRoleMapTests(TestCase):
         from django.conf import settings
 
         m = {k.lower(): v for k, v in settings.LDAP["GROUP_ROLE_MAP"].items()}
-        self.assertEqual(m["team_rezal"], "admin")
+        self.assertEqual(m["team_rezal"], "admin|rezal")
         self.assertEqual(m["com_int"], "comm")
         self.assertEqual(m["team_kfet"], "zikfet")
         self.assertEqual(m["zt_cercle"], "zio")
@@ -384,3 +405,20 @@ class PrivacyTests(TestCase):
         self.assertTrue(User.objects.filter(username="pg").exists())
         call_command("purge_profils", stdout=StringIO())
         self.assertEqual(sorted(User.objects.values_list("username", flat=True)), ["recent", "root"])
+
+
+class AdminGroupsTests(TestCase):
+    def test_role_rezal_donne_les_droits_photos(self):
+        from accounts.backends import sync_user
+
+        u = sync_user(Identity(username="r", roles=["admin", "rezal"]))
+        self.assertTrue(u.is_staff)
+        self.assertTrue(u.has_perm("photos.change_album"))
+        self.assertTrue(u.has_perm("photos.view_removalrequest"))
+        self.assertFalse(u.has_perm("content.change_event"))
+        # Sorti de team_rezal dans le LDAP : droits retirés à la connexion suivante.
+        from django.contrib.auth import get_user_model
+
+        u = sync_user(Identity(username="r", roles=["admin"]))
+        u = get_user_model().objects.get(pk=u.pk)
+        self.assertFalse(u.has_perm("photos.change_album"))
