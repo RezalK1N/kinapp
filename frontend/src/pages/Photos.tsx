@@ -1,0 +1,205 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { api, type PhotoAlbumPage, type PhotoAlbums, type PhotoItem } from "../api";
+import { useApi } from "../hooks";
+
+const fmtDate = (d: string | null) =>
+  d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
+
+/** Liste des albums publiés. */
+export default function Photos() {
+  const { data, error } = useApi<PhotoAlbums>("photos/albums");
+  return (
+    <div className="page">
+      <h1>Photos</h1>
+      <p className="muted small">Les albums des phot'ss, réservés aux PG connectés. Ne les republie pas ailleurs sans l'accord des personnes.</p>
+      {error && <p className="error">{error}</p>}
+      {data && !data.available && <p className="cv-note small">L'onglet Photos n'est pas encore branché.</p>}
+      {data && data.available && data.albums.length === 0 && (
+        <p className="cv-note small">Aucun album publié pour l'instant.</p>
+      )}
+      {data && data.albums.length > 0 && (
+        <ul className="ph-albums">
+          {data.albums.map((a) => (
+            <li key={a.id}>
+              <Link to={`/photos/${a.id}`} className="ph-album">
+                <div className="ph-cover">{a.cover && <img src={a.cover} alt="" loading="lazy" />}</div>
+                <div className="ph-album-title">{a.title}</div>
+                <div className="muted small">
+                  {[fmtDate(a.date), `${a.count} photo${a.count > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Un album : grille de miniatures chargée au fil du défilement, puis vue en grand. */
+export function PhotoAlbum() {
+  const { id } = useParams();
+  const [title, setTitle] = useState("");
+  const [total, setTotal] = useState<number | null>(null);
+  const [photos, setPhotos] = useState<PhotoItem[]>([]);
+  const [next, setNext] = useState<number | null>(0);
+  const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState<number | null>(null);
+  const [originals, setOriginals] = useState(false);
+  const busy = useRef(false);
+  const sentinel = useRef<HTMLDivElement>(null);
+
+  const loadMore = useCallback(() => {
+    if (busy.current || next === null) return;
+    busy.current = true;
+    api<PhotoAlbumPage>(`photos/albums/${id}?offset=${next}`)
+      .then((d) => {
+        setTitle(d.album.title);
+        setTotal(d.total);
+        setPhotos((p) => [...p, ...d.photos.filter((x) => !p.some((y) => y.id === x.id))]);
+        setNext(d.next);
+      })
+      .catch((e: Error) => (setError(e.message), setNext(null)))
+      .finally(() => (busy.current = false));
+  }, [id, next]);
+
+  useEffect(() => {
+    api<PhotoAlbums>("photos/albums").then((d) => setOriginals(d.originals)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el) return;
+    const obs = new IntersectionObserver((e) => e[0].isIntersecting && loadMore(), { rootMargin: "800px" });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [loadMore]);
+
+  const removed = (pid: number) => {
+    setPhotos((p) => p.filter((x) => x.id !== pid));
+    setTotal((t) => (t === null ? t : t - 1));
+    setOpen(null);
+  };
+
+  return (
+    <div className="page">
+      <Link to="/photos" className="muted small ph-back">← Albums</Link>
+      <h1>{title || "Album"}</h1>
+      {total !== null && <p className="muted small">{total} photo{total > 1 ? "s" : ""}</p>}
+      {error && <p className="error">{error}</p>}
+      <ul className="ph-grid">
+        {photos.map((p, i) => (
+          <li key={p.id}>
+            <button type="button" className="ph-cell" onClick={() => setOpen(i)} aria-label={`Ouvrir ${p.name}`}>
+              <img src={p.thumb} alt="" loading="lazy" width={p.w} height={p.h} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div ref={sentinel} className="ph-sentinel">{next !== null && !error && <span className="muted small">Chargement…</span>}</div>
+      {open !== null && photos[open] && (
+        <Viewer
+          photos={photos}
+          index={open}
+          originals={originals}
+          onIndex={(i) => {
+            setOpen(i);
+            if (i >= photos.length - 5) loadMore();
+          }}
+          onClose={() => setOpen(null)}
+          onRemoved={removed}
+        />
+      )}
+    </div>
+  );
+}
+
+function Viewer({ photos, index, originals, onIndex, onClose, onRemoved }: {
+  photos: PhotoItem[];
+  index: number;
+  originals: boolean;
+  onIndex: (i: number) => void;
+  onClose: () => void;
+  onRemoved: (id: number) => void;
+}) {
+  const p = photos[index];
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const touch = useRef<number | null>(null);
+  const prev = () => index > 0 && onIndex(index - 1);
+  const nxt = () => index < photos.length - 1 && onIndex(index + 1);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (asking) return;
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowLeft") prev();
+      if (e.key === "ArrowRight") nxt();
+    };
+    window.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  });
+
+  useEffect(() => {
+    // Précharge la suivante pour que le balayage soit instantané.
+    const n = photos[index + 1];
+    if (n) new Image().src = n.large;
+    setAsking(false);
+    setErr(null);
+  }, [index, photos]);
+
+  const ask = async () => {
+    try {
+      await api(`photos/${p.id}/retrait`, { method: "POST", json: { reason } });
+      onRemoved(p.id);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  return (
+    <div className="ph-viewer" role="dialog" aria-modal="true" aria-label={p.name}
+      onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
+      onTouchEnd={(e) => {
+        if (touch.current === null) return;
+        const dx = e.changedTouches[0].clientX - touch.current;
+        touch.current = null;
+        if (dx > 50) prev();
+        if (dx < -50) nxt();
+      }}>
+      <div className="ph-bar">
+        <span className="small">{index + 1} / {photos.length}</span>
+        <button type="button" className="ph-icon" onClick={onClose} aria-label="Fermer">✕</button>
+      </div>
+      <div className="ph-stage" onClick={(e) => e.target === e.currentTarget && onClose()}>
+        {index > 0 && <button type="button" className="ph-nav left" onClick={prev} aria-label="Précédente">‹</button>}
+        <img key={p.id} src={p.large} alt="" />
+        {index < photos.length - 1 && <button type="button" className="ph-nav right" onClick={nxt} aria-label="Suivante">›</button>}
+      </div>
+      <div className="ph-actions">
+        {asking ? (
+          <div className="ph-ask">
+            <p className="small">La photo sera masquée tout de suite pour tout le monde, puis vérifiée par un admin. Le motif est facultatif.</p>
+            <textarea value={reason} maxLength={500} rows={2} placeholder="Motif (facultatif)" onChange={(e) => setReason(e.target.value)} />
+            {err && <p className="error small">{err}</p>}
+            <div className="ph-row">
+              <button type="button" className="btn" onClick={ask}>Masquer cette photo</button>
+              <button type="button" className="btn ghost" onClick={() => setAsking(false)}>Annuler</button>
+            </div>
+          </div>
+        ) : (
+          <div className="ph-row">
+            {originals && <a className="btn ghost" href={`/api/photos/${p.id}/original`} download>Télécharger l'original</a>}
+            <button type="button" className="btn ghost" onClick={() => setAsking(true)}>Demander le retrait</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

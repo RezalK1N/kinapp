@@ -21,8 +21,12 @@ x-api: &api
     DATABASE_URL: postgres://kinapp:${POSTGRES_PASSWORD:?à définir dans .env}@db:5432/kinapp
     DJANGO_DEBUG: "false"
     MEDIA_ROOT: /data/media
+    PHOTOS_CACHE_DIR: /data/photos
+    PHOTOS_ACCEL: "true"
   volumes:
     - media:/data/media
+    # Miniatures des photos : volume Docker, ou un disque à part (PHOTOS_CACHE_HOST=/srv/…).
+    - ${PHOTOS_CACHE_HOST:-photos}:/data/photos
   networks: [internal, egress]
   logging: *logging
 
@@ -72,7 +76,7 @@ services:
       retries: 3
       start_period: 30s
 
-  # Tâches périodiques (stats Kfet chaque heure, purge des profils inactifs chaque jour).
+  # Tâches périodiques (stats Kfet et photos du NAS chaque heure, purge des profils inactifs chaque jour).
   jobs:
     <<: *api
     command: ["jobs"]
@@ -96,6 +100,7 @@ services:
       - "${HTTP_BIND:-0.0.0.0}:${HTTPS_PORT:-443}:443"
     volumes:
       - media:/data/media:ro
+      - ${PHOTOS_CACHE_HOST:-photos}:/data/photos:ro
       - caddy_data:/data/caddy
       - caddy_config:/config/caddy
     networks: [internal, egress]
@@ -114,5 +119,6 @@ networks:
 volumes:
   pgdata:
   media:
+  photos:
   caddy_data:
   caddy_config:

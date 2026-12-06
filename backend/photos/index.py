@@ -1,0 +1,141 @@
+"""Indexation : découvre les albums, recense les photos et fabrique les miniatures.
+
+Lancé par `manage.py photos_index` (toutes les heures dans le service jobs). Lecture seule
+sur le NAS : List pour les dossiers, Download pour lire chaque nouvelle photo une fois.
+"""
+import logging
+import tempfile
+from pathlib import Path, PurePosixPath
+
+from django.conf import settings
+from django.db.models import Count, Q
+from django.utils import timezone
+
+from . import images
+from .models import Album, Photo
+from .nas import Client, NasError
+
+log = logging.getLogger("kinapp.photos")
+
+
+def _excluded(name: str) -> bool:
+    return name.startswith("@") or name.startswith(".") or name in settings.PHOTOS["EXCLUDE"]
+
+
+def _is_photo(name: str) -> bool:
+    return PurePosixPath(name).suffix.lower().lstrip(".") in {e.lower() for e in settings.PHOTOS["EXTENSIONS"]}
+
+
+def discover(nas: Client) -> int:
+    """Chaque sous-dossier d'une racine devient un album caché (s'il n'existe pas déjà)."""
+    created = 0
+    for root in settings.PHOTOS["ROOTS"]:
+        for e in nas.list(root):
+            if e.is_dir and not _excluded(e.name):
+                _, new = Album.objects.get_or_create(path=e.path, defaults={"title": e.name})
+                created += new
+    return created
+
+
+def walk(nas: Client, folder: str):
+    """Photos d'un dossier et de ses sous-dossiers."""
+    for e in nas.list(folder):
+        if _excluded(e.name):
+            continue
+        if e.is_dir:
+            yield from walk(nas, e.path)
+        elif _is_photo(e.name):
+            yield e
+
+
+def scan(nas: Client, album: Album) -> list[int]:
+    """Met l'index de l'album à jour ; renvoie les photos à (re)traiter."""
+    seen, todo = set(), []
+    known = {p.path: p for p in album.photos.all()}
+    for e in walk(nas, album.path):
+        seen.add(e.path)
+        p = known.get(e.path)
+        if p is None:
+            p = Photo.objects.filter(path=e.path).first()  # déplacée depuis un autre album
+            if p is None:
+                p = Photo(path=e.path)
+        changed = p.pk is None or p.size != e.size or p.mtime != e.mtime
+        p.album, p.name, p.size, p.mtime, p.missing = album, e.name, e.size, e.mtime, False
+        if changed:
+            p.ready = p.failed = False
+        p.save()
+        if not p.ready and not p.failed:
+            todo.append(p.pk)
+    album.photos.exclude(path__in=seen).update(missing=True)
+    return todo
+
+
+def process(nas: Client, photo: Photo, tmpdir: Path) -> bool:
+    src = tmpdir / f"src-{photo.pk}"
+    try:
+        with open(src, "wb") as f:
+            for chunk in nas.download(photo.path):
+                f.write(chunk)
+        info = images.make(photo.pk, src)
+    except NasError:
+        raise  # NAS indisponible : on arrête la passe, on réessaiera
+    except Exception as e:  # fichier abîmé, format inattendu…
+        log.warning("photo %s illisible : %s", photo.pk, type(e).__name__)
+        photo.failed = True
+        photo.save(update_fields=["failed"])
+        return False
+    finally:
+        src.unlink(missing_ok=True)
+    photo.width, photo.height = info["width"], info["height"]
+    photo.taken_at = info["taken_at"] or photo.taken_at
+    photo.ready = True
+    photo.save(update_fields=["width", "height", "taken_at", "ready"])
+    return True
+
+
+def refresh_counts():
+    for a in Album.objects.annotate(n=Count("photos", filter=Q(photos__ready=True, photos__hidden=False,
+                                                                photos__missing=False))):
+        if a.photo_count != a.n:
+            Album.objects.filter(pk=a.pk).update(photo_count=a.n)
+
+
+def run(only_visible: bool = True, limit: int | None = None, log_fn=log.info) -> dict:
+    """Une passe complète. Les albums cachés sont recensés mais pas traités (pas de
+    miniatures tant qu'ils ne sont pas publiés), sauf only_visible=False."""
+    limit = settings.PHOTOS["MAX_PER_RUN"] if limit is None else limit
+    stats = {"albums_new": 0, "done": 0, "failed": 0}
+    cache = images.cache_dir()
+    cache.mkdir(parents=True, exist_ok=True)
+    with Client() as nas, tempfile.TemporaryDirectory(dir=cache) as tmp:
+        stats["albums_new"] = discover(nas)
+        albums = Album.objects.all()
+        if only_visible:
+            albums = albums.filter(visible=True)
+        for album in albums:
+            try:
+                todo = scan(nas, album)
+                album.missing, album.last_error = False, ""
+            except NasError as e:
+                album.last_error = str(e)[:300]
+                if "408" in str(e):  # dossier introuvable
+                    album.missing = True
+                album.indexed_at = timezone.now()
+                album.save(update_fields=["missing", "last_error", "indexed_at"])
+                continue
+            for pk in todo:
+                if limit and stats["done"] + stats["failed"] >= limit:
+                    break
+                ok = process(nas, Photo.objects.get(pk=pk), Path(tmp))
+                stats["done" if ok else "failed"] += 1
+            if album.cover_id is None:
+                album.cover = album.photos.filter(ready=True, hidden=False, missing=False).first()
+            album.indexed_at = timezone.now()
+            album.save(update_fields=["missing", "last_error", "indexed_at", "cover"])
+            log_fn(f"{album.title} : {len(todo)} à traiter")
+    # Fichiers disparus du NAS : on garde la ligne (et son éventuel masquage), pas les images.
+    for pk in Photo.objects.filter(missing=True, ready=True).values_list("pk", flat=True):
+        images.remove(pk)
+    Photo.objects.filter(missing=True, ready=True).update(ready=False)
+    refresh_counts()
+    return stats

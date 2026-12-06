@@ -16,6 +16,7 @@ urlpatterns = [
     path("api/", include("recharge.urls")),
     path("api/", include("ecole.urls")),
     path("api/", include("notifs.urls")),
+    path("api/", include("photos.urls")),
 ]
 
 if settings.DEBUG:

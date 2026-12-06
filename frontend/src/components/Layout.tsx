@@ -9,6 +9,7 @@ export default function Layout() {
     { to: "/", label: "Accueil", icon: "home" },
     { to: "/infos", label: "Infos", icon: "info" },
     { to: "/agenda", label: "Agenda", icon: "agenda" },
+    { to: "/photos", label: "Photos", icon: "photo" },
     { to: "/recharger", label: "Recharger", icon: "card" },
     { to: "/cvis", label: "C'vis", icon: "cvis" },
     { to: "/machines", label: "Machines", icon: "machines" },

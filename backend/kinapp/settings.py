@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "recharge",
     "ecole",
     "notifs",
+    "photos",
 ]
 
 MIDDLEWARE = [
@@ -211,6 +212,39 @@ MACHINES = {
     "TTL": env.int("MACHINES_TTL", default=60),
 }
 
+# --- Photos : dossiers d'un NAS Synology, lus par l'API File Station (lecture seule) ---
+# URL, compte ou mot de passe vide = onglet Photos « pas encore branché ». Le compte NAS ne
+# doit avoir que la lecture sur les dossiers photos (voir docs/photos.md). Kinapp ne fait
+# que lister et télécharger : il ne crée, ne déplace et n'efface rien sur le NAS.
+PHOTOS = {
+    "NAS_URL": env("NAS_PHOTOS_URL", default="").rstrip("/"),
+    "NAS_USER": env("NAS_PHOTOS_USER", default=""),
+    "NAS_PASSWORD": env("NAS_PHOTOS_PASSWORD", default=""),
+    # Empreinte SHA-256 du certificat du NAS (souvent autosigné) : la connexion https est
+    # refusée si elle ne correspond pas. Vide = vérification normale des certificats.
+    "NAS_FINGERPRINT": env("NAS_PHOTOS_FINGERPRINT", default="").replace(":", "").lower(),
+    "TIMEOUT": env.float("NAS_PHOTOS_TIMEOUT", default=20),
+    # Dossiers dont chaque sous-dossier devient un album (caché tant qu'un admin ne l'a pas
+    # publié), séparés par des virgules. Ex. « /drive photss/Prom'ss,/drive photss/Drive 225 ».
+    "ROOTS": env.list("NAS_PHOTOS_ROOTS", default=[]),
+    "EXCLUDE": env.list("NAS_PHOTOS_EXCLUDE", default=["#recycle", "@eaDir", "#snapshot"]),
+    "EXTENSIONS": env.list("NAS_PHOTOS_EXTENSIONS", default=["jpg", "jpeg", "png"]),
+    # Miniatures et photos « en grand » faites par Kinapp (sans EXIF), jamais les originaux.
+    "CACHE_DIR": Path(env("PHOTOS_CACHE_DIR", default=str(BASE_DIR / "photos-cache"))),
+    "THUMB_PX": env.int("PHOTOS_THUMB_PX", default=400),
+    "LARGE_PX": env.int("PHOTOS_LARGE_PX", default=1600),
+    "QUALITY": env.int("PHOTOS_QUALITY", default=80),
+    # Caddy sert les fichiers du cache après le contrôle de Django (X-Accel-Redirect).
+    # false = Django les envoie lui-même (dev).
+    "ACCEL": env.bool("PHOTOS_ACCEL", default=False),
+    "PAGE_SIZE": env.int("PHOTOS_PAGE_SIZE", default=60),
+    # Originaux téléchargeables par PG et par jour (0 = bouton masqué).
+    "ORIGINALS_PER_DAY": env.int("PHOTOS_ORIGINALS_PER_DAY", default=200),
+    # Nombre max de nouvelles photos traitées par passe horaire (0 = sans limite). La
+    # première passe d'un gros album se lance plutôt à la main, la nuit (docs/photos.md).
+    "MAX_PER_RUN": env.int("PHOTOS_MAX_PER_RUN", default=1500),
+}
+
 # --- EDT de l'école : flux iCal public de Lise (ENSAM), lu en GET -----------------
 # Aucun mot de passe : le flux ne demande que l'identifiant Lise (2024-1234) saisi par le
 # PG dans son profil. Vide = cours désactivés. Voir ecole/lise.py.
@@ -311,7 +345,7 @@ KINAPP_LEGAL = {
     # Durée sans connexion après laquelle un profil Kinapp est supprimé (purge_profils).
     "RETENTION_DAYS": env.int("KINAPP_RETENTION_DAYS", default=365),
     # Changer la version fait réaccepter les règles d'usage à tout le monde.
-    "TERMS_VERSION": env("KINAPP_TERMS_VERSION", default="2026-12"),
+    "TERMS_VERSION": env("KINAPP_TERMS_VERSION", default="2026-12-photos"),
     "UPDATED": env("KINAPP_LEGAL_UPDATED", default="4 décembre 2026"),
 }
 

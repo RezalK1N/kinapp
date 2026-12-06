@@ -14,7 +14,18 @@
 	encode gzip zstd
 
 	handle /api/* {
-		reverse_proxy api:7746
+		reverse_proxy api:7746 {
+			# Photos : Django vérifie la session puis répond « X-Accel-Redirect: /12/12345-thumb.webp »,
+			# et Caddy envoie lui-même le fichier du cache (jamais accessible sans ce contrôle).
+			@photo header X-Accel-Redirect /*
+			handle_response @photo {
+				root * /data/photos
+				rewrite * {rp.header.X-Accel-Redirect}
+				method * GET
+				header Cache-Control "private, max-age=604800"
+				file_server
+			}
+		}
 	}
 	handle /admin* {
 		reverse_proxy api:7746

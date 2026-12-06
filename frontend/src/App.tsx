@@ -11,6 +11,7 @@ import Infos from "./pages/Infos";
 import Annuaire from "./pages/Annuaire";
 import Cvis from "./pages/Cvis";
 import Machines from "./pages/Machines";
+import Photos, { PhotoAlbum } from "./pages/Photos";
 import Recharger, { RechargeReturn } from "./pages/Recharger";
 import Kfet, { KfetGeneralStats, KfetPgView } from "./pages/Kfet";
 import { Confidentialite, MentionsLegales, TermsGate } from "./pages/Legal";
@@ -43,6 +44,8 @@ export default function App() {
         <Route path="recharger/retour/:id" element={<RechargeReturn kind="retour" />} />
         <Route path="recharger/annule/:id" element={<RechargeReturn kind="annule" />} />
         <Route path="recharger/erreur/:id" element={<RechargeReturn kind="erreur" />} />
+        <Route path="photos" element={<Photos />} />
+        <Route path="photos/:id" element={<PhotoAlbum />} />
         <Route path="cvis" element={<Cvis />} />
         <Route path="machines" element={<Machines />} />
         <Route path="profil" element={<Profile />} />
