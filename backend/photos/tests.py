@@ -128,6 +128,27 @@ class IndexTests(Base):
         self.assertFalse(images.file_path(p.pk, "thumb").exists())
         self.assertEqual(Album.objects.get().photo_count, 2)
 
+    def test_une_seule_passe_a_la_fois(self):
+        import fcntl
+
+        with open(Path(self.tmp) / ".index.lock", "w") as other:
+            fcntl.flock(other, fcntl.LOCK_EX)
+            self.assertTrue(index.run()["skipped"])
+        self.assertFalse(index.run()["skipped"])
+
+    def test_photo_creee_entre_temps(self):
+        # Une autre passe a créé la ligne entre la lecture de l'album et la création.
+        index.run()
+        Album.objects.update(visible=True)
+        a = Album.objects.get()
+        Photo.objects.create(album=a, path=f"{ROOT}/GUAI 2025/a.JPG", name="a.JPG")
+        with mock.patch.object(Album, "photos") as rel:
+            rel.all.return_value = []
+            rel.exclude.return_value.update.return_value = 0
+            todo = index.scan(FakeNas(), a)
+        self.assertEqual(len(todo), 3)
+        self.assertEqual(Photo.objects.filter(name="a.JPG").count(), 1)
+
     def test_image_illisible(self):
         index.run()
         Album.objects.update(visible=True)
