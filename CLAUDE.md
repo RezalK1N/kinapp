@@ -276,8 +276,13 @@ Détail, contrat, déploiement pas à pas et doublons de l'historique : `docs/re
   sans écriture) + config `/etc/kinapp-recharge/config.php` (secret partagé, IP, retours).
 - **Pas encore déployé** et PHP jamais exécuté (pas de PHP sur le PC). Préremplissage à
   confirmer en sandbox ou par une recharge réelle de 1 €.
-- Bug Kinapp à corriger : l'historique Kfet affiche `consos_lydia` en plus des consos →
-  chaque recharge en double et ~300 paiements abandonnés/mois affichés comme recharges.
+- Corrigé le 2026-12-10 (branche `claude/project-thread-cg34yi`) : l'historique Kfet
+  (`kfet/stats.history`) lisait aussi `consos_lydia`, d'où « Rechargement Lydia » +
+  « helloasso » pour chaque recharge, et une ligne Lydia dès la demande même sans paiement.
+  `consos_lydia` = demandes « en attente » créées par `recharge.php` avant paiement
+  (l'`order_ref` dont le webhook a besoin, on la garde) : Kinapp ne la lit plus du tout.
+  Rechargement affiché = conso de montant < 0 (produit 8309, avant 3222), seule source
+  qui crédite. `dry_run => false` en prod, crédits HelloAsso vérifiés par Rézal.
 
 ## Confidentialité, mentions légales, règles d'usage (2026-12-04)
 

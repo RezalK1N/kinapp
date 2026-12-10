@@ -25,7 +25,7 @@ colonne :
 ```sql
 GRANT SELECT (id, bucque, fams, proms, credit, nom, prenom, email, deleted, blairal) ON GestionKIN.users TO 'kinapp_ro'@'%';
 GRANT SELECT (id, users_id, consomateur_id, produits_id, date, montant, quantite) ON GestionKIN.consos TO 'kinapp_ro'@'%';
-GRANT SELECT (id, users_id, montant, date) ON GestionKIN.consos_lydia TO 'kinapp_ro'@'%';
+-- consos_lydia : plus lue depuis le 2026-12-10 (demandes « en attente », voir recharge.md)
 GRANT SELECT (id, name, categorie_id) ON GestionKIN.produits TO 'kinapp_ro'@'%';
 GRANT SELECT (id, name, entity_id) ON GestionKIN.categories TO 'kinapp_ro'@'%';
 GRANT SELECT ON GestionKIN.entities TO 'kinapp_ro'@'%';
@@ -52,7 +52,8 @@ lecture.
 ## Conventions de GestionKIN
 
 - `consos.montant` > 0 : conso (débit) ; < 0 : rechargement (ex. produit HelloAsso).
-- `consos_lydia.montant` : toujours négatif (rechargements Lydia).
+- `consos_lydia` : demandes de recharge créées **avant** paiement (montant négatif),
+  payées ou non. Kinapp ne la lit pas : le crédit réel est la conso de montant < 0.
 - Solde = `users.credit`.
 - Quelques lignes sont datées dans le futur (2033) : Kinapp ne lit que `date <= maintenant`.
 - `consomateur_id` peut différer de `users_id` (le payeur) : l'historique l'indique

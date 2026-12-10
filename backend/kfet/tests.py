@@ -41,6 +41,7 @@ def make_kfet_schema():
                 (6, 10, 10, 1, NOW + 7 * 365 * 86400, 2.5, 1)]
         for r in rows:
             cur.execute("INSERT INTO consos VALUES (%s, %s, %s, %s, %s, %s, %s)", r)
+        # Demande de recharge « en attente » (créée avant paiement) : jamais affichée.
         cur.execute("INSERT INTO consos_lydia VALUES (1, 10, -15, %s)", [NOW - 30])
 
 
@@ -129,13 +130,14 @@ class KfetTests(TestCase):
     def test_history_signs_payer_and_future(self):
         c = self.client_for()
         items = c.get("/api/kfet/me/history").json()
-        self.assertEqual([(i["kind"], i["amount"]) for i in items[:3]],
-                         [("recharge", "15.00"), ("recharge", "20.57"), ("conso", "-2.50")])
+        self.assertEqual([(i["kind"], i["amount"]) for i in items[:2]],
+                         [("recharge", "20.57"), ("conso", "-2.50")])
+        self.assertFalse(any(i["id"].startswith("l") or "Lydia" in i["label"] for i in items))
         self.assertTrue(all(i["date"] <= NOW + 5 for i in items))  # pas la ligne de 2033
         chips = next(i for i in items if i["label"] == "Chips")
         self.assertEqual((chips["amount"], chips["for"]), ("-1.20", "Kom'"))
-        older = c.get(f"/api/kfet/me/history?before={items[2]['date']}").json()
-        self.assertTrue(all(i["date"] < items[2]["date"] for i in older))
+        older = c.get(f"/api/kfet/me/history?before={items[1]['date']}").json()
+        self.assertTrue(older and all(i["date"] < items[1]["date"] for i in older))
 
     def test_pies_and_other_pg_page(self):
         c = self.client_for()

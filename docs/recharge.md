@@ -131,12 +131,18 @@ ni téléphone).
 | Contribution laissée par erreur | Rappel visible avant le paiement ; ne change pas le crédit Kfet |
 | Remboursement ou litige HelloAsso | Pas géré automatiquement (comme aujourd'hui) : débit à la main dans la Kfet |
 
-## Historique Kfet de Kinapp : doublons (constaté le 2026-12-04)
+## Historique Kfet de Kinapp : doublons (constaté le 2026-12-04, corrigé le 2026-12-10)
 
-Le site écrit chaque recharge deux fois : la ligne `consos_lydia` (créée avant paiement)
-et une conso « helloasso » (au paiement). L'historique Kinapp (`kfet/stats.py`) affiche
-les deux : en novembre 2026, 1037 des 1339 lignes consos_lydia doublent une conso, et
-~300 sont des paiements jamais faits, affichés quand même comme « Rechargement Lydia ».
-À corriger dans Kinapp (ne plus lister consos_lydia, ou seulement avec `id_consos` vide
-et `transaction_identifier` rempli, ce qui demande `GRANT SELECT (id_consos,
-transaction_identifier)` sur consos_lydia).
+Le site écrit chaque recharge deux fois : la ligne `consos_lydia` (créée par
+`recharge.php` / `qrcode_verif.php` **avant** le paiement, c'est l'`order_ref` que le
+webhook retrouve) et une conso « helloasso » (8309, écrite par le webhook au paiement).
+L'historique Kinapp (`kfet/stats.py`) affichait les deux : chaque recharge apparaissait
+en « Rechargement Lydia » + « helloasso », et un paiement abandonné laissait quand même
+un « Rechargement Lydia » (en novembre 2026, 1037 des 1339 lignes consos_lydia doublaient
+une conso, ~300 étaient des paiements jamais faits).
+
+Correctif : `stats.history` ne lit plus `consos_lydia` du tout. Un rechargement = une
+conso de montant < 0 (produit « helloasso », avant « Lydia » 3222), ce qui est exactement
+ce qui a crédité `users.credit`. La ligne « en attente » reste créée sur la VM : le
+webhook en a besoin, et la supprimer voudrait dire modifier le webhook en prod.
+Le `GRANT SELECT` sur `consos_lydia` n'est plus utile à Kinapp (peut être retiré).
