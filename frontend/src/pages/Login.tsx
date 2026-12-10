@@ -45,7 +45,7 @@ export default function Login() {
           <Link to="/confidentialite">Confidentialité</Link> · <Link to="/mentions-legales">Mentions légales</Link>
         </p>
         {import.meta.env.DEV && (
-          <p className="dev-hint small">Dev : pg, comm, admin ou zikfet, mot de passe « kinapp ».</p>
+          <p className="dev-hint small">Dev : pg, comm, admin ou zikfet (nongadz : refusé), mot de passe « kinapp ».</p>
         )}
       </form>
     </div>

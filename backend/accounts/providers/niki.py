@@ -72,13 +72,16 @@ class NikiProvider(IdentityProvider):
         ]
         join = ""
         pt = c["DB_PROFILE_TABLE"]
+        from ..gadz import flag_columns
+
+        flags = flag_columns(self.db_alias, c)
         if pt:
             select += [
                 col("p", c["DB_COL_BUCQUE"]),
                 col("p", c["DB_COL_FAMS"]),
                 col("p", c["DB_COL_PROMS"]),
                 col("p", c["DB_COL_PHONE"]),
-            ]
+            ] + [col("p", n) for n in flags]
             join = f" LEFT JOIN {q(pt)} p ON p.{q(c['DB_PROFILE_FK'])} = u.{q(c['DB_COL_ID'])}"
         else:
             select += ["NULL"] * 4
@@ -89,7 +92,7 @@ class NikiProvider(IdentityProvider):
         if row is None:
             make_password(password)  # même durée qu'un mauvais mot de passe
             return None
-        hashed, first, last, email, active, bucque, fams, proms, phone = row
+        hashed, first, last, email, active, bucque, fams, proms, phone = row[:9]
         if not hashed or not check_password(password, hashed):
             return None
         if c["DB_COL_ACTIVE"] and not active:
@@ -102,6 +105,8 @@ class NikiProvider(IdentityProvider):
             "fams": str(fams or ""),
             "proms": str(proms or ""),
             "phone": str(phone or ""),
+            # Sans fiche (LEFT JOIN vide) les cases valent NULL : pas enregistré.
+            "registered": any(bool(v) for v in row[9:]) if flags else None,
         }
 
     def authenticate(self, username, password):
@@ -135,4 +140,5 @@ class NikiProvider(IdentityProvider):
             proms=data.get("proms") or info["proms"],
             roles=info["roles"],
             phone=data.get("phone", ""),
+            registered=data.get("registered"),
         )

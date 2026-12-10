@@ -11,6 +11,8 @@ MOCK_USERS = {
     "comm": Identity("comm", "Camille", "Martin", "comm@example.org", "Kom'", "87", "224", ["comm"], "06 00 00 00 01"),
     "admin": Identity("admin", "Alex", "Bernard", "admin@example.org", "Rézal", "77", "223", ["admin"], "06 00 00 00 02"),
     "zikfet": Identity("zikfet", "Sam", "Petit", "zikfet@example.org", "Zi'Kfet", "54", "224", ["zikfet"], "06 00 00 00 03"),
+    # Ni « is gadz » ni « is conscrit » dans niki : connexion refusée avec un message dédié.
+    "nongadz": Identity("nongadz", "Paul", "Durand", "", "", "", "226", [], "", registered=False),
 }
 
 

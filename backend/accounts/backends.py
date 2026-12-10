@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.backends import BaseBackend
 
 from . import roles as R
+from .gadz import NotRegistered
 from .models import Profile
 from .providers import get_provider
 
@@ -16,6 +17,9 @@ class KinappBackend(BaseBackend):
         identity = get_provider().authenticate(username.strip(), password)
         if identity is None:
             return None
+        if identity.registered is False:
+            # Pas une PermissionDenied : authenticate() de Django l'avalerait.
+            raise NotRegistered(identity.username)
         return sync_user(identity)
 
     def get_user(self, user_id):

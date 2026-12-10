@@ -50,6 +50,18 @@ class MockLoginTests(TestCase):
             post("x")
             self.assertEqual(post("kinapp").status_code, 200)
 
+    def test_pas_gadz_ni_conscrit_message_dedie(self):
+        token = self._csrf()
+        r = self.client.post("/api/auth/login", {"username": "nongadz", "password": "kinapp"}, format="json", HTTP_X_CSRFTOKEN=token)
+        self.assertEqual(r.status_code, 403)
+        self.assertIn("pas enregistré gadzarts", r.json()["detail"])
+        self.assertEqual(self.client.get("/api/me").status_code, 403)
+        from django.contrib.auth import get_user_model
+
+        self.assertFalse(get_user_model().objects.filter(username="nongadz").exists())  # aucun compte local créé
+        r = self.client.post("/api/auth/login", {"username": "nongadz", "password": "x"}, format="json", HTTP_X_CSRFTOKEN=token)
+        self.assertEqual(r.json()["detail"], "Identifiant ou mot de passe incorrect.")  # mauvais mot de passe : rien ne fuit
+
     def test_login_requires_csrf(self):
         r = self.client.post("/api/auth/login", {"username": "pg", "password": "kinapp"}, format="json")
         self.assertEqual(r.status_code, 403)
@@ -107,7 +119,7 @@ class NikiDbMethodTests(TestCase):
             )
             cur.execute(
                 "CREATE TABLE niki_utilisateur (user_ptr_id integer, bucque varchar(50), fams varchar(10),"
-                " proms varchar(10), phone varchar(20))"
+                " proms varchar(10), phone varchar(20), is_gadz bool, is_conscrit bool)"
             )
             cur.execute(
                 "INSERT INTO niki_user VALUES (1, 'jdupont', %s, 'Jean', 'Dupont', 'j@x.fr', %s),"
@@ -116,8 +128,13 @@ class NikiDbMethodTests(TestCase):
                 [h, True, h, False, h, True, h, True],
             )
             cur.execute(
-                "INSERT INTO niki_utilisateur VALUES (1, 'Zgeg 42', '46', '224', '0611223344'), (4, 'Vieux', '77', '210', '')"
+                "INSERT INTO niki_utilisateur VALUES (1, 'Zgeg 42', '46', '224', '0611223344', %s, %s),"
+                " (4, 'Vieux', '77', '210', '', %s, %s)",
+                [True, False, False, False],
             )
+        from django.core.cache import cache
+
+        cache.clear()
 
     def provider(self, **overrides):
         from django.conf import settings
@@ -151,6 +168,31 @@ class NikiDbMethodTests(TestCase):
     def test_missing_profile_falls_back_to_ldap(self):
         self.assertEqual(self.provider().authenticate("sansfiche", "secret").bucque, "ldap")
 
+    def test_cases_gadz_conscrit(self):
+        from django.db import connection
+
+        p = self.provider()
+        self.assertTrue(p.authenticate("jdupont", "secret").registered)
+        self.assertFalse(p.authenticate("expire", "secret").registered)  # ni gadz ni conscrit
+        self.assertFalse(p.authenticate("sansfiche", "secret").registered)  # pas de fiche niki
+        with connection.cursor() as cur:
+            cur.execute("UPDATE niki_utilisateur SET is_conscrit = %s WHERE user_ptr_id = 4", [True])
+        self.assertTrue(p.authenticate("expire", "secret").registered)
+        with mock.patch("accounts.backends.get_provider", return_value=p), self.assertRaises(Exception) as ctx:
+            from accounts.backends import KinappBackend
+
+            with connection.cursor() as cur:
+                cur.execute("UPDATE niki_utilisateur SET is_conscrit = %s", [False])
+            KinappBackend().authenticate(None, "expire", "secret")
+        self.assertEqual(type(ctx.exception).__name__, "NotRegistered")
+
+    def test_colonnes_illisibles_filtre_desactive(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        ident = self.provider(DB_COL_IS_GADZ="pas_de_droit", DB_COL_IS_CONSCRIT="").authenticate("expire", "secret")
+        self.assertIsNone(ident.registered)  # le login marche comme avant
+
 
 class AnnuaireTests(TestCase):
     def setUp(self):
@@ -181,15 +223,21 @@ class AnnuaireTests(TestCase):
 
         with connection.cursor() as cur:
             cur.execute("CREATE TABLE nu (id integer, username varchar(150), first_name varchar(150), last_name varchar(150), email varchar(254), is_active bool)")
-            cur.execute("CREATE TABLE np (user_ptr_id integer, bucque varchar(50), fams varchar(10), proms varchar(10), chambre varchar(10), phone varchar(20))")
-            cur.execute("INSERT INTO nu VALUES (1, 'a', 'Jean', 'D', '', %s), (2, 'b', '', '', '', %s), (3, 'c', '', '', '', %s)", [True, False, True])
-            cur.execute("INSERT INTO np VALUES (1, 'Zgeg', '46', '224', '177', '0600'), (2, 'Parti', '', '', '', ''), (3, NULL, '77', '225', '146', '')")
+            cur.execute("CREATE TABLE np (user_ptr_id integer, bucque varchar(50), fams varchar(10), proms varchar(10), chambre varchar(10), phone varchar(20), is_gadz bool, is_conscrit bool)")
+            cur.execute("INSERT INTO nu VALUES (1, 'a', 'Jean', 'D', '', %s), (2, 'b', '', '', '', %s), (3, 'c', '', '', '', %s), (4, 'd', '', '', '', %s)", [True, False, True, True])
+            cur.execute("INSERT INTO np VALUES (1, 'Zgeg', '46', '224', '177', '0600', %s, %s), (2, 'Parti', '', '', '', '', %s, %s),"
+                        " (3, NULL, '77', '225', '146', '', %s, %s), (4, 'Ext', '', '226', '1', '', %s, NULL)",
+                        [True, False, True, True, False, True, False])
             cur.execute("UPDATE nu SET first_name = 'Léa', last_name = 'M' WHERE id = 3")
         conf = dict(settings.NIKI, DB_TABLE="nu", DB_PROFILE_TABLE="np")
         fake = mock.MagicMock()
         fake.databases = {"niki": {}}
         fake.__getitem__.return_value = connection
-        with override_settings(NIKI=conf), mock.patch("accounts.directory.connections", fake):
+        from django.core.cache import cache
+
+        cache.clear()
+        with override_settings(NIKI=conf), mock.patch("accounts.directory.connections", fake), \
+                mock.patch("accounts.gadz.connections", fake):
             rows = directory._niki_entries()
         rows = sorted((directory._with_name(r) for r in rows), key=lambda r: r["name"])
         self.assertEqual([(r["name"], r["chambre"]) for r in rows], [("Léa M", "146"), ("Zgeg", "177")])
