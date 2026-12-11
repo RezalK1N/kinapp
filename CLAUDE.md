@@ -46,7 +46,9 @@ condition de prom's** (précisé par Rézal).
   jusqu'à 46 j).
 
 GRANT `SELECT (is_gadz, is_conscrit)` sur `appuser_utilisateur` fait par Rézal (vérifié le
-2026-12-11 avec `\dp`). Reste à faire : sur la VM, `manage.py acces_gadz` puis `--deconnecter`. Vérifier
+2026-12-11 avec `\dp`). Essai à blanc de `acces_gadz` sur la VM le 2026-12-11 : 1052 comptes niki actifs,
+825 cochés (558 gadz, 288 conscrits), 112 profils Kinapp dont 5 désormais refusés. Reste à faire :
+`--deconnecter`, **seulement avec l'accord de Rézal**. Vérifier
 que les gadz sont bien cochés dans niki avant (script de marquage préparé sur Touille,
 `~/kinapp-niki-gadz`, jamais exécuté par Claude).
 
@@ -197,7 +199,7 @@ plusieurs fiches (bis, doublons). Prom's avec préfixe de tabagn's (« Bo225 »,
 5. Côté droits : `GRANT SELECT (debucquable)` sur `users` si on veut distinguer
    « supprimé » de « non-débucquable ».
 
-## Arbre de fam's (2026-12-11, branche locale `claude/arbre-fams`, pas poussée)
+## Arbre de fam's (2026-12-11, PR #29, en prod)
 
 Demande de Rézal : onglet **« Arbre de fam's »** dans Services (`/arbre`), arbre généalogique de
 la fam's du PG connecté, seulement pour sa fam's (noms et numéros). L'annuaire garde son filtre
@@ -249,8 +251,11 @@ la fam's du PG connecté, seulement pour sa fam's (noms et numéros). L'annuaire
 - RGPD : ligne ajoutée au registre (à valider par le bureau : information des anciens).
 Vérifié : 14 tests `fams` (169 au total), `tsc`, build, captures mobile clair/sombre et ordi
 (API simulée dans Playwright avec les vrais arbres, numéros remplacés).
-Reste à faire : sur la VM, `migrate` puis `fams_import` (copier l'export xlsx sur la VM, relire
-la sortie, `--apply`) ; réimporter quand le tableau change (226 à compléter chaque année).
+En prod le 2026-12-11 : `fams_import --apply` sur la VM avec l'export xlsx du Sheet (même résultat
+qu'en local : 2296 PG, 661 rapprochés de niki, 2 comptes trouvés deux fois laissés sans lien).
+Reste à faire : réimporter quand le tableau change (226 à compléter chaque année) : exporter le
+Sheet en xlsx (connecteur Drive), le copier dans `~/kinapp-donnees/` sur la VM (600), `docker cp`
+dans le conteneur `api`, essai à blanc puis `--apply`.
 
 ## Onglet Machines (2026-12-04)
 
@@ -441,6 +446,21 @@ du proxy, `TRUSTED_PROXIES` = IP du proxy. Les sorties partent bien de l'adresse
 niki et la Kfet autorisent l'IP de la VM et sont branchés (vérifié : comptes niki lus,
 `kfet_stats` passe). Côté MySQL Kfet, `RENAME USER` d'un ancien hôte vers l'IP de la VM.
 
+Mise à jour de la prod (procédure suivie à chaque fois, depuis Touille en SSH, clé
+`id_ed25519_kinapp`, dossier `/opt/kinapp`) : `deploy/kinapp/backup.sh`, copie du `.env` à côté des
+sauvegardes, `git pull`, `KINAPP_TAG` = commit court, `docker compose build`, `docker compose up -d`
+(le service `migrate` passe avant l'API), puis `/api/health` en local (`-H "Host: kinapp.rezal.fr"`,
+port `HTTP_PORT`) et en public. Les anciennes images restent pour le retour arrière.
+
+Mise à jour du 2026-12-11 : PR #26 à #30 et #18 fusionnées dans `main` (616c4f8, #28 à #30 et #18
+fusionnées en local car GitHub voyait un faux conflit, deux bases de fusion ; #17 fermée, reprise
+ici), déployées (`KINAPP_TAG=616c4f8`, sauvegarde `2026-12-11_2024` juste avant). Migrations
+`content` 0004 à 0009 et `fams.0001` appliquées, health OK, front public = build local, connexion
+testée (réponse normale de niki à un faux compte). **Constat** : la crontab de `rezal` sur la VM
+est vide, aucune sauvegarde automatique depuis le 2026-12-06 ; remettre
+`15 4 * * * /opt/kinapp/deploy/kinapp/backup.sh >> /var/backups/kinapp/backup.log 2>&1`
+(refusé par les garde-fous de Claude sans accord explicite de Rézal).
+
 Reste à faire (côté Rézal) : faire pointer DNS interne et proxy vers l'adresse principale
 (même port) puis supprimer le fichier netplan temporaire (`netplan apply`) ;
 `KINAPP_LEGAL_CONTACT_EMAIL` (le reste des mentions légales est rempli) ;
@@ -578,7 +598,6 @@ Demande de Rézal : un entonnoir, plus le rôle est élevé, plus on diffuse lar
 
 Membres de boquette (BB, B²…) qui publient pour la leur = cocher `members_can_publish`. Rien à coder.
 Reste à faire : `migrate` en prod ; retirer les anciens membres de `zt_cercle` (7 membres).
-Rézal veut attendre avant de nouvelles PR : commits locaux seulement, sans push, jusqu'à son feu vert.
 
 ### Zidents de boquette : infos et événements pour leur boquette (2026-12-11, même branche)
 
@@ -619,9 +638,11 @@ niki/LDAP**, une liste de logins dans chaque audience.
   `can_publish_everyone` ; `info_audiences` sert aux deux formulaires. Front : `AudienceBox` et
   `useTargets` partagés dans `Publish.tsx`, « Pour : … » / « Visible par toi seul » dans `EventRow`
   et `InfoCard`, « · toi seul » dans Mes publications.
-Reste à faire (Rézal) : `migrate`, puis sur la VM `manage.py zt_boquettes kifekoi.xlsx` (relire
-la sortie), `--apply` ; compléter dans /admin les Zidents non reconnus ; retirer les lignes
-de sous-rôles qui ne doivent pas publier ; relancer la commande à chaque nouveau Kifekoi.
+En prod le 2026-12-11 (PR #27 et #28) : `zt_boquettes --apply` sur la VM avec le Kifekoi KIN225,
+39 audiences enregistrées, 20 Zidents sans compte niki reconnu (liste dans la sortie de la commande).
+Reste à faire (Rézal) : compléter dans /admin les Zidents non reconnus (ou un fichier
+`--corrections`, hors dépôt) ; trancher les sous-rôles (« Zt Muscu », « Zte Sound »…) qui ne doivent
+pas publier ; relancer la commande à chaque nouveau Kifekoi (copie dans `~/kinapp-donnees/` sur la VM).
 
 ## Fam's libre dans le profil (2026-12-05)
 
@@ -726,8 +747,7 @@ Une PWA installée peut garder l'ancienne couleur de manifest jusqu'à sa mise �
 
 ## Îlots « Complète ton profil » et identifiant Lise (2026-12-11)
 
-Branche locale `claude/bandeau-profil` (partie de `claude/infos-audiences` + fusion de
-`claude/barre-du-bas`), **pas poussée**, à la demande de Rézal. `components/ProfileNudge.tsx`,
+PR #28, en prod le 2026-12-11. `components/ProfileNudge.tsx`,
 placé en tête de `.main` dans `Layout.tsx`, styles `.island` en fin de `styles.css`.
 - Îlot sombre (`var(--ink)`, donc inversé en thème sombre), collé en haut pendant le défilement,
   laissant la place à la pastille du profil sur mobile, centré sur ordi. Affiché tant que bucque,
@@ -740,19 +760,18 @@ placé en tête de `.main` dans `Layout.tsx`, styles `.island` en fin de `styles
 - Le Profil défile jusqu'à l'ancre du hash (`.anchor` = scroll-margin sous l'îlot). La carte
   « Renseigne ton kgib's » de l'accueil (`.nudge`) est supprimée, l'îlot la remplace.
 Vérifié : `tsc`, build, captures mobile clair/sombre, ordi sombre, Profil, Agenda (API `me`
-simulée dans Playwright). Reste à faire : pousser/PR quand Rézal le dira (après
-`claude/infos-audiences` et `claude/barre-du-bas`).
+simulée dans Playwright).
 
 ## Heure saisie au clavier dans Publier (2026-12-11)
 `components/DateTimeInput.tsx` remplace les `datetime-local` de `Publish.tsx` (début/fin d'événement,
 fin d'épinglage d'une info) : date native + heure en champ texte `inputMode="numeric"`, « : » inséré
 automatiquement, validation 00:00–23:59 (setCustomValidity bloque l'envoi). value/onChange restent au
 format `YYYY-MM-DDTHH:MM`. Style `.dt-input` dans styles.css (variables de thème, 16 px contre le zoom iOS).
-Commit local seulement, pas de push.
+PR #29, en prod le 2026-12-11.
 
 ## Photos des infos : 10 par info, compressées par le serveur (2026-12-11)
 
-Demande de Rézal, branche locale `claude/infos-photos` (partie de `claude/arbre-fams`), pas poussée.
+Demande de Rézal, PR #30, en prod le 2026-12-11.
 - Bug corrigé : l'image d'une info avait une marge négative (`.news img`, -14 px en haut) qui la
   remontait sur l'objet. Maintenant sous l'objet, largeur du contenu de la carte, 245 px de haut
   au plus (avant : pleine largeur, 280 px), soit ~12 % de moins en diagonale.
