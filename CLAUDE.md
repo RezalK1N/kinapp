@@ -782,3 +782,13 @@ Vérifié : 173 tests (dont orientation EXIF, métadonnées absentes, faux fichi
 suppression des fichiers), migration aller/retour sur une copie de la base, build, captures iPhone
 (publication de 3 photos, accueil, balayage). Dev local : migration 0009 appliquée à `db.sqlite3`.
 Pas testé : HEIC d'Android (refusé avec un message clair ; iOS convertit en JPEG à l'envoi).
+
+## Rôles et groupes LDAP : récapitulatif (2026-12-06, PR #18)
+
+Tableau rôle → groupe LDAP → droits → statut dans `docs/roles.md` (écrit le 2026-12-06, pas
+remis à jour depuis : `Com_int` existe maintenant et le filtre gadz/conscrits est codé). À retenir :
+- Rôles relus **à la connexion seulement** (session 46 j) : un retrait de groupe LDAP ne
+  s'applique qu'à la reconnexion.
+- Les admins LDAP ont `is_staff` sans permission Django : droits donnés à la main, sauf
+  « Gestion des photos » (rôle `rezal`, ajouté à la connexion).
+- Pas encore codés : rôle photos (originaux réservés ?), rôles de débucquage.
