@@ -89,7 +89,7 @@ résident. Changer la correspondance ne demande qu'un redémarrage, pas de code.
 | Groupe LDAP | Rôle Kinapp |
 | --- | --- |
 | `team_rezal`, `ViziO`, `MT` | admin |
-| `Com_int` (à créer dans le LDAP) | comm |
+| `Com_int` | comm |
 | `team_kfet` | zikfet |
 | `zt_cercle` | zio (qui donne aussi les droits admin) |
 
