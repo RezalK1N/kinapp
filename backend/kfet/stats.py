@@ -3,7 +3,9 @@
 Conventions de GestionKIN : dans `consos`, montant > 0 = conso (débit), montant < 0 =
 rechargement (ex. produit HelloAsso). Dans `consos_lydia`, tous les montants sont
 négatifs (rechargements). Côté appli, on affiche du point de vue du PG : une conso en
-négatif, un rechargement en positif. Quelques lignes sont datées dans le futur
+négatif, un rechargement en positif. `consos_lydia` n'est jamais lu : c'est la table
+des demandes « en attente » (créées avant paiement), le crédit réel est la conso du
+produit de rechargement (« helloasso » 8309, avant « Lydia » 3222). Quelques lignes sont datées dans le futur
 (2033…) : on ne garde que date <= maintenant.
  Les stats générales ne sont jamais calculées à chaque requête :
 elles sont stockées dans StatsSnapshot et recalculées au plus une fois par
@@ -172,18 +174,16 @@ def _names(ids) -> dict:
 
 
 def history(kfet_id: int, before: int | None, limit: int = 46) -> list[dict]:
-    """Ce que le PG a payé (users_id, sur l'index) et ses rechargements Lydia, du plus
-    récent au plus ancien. Si le consommateur n'est pas le payeur (biffute, tournée),
+    """Ce que le PG a payé (users_id, sur l'index) et ses rechargements, du plus
+    récent au plus ancien. Les rechargements sont les consos de montant < 0 (produit
+    « helloasso », avant « Lydia ») : `consos_lydia` n'est pas lu, ses lignes sont créées
+    dès qu'une recharge est demandée (payée ou non) et doublaient chaque rechargement. Si le consommateur n'est pas le payeur (biffute, tournée),
     on indique pour qui. Montants du point de vue du PG : conso < 0, recharge > 0."""
     now = int(time.time())
     before = min(before or now + 1, now + 1)
     consos = db.fetch(
         "SELECT id, consomateur_id, produits_id, montant, quantite, date FROM consos"
         " WHERE users_id = %s AND date < %s ORDER BY date DESC LIMIT %s",
-        [kfet_id, before, limit],
-    )
-    lydia = db.fetch(
-        "SELECT id, montant, date FROM consos_lydia WHERE users_id = %s AND date < %s ORDER BY date DESC LIMIT %s",
         [kfet_id, before, limit],
     )
     products = _products(r["produits_id"] for r in consos)
@@ -202,10 +202,4 @@ def history(kfet_id: int, before: int | None, limit: int = 46) -> list[dict]:
             "entity": product.get("entity") or "", "quantity": int(r["quantite"] or 1),
             "amount": money(-montant), "for": others.get(other, "un autre PG") if other else "",
         })
-    items += [
-        {"kind": "recharge", "id": f"l{r['id']}", "date": int(r["date"]), "label": "Rechargement Lydia",
-         "entity": "", "quantity": 1, "amount": money(-Decimal(str(r["montant"] or 0))), "for": ""}
-        for r in lydia
-    ]
-    items.sort(key=lambda i: -i["date"])
-    return items[:limit]
+    return items
