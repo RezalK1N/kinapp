@@ -3,8 +3,19 @@ from django.contrib import admin
 from .models import Audience, Event, News
 
 
+class AudienceFilteredAdmin(admin.ModelAdmin):
+    """Dans /admin aussi, une publication pour une audience n'est visible que de ses membres
+    et de son auteur : les admins Kinapp (team_rezal) ne lisent pas les infos du Cercle."""
+
+    def get_queryset(self, request):
+        from .audiences import visible_q
+
+        qs = super().get_queryset(request)
+        return qs.filter(pk__in=qs.model.objects.filter(visible_q(request.user)).values("pk"))
+
+
 @admin.register(News)
-class NewsAdmin(admin.ModelAdmin):
+class NewsAdmin(AudienceFilteredAdmin):
     list_display = ("title", "pinned_until", "author", "created_at")
     list_filter = ("audiences",)
     search_fields = ("title", "body")
@@ -14,14 +25,15 @@ class NewsAdmin(admin.ModelAdmin):
 @admin.register(Audience)
 class AudienceAdmin(admin.ModelAdmin):
     list_display = (
-        "label", "key", "kind", "value", "publisher_groups", "publisher_users", "members_can_publish", "active", "order"
+        "label", "key", "kind", "value", "publisher_groups", "publisher_users", "open_to_publishers",
+        "members_can_publish", "active", "order",
     )
     list_editable = ("active", "order")
     search_fields = ("label", "value", "publisher_users")
 
 
 @admin.register(Event)
-class EventAdmin(admin.ModelAdmin):
+class EventAdmin(AudienceFilteredAdmin):
     list_display = ("title", "start", "end", "location", "source", "author")
     list_filter = ("source", "audiences")
     filter_horizontal = ("audiences",)

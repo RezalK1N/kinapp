@@ -162,21 +162,25 @@ class AudienceTests(TestCase):
     def test_start_audiences_exist(self, _):
         self.assertEqual(
             list(Audience.objects.values_list("key", "kind", "value")),
-            [("225", "proms", "225"), ("226", "proms", "226"), ("cercle", "group", "team_cercle")],
+            [("224", "proms", "224"), ("225", "proms", "225"), ("226", "proms", "226"),
+             ("cercle", "group", "team_cercle")],
         )
+        self.assertEqual(set(Audience.objects.filter(open_to_publishers=True).values_list("key", flat=True)),
+                         {"224", "225", "226"})
 
     def test_rezal_publishes_for_proms_only(self, _):
         self.assertEqual(
-            {a.key for a in Audience.objects.all() if "team_rezal" in a.publisher_group_set()}, {"225", "226"}
+            {a.key for a in Audience.objects.all() if "team_rezal" in a.publisher_group_set()}, {"224", "225", "226"}
         )
 
     def test_me_lists_allowed_audiences(self, _):
         me = client_for("pg").get("/api/me").json()
-        self.assertEqual([a["key"] for a in me["info_audiences"]], ["225", "226", "cercle"])
+        self.assertEqual([a["key"] for a in me["info_audiences"]], ["224", "225", "226", "cercle"])
         self.assertTrue(me["can_post_info"])
         self.assertFalse(me["can_post_info_everyone"])
+        # zikfet publie pour tout le monde : les prom's lui sont ouvertes, pas le Cercle.
         me = client_for("zikfet").get("/api/me").json()
-        self.assertEqual(me["info_audiences"], [])
+        self.assertEqual([a["key"] for a in me["info_audiences"]], ["224", "225", "226"])
         self.assertTrue(me["can_post_info_everyone"])
 
     def test_audience_publisher_without_choice_is_private(self, _):
@@ -191,9 +195,10 @@ class AudienceTests(TestCase):
         self.assertEqual([a["key"] for a in r.json()["audiences"]], ["225", "226"])
 
     def test_others_cannot_target(self, _):
-        # zikfet publie pour tout le monde mais n'a pas le droit de cibler une prom's.
-        r = client_for("zikfet").post("/api/news", {"title": "x", "audiences": ["225"]}, format="json")
-        self.assertEqual(r.status_code, 400)
+        # zikfet cible une prom's (ouverte à tous les publieurs) mais pas le Cercle.
+        c = client_for("zikfet")
+        self.assertEqual(c.post("/api/news", {"title": "x", "audiences": ["225"]}, format="json").status_code, 201)
+        self.assertEqual(c.post("/api/news", {"title": "x", "audiences": ["cercle"]}, format="json").status_code, 400)
         self.assertEqual(client_for("pg").post("/api/news", {"title": "x", "audiences": ["nope"]}, format="json").status_code, 400)
 
     def test_resident_without_rights_is_refused(self, _):
@@ -249,11 +254,12 @@ class ZtBoquetteTests(TestCase):
     """pg est Zt Elec (dans publisher_users), zikfet et comm sont membres de team_elec."""
 
     def setUp(self):
-        Audience.objects.create(key="elec", label="Elec", kind="group", value="team_elec", publisher_users="PG, autre")
+        Audience.objects.create(key="elec", label="Elec", kind="group", value="team_elec", publisher_users="PG, autre", order=40)
 
     def test_zt_gets_his_boquette(self, _):
         me = client_for("pg").get("/api/me").json()
-        self.assertIn("elec", [a["key"] for a in me["info_audiences"]])
+        # sa boquette et toutes les prom's, pas le Cercle
+        self.assertEqual([a["key"] for a in me["info_audiences"]], ["224", "225", "226", "elec"])
         self.assertTrue(me["can_publish"])
         self.assertFalse(me["can_publish_everyone"])
         self.assertNotIn("elec", [a["key"] for a in client_for("zikfet").get("/api/me").json()["info_audiences"]])
@@ -301,6 +307,24 @@ class ZtBoquetteTests(TestCase):
 
         n = News.objects.create(title="x", only_author=True)
         self.assertEqual(push.recipients(n, False), [])
+
+
+@mock.patch("content.audiences.ldap_groups", return_value={"zt_cercle": {"pg"}, "team_cercle": set()})
+class CercleHiddenFromAdminsTests(TestCase):
+    """Les admins Kinapp (Rézal) ne publient ni ne lisent pour le Cercle, /admin compris."""
+
+    def test_admin_cannot_read_or_target_cercle(self, _):
+        from django.contrib.admin.sites import site
+
+        nid = client_for("pg").post("/api/news", {"title": "Cercle", "audiences": ["cercle"]}, format="json").json()["id"]
+        admin_client = client_for("admin")
+        self.assertEqual(admin_client.get(f"/api/news/{nid}").status_code, 404)
+        self.assertNotIn("cercle", [a["key"] for a in admin_client.get("/api/me").json()["info_audiences"]])
+        self.assertEqual(
+            admin_client.post("/api/news", {"title": "x", "audiences": ["cercle"]}, format="json").status_code, 400
+        )
+        request = mock.Mock(user=sync_user(MOCK_USERS["admin"]))
+        self.assertFalse(site._registry[News].get_queryset(request).filter(pk=nid).exists())
 
 
 class LdapGroupsParsingTests(TestCase):

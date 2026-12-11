@@ -549,8 +549,17 @@ niki/LDAP**, une liste de logins dans chaque audience.
 - Événements : `Event.audiences` + `only_author`, même logique que les infos (`AudiencesMixin` dans
   `serializers.py`, filtre `audiences.visible_q` pour liste, détail, `events/next`). Droit « tout le
   monde » des événements = `PUBLISHER_ROLES` ; sinon une audience publiable suffit
-  (`permissions.can_post_any_event`). Conséquence : ViziO, MT, Com_int, team_rezal peuvent aussi
-  publier des événements pour 225/226/Cercle (mêmes audiences que les infos).
+  (`permissions.can_post_any_event`). Mêmes audiences que les infos.
+- Prom's ouvertes à tous (demande de Rézal) : `Audience.open_to_publishers` (`content/0008`, coché
+  sur 224, 225, 226 ; audience **224 créée**, 99 PG dans l'annuaire). Tout PG qui publie déjà
+  quelque chose (rôle infos/événements « tout le monde », ou une audience non ouverte : Zt, Cercle…)
+  peut cibler ces prom's (`audiences._is_publisher`). Prom's suivante : ajouter l'audience dans
+  /admin en cochant « ouverte à tous les publieurs ».
+- Cercle et Rézal sont **deux entités séparées** : team_rezal (admins Kinapp) ne publie pas pour
+  le Cercle et ne lit pas ses publications, **/admin compris** (`admin.AudienceFilteredAdmin`
+  filtre infos et événements avec `visible_q`). Seule porte restante : un admin peut modifier les
+  audiences dans /admin. Au 2026-12-11, 2 membres de team_rezal sont aussi dans zt_cercle
+  (anciens membres à retirer dans niki, sinon ils publient pour le Cercle).
 - `/api/me` : `can_publish` = événement pour tout le monde ou pour une audience,
   `can_publish_everyone` ; `info_audiences` sert aux deux formulaires. Front : `AudienceBox` et
   `useTargets` partagés dans `Publish.tsx`, « Pour : … » / « Visible par toi seul » dans `EventRow`
