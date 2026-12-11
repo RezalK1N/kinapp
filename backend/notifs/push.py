@@ -4,7 +4,9 @@ Qui reçoit quoi :
 - une info publiée part chez les PG dont le réglage est « toutes » ;
 - une info épinglée (à la publication, ou épinglée plus tard) part aussi chez ceux
   réglés sur « seulement les épinglées », avec une notification marquée importante ;
-- jamais chez l'auteur, jamais chez ceux réglés sur « aucune ».
+- jamais chez l'auteur, jamais chez ceux réglés sur « aucune » ;
+- une info pour des audiences (prom's, boquette) ne part que chez leurs membres.
+- une info d'un Zt pour lui seul (`only_author`) ne part chez personne.
 
 L'envoi part après l'enregistrement (on_commit), dans un fil à part pour ne pas faire
 attendre l'auteur. Un abonnement que le service push déclare mort (404/410) est supprimé.
@@ -85,11 +87,20 @@ def recipients(info, pinned: bool):
 
     from .models import PushSubscription
 
+    if info.only_author:  # info d'un Zt pour lui seul : pas de notification
+        return []
     levels = [Profile.NOTIF_ALL, Profile.NOTIF_PINNED] if pinned else [Profile.NOTIF_ALL]
     qs = PushSubscription.objects.filter(Q(user__profile__notif_level__in=levels) | Q(user__profile__isnull=True))
     if info.author_id:
         qs = qs.exclude(user_id=info.author_id)
-    return list(qs)
+    subs = list(qs.select_related("user__profile"))
+    audiences = list(info.audiences.all())
+    if not audiences:
+        return subs
+    from content.audiences import filter_recipients
+
+    keep = {u.pk for u in filter_recipients({s.user for s in subs}, audiences)}
+    return [s for s in subs if s.user_id in keep]
 
 
 # --- Envoi ------------------------------------------------------------------

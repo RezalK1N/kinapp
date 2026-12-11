@@ -5,6 +5,13 @@ import Icon from "./Icon";
 /** Ligne d'auteur façon WhatsApp : Prénom Nom "Bucque Fams". */
 export const authorLine = (n: News) => n.author?.line ?? "";
 
+/** « Pour : Prom's 225, Cercle » quand l'info ne va pas à tout le monde. */
+export function AudienceLine({ n }: { n: News }) {
+  if (n.only_author) return <p className="info-for muted small">Visible par toi seul</p>;
+  if (!n.audiences?.length) return null;
+  return <p className="info-for muted small">Pour : {n.audiences.map((a) => a.label).join(", ")}</p>;
+}
+
 function Body({ n }: { n: News }) {
   return (
     <>
@@ -27,6 +34,7 @@ export default function InfoCard({ n }: { n: News }) {
         <time className="muted small" dateTime={n.created_at}>{fmtAgo(n.created_at)}</time>
       </p>
       <h3 className="info-obj">[{n.title}]</h3>
+      <AudienceLine n={n} />
       <Body n={n} />
     </article>
   );
@@ -43,6 +51,7 @@ export function FoldedInfo({ n, open }: { n: News; open?: boolean }) {
           <span className="muted small">{authorLine(n)} · {fmtAgo(n.created_at)}</span>
         </span>
       </summary>
+      <AudienceLine n={n} />
       <Body n={n} />
     </details>
   );

@@ -10,10 +10,16 @@ export type Me = {
   proms: string;
   roles: string[];
   role_labels: string[];
-  /** Publier des événements (agenda). */
+  /** Publier des événements (agenda), pour tout le monde ou pour une audience (Zt). */
   can_publish: boolean;
-  /** Publier une information (page Infos). */
+  /** Publier un événement pour tout le monde (sans audience). */
+  can_publish_everyone: boolean;
+  /** Publier une information (page Infos), pour tout le monde ou pour une audience. */
   can_post_info: boolean;
+  /** Publier une information pour tout le monde (sans audience). */
+  can_post_info_everyone: boolean;
+  /** Audiences cochables dans « Publier pour » (prom's, boquettes). */
+  info_audiences: Audience[];
   /** Épingler une information à l'accueil. */
   can_pin_info: boolean;
   /** Notifications reçues : toutes, seulement les épinglées, aucune. */
@@ -56,6 +62,9 @@ export type Author = {
   line: string;
 } | null;
 
+/** À qui s'adresse une information : une prom's (« 225 ») ou une boquette (« cercle »). */
+export type Audience = { key: string; label: string };
+
 /** Une information (page Infos). `title` = objet, `body` = message. */
 export type News = {
   id: number;
@@ -69,6 +78,10 @@ export type News = {
   created_at: string;
   updated_at: string;
   can_edit: boolean;
+  /** Vide = tout le monde (ou l'auteur seul si `only_author`). Plusieurs prom's = bi-prom's. */
+  audiences: Audience[];
+  /** Publiée sans audience par un Zt sans droit « tout le monde » : visible par lui seul. */
+  only_author: boolean;
 };
 
 export type EventItem = {
@@ -83,6 +96,9 @@ export type EventItem = {
   end: string | null;
   author: Author;
   can_edit: boolean;
+  /** Comme pour les infos (vide = tout le monde). Absent pour les cours de l'école. */
+  audiences?: Audience[];
+  only_author?: boolean;
   /** Cours de l'école : type lisible (« CM », « TD »…) et famille pour la couleur. */
   kind?: string;
   kind_class?: "cm" | "ed" | "tp" | "exam" | "autre";

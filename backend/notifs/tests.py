@@ -194,3 +194,22 @@ class DeliveryTests(TestCase):
             self.assertEqual(c.post("/api/push/test").json()["sent"], 1)
             self.assertEqual(c.post("/api/push/test").status_code, 429)
         self.assertEqual(wp.call_count, 1)
+
+
+@override_settings(PUSH=PUSH_ON)
+class AudienceDeliveryTests(TestCase):
+    def test_only_audience_members_are_notified(self):
+        users = {}
+        for name, proms in (("pg", "225"), ("comm", "226"), ("admin", "225"), ("zikfet", "224")):
+            _, u = client_for(name)
+            u.profile.custom_proms = proms
+            u.profile.save()
+            users[name] = u
+            PushSubscription.objects.create(user=u, endpoint=f"https://fcm.googleapis.com/fcm/send/{name}", **browser_keys())
+        c, _ = client_for("pg")
+        with mock.patch("content.audiences.ldap_groups", return_value={"com_int": {"pg"}, "team_cercle": {"zikfet"}}), \
+                mock.patch("pywebpush.webpush") as wp, self.captureOnCommitCallbacks(execute=True):
+            r = c.post("/api/news", {"title": "225 et Cercle", "audiences": ["225", "cercle"]}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        sent = sorted(call.args[0]["endpoint"].rsplit("/", 1)[1] for call in wp.call_args_list)
+        self.assertEqual(sent, ["admin", "zikfet"])  # pas l'auteur, pas la 226
