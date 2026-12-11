@@ -4,20 +4,19 @@ import { useMe } from "../auth";
 import { useSwipe } from "../swipe";
 import Icon from "./Icon";
 import NotifPrompt from "./NotifPrompt";
+import { SERVICE_PAGES } from "../pages/Services";
 
 export default function Layout() {
   const me = useMe();
+  // Barre (Rézal, 2026-12-11) : Infos, Agenda, Accueil, Kfet, Services, + Publication si le
+  // rôle LDAP le permet. Le reste (Photos, C'vis, Recharger, Machines, Annuaire) est dans Services.
   const items = [
-    { to: "/", label: "Accueil", icon: "home" },
     { to: "/infos", label: "Infos", icon: "info" },
     { to: "/agenda", label: "Agenda", icon: "agenda" },
-    { to: "/photos", label: "Photos", icon: "photo" },
-    { to: "/recharger", label: "Recharger", icon: "card" },
-    { to: "/cvis", label: "C'vis", icon: "cvis" },
-    { to: "/machines", label: "Machines", icon: "machines" },
+    { to: "/", label: "Accueil", icon: "home" },
+    { to: "/kfet", label: "Kfet", icon: "kfet" },
     { to: "/services", label: "Services", icon: "grid" },
-    { to: "/annuaire", label: "Annuaire", icon: "book" },
-    ...(me.can_publish || me.can_post_info ? [{ to: "/publier", label: "Publier", icon: "plus" }] : []),
+    ...(me.can_publish || me.can_post_info ? [{ to: "/publier", label: "Publication", icon: "plus" }] : []),
   ];
 
   // Balayage gauche/droite : page suivante/précédente, dans l'ordre de la barre.
@@ -25,8 +24,11 @@ export default function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   const main = useRef<HTMLElement>(null);
+  const under = (path: string, to: string) => path === to || path.startsWith(`${to}/`);
   const current = items.findIndex((it) =>
-    it.to === "/" ? location.pathname === "/" : location.pathname === it.to || location.pathname.startsWith(`${it.to}/`),
+    it.to === "/"
+      ? location.pathname === "/"
+      : under(location.pathname, it.to) || (it.to === "/services" && SERVICE_PAGES.some((p) => under(location.pathname, p.to))),
   );
   useSwipe(
     main,
@@ -40,7 +42,7 @@ export default function Layout() {
 
   return (
     <div className="shell">
-      <nav className="nav" aria-label="Navigation principale">
+      <nav className="nav" aria-label="Navigation principale" data-count={items.length}>
         <div className="brand">
           <img className="logo" src="/pwa-192.png" alt="" />
           <span>Kinapp</span>
