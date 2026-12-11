@@ -105,6 +105,10 @@ def audiences_of(user):
 
 
 def can_publish_to(user, audience, groups=None) -> bool:
+    if not user or not user.is_authenticated:
+        return False
+    if user.get_username().lower() in audience.publisher_user_set():
+        return True
     mine = user_groups(user) if groups is None else groups
     if audience.publisher_group_set() & mine:
         return True
@@ -123,6 +127,20 @@ def allowed_audiences(user):
         return []
     mine = user_groups(user)
     return [a for a in Audience.objects.filter(active=True) if can_publish_to(user, a, mine)]
+
+
+def visible_q(user):
+    """Filtre des infos / événements que ce PG voit : ceux pour tout le monde, les siens,
+    et ceux d'une audience dont il fait partie."""
+    from django.db.models import Q
+
+    visible = Q(audiences__isnull=True, only_author=False)
+    if user and user.is_authenticated:
+        visible |= Q(author_id=user.pk)
+        mine = [a.pk for a in audiences_of(user)]
+        if mine:
+            visible |= Q(audiences__in=mine)
+    return visible
 
 
 def filter_recipients(users, audiences):

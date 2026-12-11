@@ -26,14 +26,9 @@ class NewsViewSet(viewsets.ModelViewSet):
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get_queryset(self):
-        from .audiences import audiences_of
+        from .audiences import visible_q
 
-        user = self.request.user
-        mine = [a.pk for a in audiences_of(user)]
-        visible = Q(audiences__isnull=True) | Q(author_id=user.pk)
-        if mine:
-            visible |= Q(audiences__in=mine)
-        ids = News.objects.filter(visible).values("pk")
+        ids = News.objects.filter(visible_q(self.request.user)).values("pk")
         qs = News.objects.filter(pk__in=ids).select_related("author__profile").prefetch_related("audiences")
         if self.action != "list":
             return qs
@@ -77,13 +72,21 @@ class EventViewSet(viewsets.ModelViewSet):
     """Liste des événements. Par défaut : à venir (et en cours aujourd'hui).
     Filtres : ?from=AAAA-MM-JJ&to=AAAA-MM-JJ (to inclus), ?source=kinapp|ecole, ?mine=1.
     La période garde les événements qui la chevauchent : une soirée commencée la veille
-    et pas encore finie fait partie de la semaine affichée."""
+    et pas encore finie fait partie de la semaine affichée.
+    Comme les infos : un événement pour une boquette n'est vu que de ses membres et de
+    son auteur (un Zt qui ne coche rien : lui seul)."""
 
     serializer_class = EventSerializer
     permission_classes = [PublisherOrReadOnly]
 
+    def _visible(self):
+        from .audiences import visible_q
+
+        ids = Event.objects.filter(visible_q(self.request.user)).values("pk")
+        return Event.objects.filter(pk__in=ids)
+
     def get_queryset(self):
-        qs = Event.objects.select_related("author__profile")
+        qs = self._visible().select_related("author__profile").prefetch_related("audiences")
         if self.action != "list":
             return qs
         params = self.request.query_params
@@ -110,5 +113,5 @@ class EventViewSet(viewsets.ModelViewSet):
     @action(detail=False)
     def next(self, request):
         """Prochain événement, pour la carte de l'accueil."""
-        event = Event.objects.filter(start__gte=timezone.now()).order_by("start").first()
+        event = self._visible().filter(start__gte=timezone.now()).order_by("start").first()
         return Response(self.get_serializer(event).data if event else None)

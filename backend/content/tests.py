@@ -179,9 +179,13 @@ class AudienceTests(TestCase):
         self.assertEqual(me["info_audiences"], [])
         self.assertTrue(me["can_post_info_everyone"])
 
-    def test_audience_publisher_must_choose(self, _):
+    def test_audience_publisher_without_choice_is_private(self, _):
         c = client_for("pg")
-        self.assertEqual(c.post("/api/news", {"title": "x"}, format="json").status_code, 400)
+        r = c.post("/api/news", {"title": "Pour moi"}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertTrue(r.json()["only_author"])
+        self.assertEqual([n["title"] for n in c.get("/api/news").json()], ["Pour moi"])
+        self.assertEqual(client_for("admin").get("/api/news").json(), [])
         r = c.post("/api/news", {"title": "Bi-prom's", "audiences": ["225", "226"]}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual([a["key"] for a in r.json()["audiences"]], ["225", "226"])
@@ -235,6 +239,70 @@ class AudienceTests(TestCase):
         self.assertEqual([a["key"] for a in r.json()["audiences"]], ["225", "cercle"])
 
 
+# --- Zidents de boquette (Audience.publisher_users) -------------------------------
+
+ZT_GROUPS = {"team_elec": {"zikfet", "comm"}}
+
+
+@mock.patch("content.audiences.ldap_groups", return_value=ZT_GROUPS)
+class ZtBoquetteTests(TestCase):
+    """pg est Zt Elec (dans publisher_users), zikfet et comm sont membres de team_elec."""
+
+    def setUp(self):
+        Audience.objects.create(key="elec", label="Elec", kind="group", value="team_elec", publisher_users="PG, autre")
+
+    def test_zt_gets_his_boquette(self, _):
+        me = client_for("pg").get("/api/me").json()
+        self.assertIn("elec", [a["key"] for a in me["info_audiences"]])
+        self.assertTrue(me["can_publish"])
+        self.assertFalse(me["can_publish_everyone"])
+        self.assertNotIn("elec", [a["key"] for a in client_for("zikfet").get("/api/me").json()["info_audiences"]])
+
+    def test_event_for_boquette(self, _):
+        start = (timezone.now() + timedelta(days=1)).isoformat()
+        c = client_for("pg")
+        r = c.post("/api/events", {"title": "Réu Elec", "start": start, "audiences": ["elec"]}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(r.json()["audiences"], [{"key": "elec", "label": "Elec"}])
+        self.assertTrue(r.json()["can_edit"])
+        seen = lambda u: [e["title"] for e in client_for(u).get("/api/events").json()]  # noqa: E731
+        self.assertEqual(seen("zikfet"), ["Réu Elec"])
+        self.assertEqual(seen("pg"), ["Réu Elec"])
+        self.assertEqual(seen("admin"), [])
+        self.assertIn(client_for("admin").get("/api/events/next").content, (b"", b"null"))
+        # pas le droit de publier un événement pour tout le monde ni pour une autre audience
+        self.assertTrue(c.post("/api/events", {"title": "Perso", "start": start}, format="json").json()["only_author"])
+        self.assertEqual(seen("zikfet"), ["Réu Elec"])
+        self.assertEqual(
+            c.post("/api/events", {"title": "x", "start": start, "audiences": ["cercle"]}, format="json").status_code, 400
+        )
+
+    def test_info_for_boquette(self, _):
+        r = client_for("pg").post("/api/news", {"title": "Coupure", "audiences": ["elec"]}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual([n["title"] for n in client_for("comm").get("/api/news").json()], ["Coupure"])
+        self.assertEqual(client_for("admin").get("/api/news").json(), [])
+
+    def test_unchecking_makes_private(self, _):
+        c = client_for("pg")
+        nid = c.post("/api/news", {"title": "x", "audiences": ["elec"]}, format="json").json()["id"]
+        r = c.patch(f"/api/news/{nid}", {"audiences": []}, format="json")
+        self.assertTrue(r.json()["only_author"])
+        self.assertEqual(client_for("comm").get("/api/news").json(), [])
+
+    def test_everyone_publishers_unchanged(self, _):
+        start = (timezone.now() + timedelta(days=1)).isoformat()
+        r = client_for("comm").post("/api/events", {"title": "AG", "start": start}, format="json")
+        self.assertFalse(r.json()["only_author"])
+        self.assertEqual([e["title"] for e in client_for("admin").get("/api/events").json()], ["AG"])
+
+    def test_private_info_sends_no_push(self, _):
+        from notifs import push
+
+        n = News.objects.create(title="x", only_author=True)
+        self.assertEqual(push.recipients(n, False), [])
+
+
 class LdapGroupsParsingTests(TestCase):
     def test_username_of_dn(self):
         from .audiences import _username_of
@@ -242,3 +310,24 @@ class LdapGroupsParsingTests(TestCase):
         self.assertEqual(_username_of("cn=Clio,ou=users,dc=rezal,dc=fr"), "clio")
         self.assertEqual(_username_of("cn=admin,dc=rezal,dc=fr"), "admin")
         self.assertEqual(_username_of("o=x"), "")
+
+
+class ZtKifekoiTests(TestCase):
+    def test_club_slug_matches_ldap_groups(self):
+        from .management.commands.zt_boquettes import club_slug
+
+        for club, slug in [("Moüsse Trad'ss", "mousse_tradss"), ("&K'r", "ekr"), ("Gorgu & Archimède", "gorgu_archimede"),
+                           ("Paf à l'hair", "paf_a_lhair"), ("Coin²", "coin2"), ("Pineur / Zchineur", "pineur_zchineur")]:
+            self.assertEqual(club_slug(club), slug)
+
+    def test_zidents_reads_zt_zte_vzt(self):
+        from .management.commands.zt_boquettes import zidents
+
+        book = {"BOQUETTES": [
+            ["Elec", "", "", "", "BB", "", "", ""],
+            ["Zt", "Ana Bel", "x", "06", "RBE", "Cid Dor", "", ""],
+            ["Vzte Sound", "Eva Fal", "", "", "Membre", "Gil Hu", "", ""],
+        ]}
+        self.assertEqual(
+            {c: [n for _, n, _ in p] for c, p in zidents(book).items()}, {"Elec": ["Ana Bel", "Eva Fal"]}
+        )

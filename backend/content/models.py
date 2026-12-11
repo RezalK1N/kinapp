@@ -13,9 +13,12 @@ class Audience(models.Model):
 
     Deux sortes : une prom's (« 225 » : les PG dont la prom's lue contient 225) ou un
     groupe LDAP (« team_cercle » : les membres de la boquette, groupes créés via niki).
-    Qui peut y publier : les membres d'un des groupes LDAP de `publisher_groups`, plus
-    les membres du groupe lui-même si `members_can_publish` (boquettes, à venir).
-    Une info sans audience va à tout le monde (droits KINAPP_INFO_PUBLISHER_ROLES)."""
+    Qui peut y publier : les membres d'un des groupes LDAP de `publisher_groups`, les
+    identifiants de `publisher_users` (Zidents de la boquette, remplis depuis le Kifekoi par
+    `manage.py zt_boquettes`), plus les membres du groupe lui-même si `members_can_publish`.
+    Sert aux informations comme aux événements de l'agenda.
+    Sans audience : tout le monde (droits KINAPP_INFO_PUBLISHER_ROLES / PUBLISHER_ROLES),
+    ou l'auteur seul (`only_author`) pour qui n'a pas le droit « tout le monde »."""
 
     class Kind(models.TextChoices):
         PROMS = "proms", "prom's"
@@ -31,6 +34,11 @@ class Audience(models.Model):
         "groupes LDAP qui y publient", max_length=377, blank=True,
         help_text="Séparés par des virgules, sans tenir compte de la casse (zt_cercle, ViziO, MT, Com_int).",
     )
+    publisher_users = models.TextField(
+        "identifiants qui y publient", blank=True,
+        help_text="Logins niki séparés par des virgules (Zt, Zte, Vzt de la boquette). "
+        "Rempli par « manage.py zt_boquettes » depuis le Kifekoi, corrigeable ici.",
+    )
     members_can_publish = models.BooleanField(
         "les membres du groupe y publient", default=False,
         help_text="Groupe LDAP seulement : chaque membre de la boquette peut publier pour elle.",
@@ -45,6 +53,9 @@ class Audience(models.Model):
 
     def publisher_group_set(self) -> set[str]:
         return {g.strip().lower() for g in self.publisher_groups.split(",") if g.strip()}
+
+    def publisher_user_set(self) -> set[str]:
+        return {u.strip().lower() for u in self.publisher_users.replace("\n", ",").split(",") if u.strip()}
 
     def __str__(self):
         return self.label
@@ -65,6 +76,8 @@ class News(models.Model):
     # Vide = tout le monde. Sinon seuls les PG d'au moins une audience la voient et en
     # reçoivent la notification (plus l'auteur). Plusieurs prom's cochées = bi-prom's.
     audiences = models.ManyToManyField(Audience, blank=True, related_name="news", verbose_name="publiée pour")
+    # Sans audience et sans droit « tout le monde » (un Zt qui ne coche rien) : l'auteur seul.
+    only_author = models.BooleanField("visible par l'auteur seul", default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     # Dernières notifications envoyées : à la publication (une seule fois), puis à
@@ -105,6 +118,9 @@ class Event(models.Model):
     start = models.DateTimeField("début")
     end = models.DateTimeField("fin", null=True, blank=True)
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="events")
+    # Comme pour les infos : vide = tout le monde, sinon membres des audiences + auteur.
+    audiences = models.ManyToManyField(Audience, blank=True, related_name="events", verbose_name="publié pour")
+    only_author = models.BooleanField("visible par l'auteur seul", default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

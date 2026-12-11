@@ -7,6 +7,7 @@ export const authorLine = (n: News) => n.author?.line ?? "";
 
 /** « Pour : Prom's 225, Cercle » quand l'info ne va pas à tout le monde. */
 export function AudienceLine({ n }: { n: News }) {
+  if (n.only_author) return <p className="info-for muted small">Visible par toi seul</p>;
   if (!n.audiences?.length) return null;
   return <p className="info-for muted small">Pour : {n.audiences.map((a) => a.label).join(", ")}</p>;
 }

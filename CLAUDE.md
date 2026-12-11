@@ -520,12 +520,43 @@ Demande de Rézal : un entonnoir, plus le rôle est élevé, plus on diffuse lar
 - Corrigé au passage : en multipart, `pinned` absent valait False et bloquait toute info d'un
   PG qui ne peut pas épingler (`OptionalBooleanField`). Les publieurs par audience seuls n'épinglent pas.
 
-Pour la suite (hors périmètre) : boquettes propres à chaque rôle d'après le Kifekoi = ajouter
-des `Audience` `group` (team_<club>) dans /admin avec les bons `publisher_groups` ; membres de
-boquette (BB, B²…) qui publient pour la leur = cocher `members_can_publish`. Rien à coder.
+Membres de boquette (BB, B²…) qui publient pour la leur = cocher `members_can_publish`. Rien à coder.
 Reste à faire : `migrate` en prod ; retirer les anciens membres de `zt_cercle` (7 membres).
 Rézal veut attendre avant de nouvelles PR : commits locaux seulement, sans push, jusqu'à son feu vert.
-Le Kifekoi (Excel) n'est pas sur le PC de dev : impossible d'y lire les Zidents des boquettes.
+
+### Zidents de boquette : infos et événements pour leur boquette (2026-12-11, même branche)
+
+Demande de Rézal : chaque Zt de boquette publie une info **ou un événement d'agenda** visible
+des seuls membres de sa boquette (ex. Zt Elec pour `team_elec`) ; s'il ne coche rien, visible
+par lui seul. Le LDAP ne distingue pas les Zt des membres : choix retenu, **sans écriture dans
+niki/LDAP**, une liste de logins dans chaque audience.
+- `Audience.publisher_users` (logins niki, virgules, casse ignorée ; /admin) : ces PG publient
+  pour l'audience (`audiences.can_publish_to`). Une audience `group` par boquette (`team_<club>`).
+- `manage.py zt_boquettes <kifekoi.xlsx> [--apply]` (essai à blanc par défaut) : lit INSTITUTIONS,
+  BOQUETTES, PASSASS (club toutes les 4 colonnes : rôle, nom, kgib's, tél), garde les rôles qui
+  commencent par Zt/Zte/Vzt (sous-rôles compris : « Zt Forum », « Zte Sound »), rapproche le nom
+  des comptes niki (accents/casse ignorés), sinon le tél. (seulement s'il n'est qu'à une personne
+  dans le Kifekoi et que le nom ressemble), crée/complète l'audience du groupe LDAP (`team_<slug>`,
+  alias `guinche`, `phot_ss` ; l'audience Cercle existante est réutilisée) et **remplace** ses
+  `publisher_users`. Lecteur xlsx en stdlib (pas d'openpyxl). Le Kifekoi ne va jamais dans le dépôt.
+  Essai à blanc du 2026-12-11 sur le Kifekoi KIN225 : 39 audiences, 20 Zidents sans compte niki
+  reconnu (listés par la commande, à ajouter à la main dans /admin) ; 4 boquettes sans Zt reconnu.
+- `only_author` (News et Event, `content/0007`) : rien de coché par un PG sans droit « tout le
+  monde » = visible par l'auteur seul, aucune notif (`push.recipients`). Avant, c'était un refus 400.
+  Décocher toutes les cases en modif rend aussi privé. Un PG avec le droit « tout le monde » : rien
+  de coché = tout le monde, comme avant.
+- Événements : `Event.audiences` + `only_author`, même logique que les infos (`AudiencesMixin` dans
+  `serializers.py`, filtre `audiences.visible_q` pour liste, détail, `events/next`). Droit « tout le
+  monde » des événements = `PUBLISHER_ROLES` ; sinon une audience publiable suffit
+  (`permissions.can_post_any_event`). Conséquence : ViziO, MT, Com_int, team_rezal peuvent aussi
+  publier des événements pour 225/226/Cercle (mêmes audiences que les infos).
+- `/api/me` : `can_publish` = événement pour tout le monde ou pour une audience,
+  `can_publish_everyone` ; `info_audiences` sert aux deux formulaires. Front : `AudienceBox` et
+  `useTargets` partagés dans `Publish.tsx`, « Pour : … » / « Visible par toi seul » dans `EventRow`
+  et `InfoCard`, « · toi seul » dans Mes publications.
+Reste à faire (Rézal) : `migrate`, puis sur la VM `manage.py zt_boquettes kifekoi.xlsx` (relire
+la sortie), `--apply` ; compléter dans /admin les Zidents non reconnus ; retirer les lignes
+de sous-rôles qui ne doivent pas publier ; relancer la commande à chaque nouveau Kifekoi.
 
 ## Fam's libre dans le profil (2026-12-05)
 

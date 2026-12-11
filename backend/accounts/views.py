@@ -66,7 +66,9 @@ def serialize_me(user):
         "proms_choices": proms_choices(),
         "roles": sorted(roles),
         "role_labels": [R.ROLE_LABELS.get(r, r) for r in sorted(roles)],
-        "can_publish": R.can_publish(user),
+        # can_publish : publier un événement, pour tout le monde ou pour une audience (Zt).
+        "can_publish": R.can_publish(user) or bool(info_audiences),
+        "can_publish_everyone": R.can_publish(user),
         # can_post_info : publier une info, pour tout le monde ou pour une audience.
         "can_post_info": R.can_post_info(user) or bool(info_audiences),
         "can_post_info_everyone": R.can_post_info(user),
