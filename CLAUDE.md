@@ -494,6 +494,36 @@ sur iPhone (appli installée). Sur mobile l'accueil empile encore les infos épi
 réorganisation de l'accueil.
 Reste à faire : générer les clés VAPID sur la VM, liste des rôles publiants (Rézal).
 
+### Audiences « Publier pour » (2026-12-11, branche `claude/infos-audiences`)
+
+Demande de Rézal : un entonnoir, plus le rôle est élevé, plus on diffuse large. Étape 1 faite.
+- Modèle `content.Audience` (/admin, « audiences des informations ») : `key`, `label`, `kind`
+  (`proms` = prom's lue dans `Profile.effective_proms` via `directory.proms_numbers`, « Bo225 »
+  et « 225/226 » comptent ; `group` = membres d'un groupe LDAP), `value` (« 225 » ou
+  « team_cercle »), `publisher_groups` (groupes LDAP qui y publient, virgules, casse ignorée),
+  `members_can_publish` (membres du groupe publient pour lui, **éteint partout**), `active`, `order`.
+  Migration `content/0005` crée 225, 226, Cercle (`team_cercle`), publiables par `zt_cercle`
+  (ZiO), `ViziO`, `MT`, `Com_int` (noms vérifiés dans le LDAP le 2026-12-11).
+- `News.audiences` (M2M, `content/0004`) : vide = tout le monde (droits d'avant inchangés :
+  `KINAPP_INFO_PUBLISHER_ROLES`). Sinon seuls les membres d'une des audiences **et l'auteur**
+  voient l'info (liste, accueil, détail, modif : 404 pour les autres, admins compris) et
+  reçoivent la notif (`notifs.push.recipients` → `audiences.filter_recipients`). 225 + 226 = bi-prom's.
+- `content/audiences.py` : groupes LDAP lus **en direct** (une recherche pour tous les groupes,
+  cache 5 min, copie de secours 3 j ; membres hors `LDAP_USER_BASE` ignorés, ex. `cn=admin`),
+  donc pas besoin de reconnexion ni de toucher à `LDAP_GROUP_ROLE_MAP`/.env.
+- API : `audiences` en écriture = liste de clés (multipart : `audiences=` vide = tout le monde),
+  en lecture `[{key,label}]`. Refus 400 si audience non autorisée ; un PG sans droit « tout le
+  monde » doit en cocher une. `/api/me` : `info_audiences`, `can_post_info_everyone`,
+  `can_post_info` = l'un ou l'autre. Front : fieldset « Publier pour » dans `Publish.tsx`,
+  ligne « Pour : … » sur les cartes (`InfoCard.AudienceLine`).
+- Corrigé au passage : en multipart, `pinned` absent valait False et bloquait toute info d'un
+  PG qui ne peut pas épingler (`OptionalBooleanField`). Les publieurs par audience seuls n'épinglent pas.
+
+Pour la suite (hors périmètre) : boquettes propres à chaque rôle d'après le Kifekoi = ajouter
+des `Audience` `group` (team_<club>) dans /admin avec les bons `publisher_groups` ; membres de
+boquette (BB, B²…) qui publient pour la leur = cocher `members_can_publish`. Rien à coder.
+Reste à faire : `migrate` en prod ; retirer les anciens membres de `zt_cercle` (7 membres).
+
 ## Fam's libre dans le profil (2026-12-05)
 
 Le champ Fam's du Profil accepte tout texte imprimable de 20 caractères max (« XLVI-77 »,

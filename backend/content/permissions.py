@@ -20,12 +20,21 @@ class PublisherOrReadOnly(BasePermission):
         return R.is_admin(request.user) or obj.author_id == request.user.id
 
 
+def can_post_any_info(user) -> bool:
+    """Publier une info pour tout le monde (rôles KINAPP_INFO_PUBLISHER_ROLES) ou pour au
+    moins une audience (prom's, boquette : voir content.audiences)."""
+    from .audiences import allowed_audiences
+
+    return R.can_post_info(user) or bool(allowed_audiences(user))
+
+
 class InfoPublisherOrReadOnly(PublisherOrReadOnly):
-    """Pareil pour les informations, avec la liste de rôles KINAPP_INFO_PUBLISHER_ROLES."""
+    """Pareil pour les informations : rôles KINAPP_INFO_PUBLISHER_ROLES (pour tout le monde)
+    ou droit de publier pour une audience."""
 
     message = "Ton rôle ne permet pas de publier d'information."
 
     def has_permission(self, request, view):
         if request.method in SAFE_METHODS:
             return True
-        return R.can_post_info(request.user)
+        return can_post_any_info(request.user)

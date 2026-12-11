@@ -461,3 +461,7 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 .ph-actions .btn:not(.ghost) { background: #fff; color: #000; border-color: #fff; }
 .ph-ask { max-width: 520px; margin: 0 auto; }
 .ph-ask textarea { width: 100%; font: inherit; border-radius: 8px; padding: 8px; margin: 6px 0; }
+
+/* « Publier pour » (audiences d'une info) */
+.aud-box legend { font-weight: 600; font-size: 14px; padding: 0 4px; }
+.info-for { margin: -2px 0 6px; }

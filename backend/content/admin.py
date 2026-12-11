@@ -1,12 +1,20 @@
 from django.contrib import admin
 
-from .models import Event, News
+from .models import Audience, Event, News
 
 
 @admin.register(News)
 class NewsAdmin(admin.ModelAdmin):
     list_display = ("title", "pinned_until", "author", "created_at")
+    list_filter = ("audiences",)
     search_fields = ("title", "body")
+    filter_horizontal = ("audiences",)
+
+
+@admin.register(Audience)
+class AudienceAdmin(admin.ModelAdmin):
+    list_display = ("label", "key", "kind", "value", "publisher_groups", "members_can_publish", "active", "order")
+    list_editable = ("active", "order")
 
 
 @admin.register(Event)

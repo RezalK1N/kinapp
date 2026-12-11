@@ -17,14 +17,24 @@ from .serializers import EventSerializer, NewsSerializer
 class NewsViewSet(viewsets.ModelViewSet):
     """Informations. Liste : épinglées d'abord, puis les plus récentes.
     Filtres : ?pinned=1 (seulement celles épinglées à l'accueil), ?mine=1, ?limit=N.
-    Chaque publication envoie une notification push (notifs.push)."""
+    Chaque publication envoie une notification push (notifs.push).
+    Une info pour des audiences (prom's, boquette) n'est visible que de leurs membres et
+    de son auteur, pour toutes les actions (liste, lecture, modification)."""
 
     serializer_class = NewsSerializer
     permission_classes = [InfoPublisherOrReadOnly]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get_queryset(self):
-        qs = News.objects.select_related("author__profile")
+        from .audiences import audiences_of
+
+        user = self.request.user
+        mine = [a.pk for a in audiences_of(user)]
+        visible = Q(audiences__isnull=True) | Q(author_id=user.pk)
+        if mine:
+            visible |= Q(audiences__in=mine)
+        ids = News.objects.filter(visible).values("pk")
+        qs = News.objects.filter(pk__in=ids).select_related("author__profile").prefetch_related("audiences")
         if self.action != "list":
             return qs
         params = self.request.query_params

@@ -22,27 +22,40 @@ class AuthorField(serializers.Field):
         }
 
 
+class OptionalBooleanField(serializers.BooleanField):
+    """En multipart, une case absente vaut « non fournie » (et pas False comme une case
+    HTML décochée) : sinon un PG qui ne peut pas épingler se voyait refuser toute info."""
+
+    default_empty_html = serializers.empty
+
+
 class NewsSerializer(serializers.ModelSerializer):
     """Une information. `pinned` (lecture) = épinglée à l'accueil en ce moment.
     En écriture : `pinned: true` épingle (ou renouvelle) pour PIN_MAX_DAYS jours, ou jusqu'à
     `pinned_until` s'il est donné (dans la limite) ; `pinned: false` désépingle."""
 
     author = AuthorField(read_only=True)
-    pinned = serializers.BooleanField(required=False)
+    pinned = OptionalBooleanField(required=False)
     pinned_until = serializers.DateTimeField(required=False, allow_null=True)
     can_edit = serializers.SerializerMethodField()
     remove_image = serializers.BooleanField(write_only=True, required=False)
+    # Écriture : clés des audiences cochées (« 225 », « cercle »). Vide ou absent = tout le
+    # monde. En multipart, une valeur vide (audiences=) vaut « tout le monde ».
+    audiences = serializers.ListField(
+        child=serializers.CharField(allow_blank=True, max_length=46), write_only=True, required=False
+    )
 
     class Meta:
         model = News
         fields = [
             "id", "title", "body", "image", "pinned", "pinned_until", "author", "created_at", "updated_at",
-            "can_edit", "remove_image",
+            "can_edit", "remove_image", "audiences",
         ]
         read_only_fields = ["author", "created_at", "updated_at"]
 
     def to_representation(self, obj):
         data = super().to_representation(obj)
+        data["audiences"] = [{"key": a.key, "label": a.label} for a in obj.audiences.all()]
         data["pinned"] = obj.is_pinned
         if not obj.is_pinned:
             data["pinned_until"] = None
@@ -52,9 +65,51 @@ class NewsSerializer(serializers.ModelSerializer):
         from accounts import roles as R
 
         user = self.context["request"].user
-        return R.is_admin(user) or (R.can_post_info(user) and obj.author_id == user.id)
+        if R.is_admin(user):
+            return True
+        if obj.author_id != user.id:
+            return False
+        from .permissions import can_post_any_info
+
+        return can_post_any_info(user)
+
+    def _validate_audiences(self, attrs):
+        """Remplace les clés par les audiences, en vérifiant le droit d'y publier.
+        Une audience déjà sur l'info peut rester (un admin qui corrige une faute)."""
+        from accounts import roles as R
+
+        from . import audiences as A
+        from .models import Audience
+
+        user = self.context["request"].user
+        if "audiences" not in attrs:
+            if self.instance is None and not R.can_post_info(user):
+                raise serializers.ValidationError({"audiences": "Choisis pour qui tu publies."})
+            return
+        keys = {k.strip() for k in attrs["audiences"] if k and k.strip()}
+        found = {a.key: a for a in Audience.objects.filter(key__in=keys)}
+        unknown = keys - found.keys()
+        if unknown:
+            raise serializers.ValidationError({"audiences": f"Audience inconnue : {', '.join(sorted(unknown))}."})
+        current = set(self.instance.audiences.values_list("key", flat=True)) if self.instance else set()
+        if not found:
+            if not (R.can_post_info(user) or (self.instance is not None and not current and R.is_admin(user))):
+                raise serializers.ValidationError({"audiences": "Ton rôle ne permet pas de publier pour tout le monde."})
+        else:
+            groups = A.user_groups(user)
+            refused = [
+                a.label for k, a in found.items()
+                if k not in current and not (a.active and A.can_publish_to(user, a, groups))
+            ]
+            if refused:
+                raise serializers.ValidationError({"audiences": f"Tu ne peux pas publier pour : {', '.join(refused)}."})
+        attrs["audiences"] = list(found.values())
 
     def validate(self, attrs):
+        self._validate_audiences(attrs)
+        return self._validate_pin(attrs)
+
+    def _validate_pin(self, attrs):
         from datetime import timedelta
 
         from django.conf import settings

@@ -48,6 +48,9 @@ def serialize_me(user):
 
     profile = Profile.objects.filter(user=user).first()  # toujours frais (saisies, fiche Kfet)
     roles = R.user_roles(user)
+    from content.audiences import allowed_audiences
+
+    info_audiences = allowed_audiences(user)
     return {
         "username": user.get_username(),
         "first_name": user.first_name,
@@ -64,7 +67,10 @@ def serialize_me(user):
         "roles": sorted(roles),
         "role_labels": [R.ROLE_LABELS.get(r, r) for r in sorted(roles)],
         "can_publish": R.can_publish(user),
-        "can_post_info": R.can_post_info(user),
+        # can_post_info : publier une info, pour tout le monde ou pour une audience.
+        "can_post_info": R.can_post_info(user) or bool(info_audiences),
+        "can_post_info_everyone": R.can_post_info(user),
+        "info_audiences": [{"key": a.key, "label": a.label} for a in info_audiences],
         "can_pin_info": R.can_pin_info(user),
         "notif_level": profile.notif_level if profile else Profile.NOTIF_ALL,
         "is_admin": R.is_admin(user),

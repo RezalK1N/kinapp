@@ -138,3 +138,102 @@ class EventTests(TestCase):
         self.assertFalse(c.get(f"/api/events/{ev.id}").json()["can_edit"])
         self.assertEqual(c.patch(f"/api/events/{ev.id}", {"title": "x"}, format="json").status_code, 403)
         self.assertEqual(c.delete(f"/api/events/{ev.id}").status_code, 403)
+
+
+# --- Audiences (« Publier pour » : prom's 225, 226, Cercle) -------------------------
+
+from unittest import mock  # noqa: E402
+
+from .models import Audience  # noqa: E402
+
+# Groupes LDAP simulés : pg est à Com_int, zikfet au Cercle.
+GROUPS = {"com_int": {"pg"}, "team_cercle": {"zikfet"}, "zt_cercle": set()}
+
+
+def set_proms(username, proms):
+    user = sync_user(MOCK_USERS[username])
+    user.profile.custom_proms = proms
+    user.profile.save()
+    return user
+
+
+@mock.patch("content.audiences.ldap_groups", return_value=GROUPS)
+class AudienceTests(TestCase):
+    def test_start_audiences_exist(self, _):
+        self.assertEqual(
+            list(Audience.objects.values_list("key", "kind", "value")),
+            [("225", "proms", "225"), ("226", "proms", "226"), ("cercle", "group", "team_cercle")],
+        )
+
+    def test_me_lists_allowed_audiences(self, _):
+        me = client_for("pg").get("/api/me").json()
+        self.assertEqual([a["key"] for a in me["info_audiences"]], ["225", "226", "cercle"])
+        self.assertTrue(me["can_post_info"])
+        self.assertFalse(me["can_post_info_everyone"])
+        me = client_for("zikfet").get("/api/me").json()
+        self.assertEqual(me["info_audiences"], [])
+        self.assertTrue(me["can_post_info_everyone"])
+
+    def test_audience_publisher_must_choose(self, _):
+        c = client_for("pg")
+        self.assertEqual(c.post("/api/news", {"title": "x"}, format="json").status_code, 400)
+        r = c.post("/api/news", {"title": "Bi-prom's", "audiences": ["225", "226"]}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual([a["key"] for a in r.json()["audiences"]], ["225", "226"])
+
+    def test_others_cannot_target(self, _):
+        # zikfet publie pour tout le monde mais n'a pas le droit de cibler une prom's.
+        r = client_for("zikfet").post("/api/news", {"title": "x", "audiences": ["225"]}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(client_for("pg").post("/api/news", {"title": "x", "audiences": ["nope"]}, format="json").status_code, 400)
+
+    def test_resident_without_rights_is_refused(self, _):
+        with mock.patch("content.audiences.ldap_groups", return_value={}):
+            r = client_for("pg").post("/api/news", {"title": "x", "audiences": ["225"]}, format="json")
+        self.assertEqual(r.status_code, 403)
+
+    def test_only_targets_and_author_see(self, _):
+        set_proms("comm", "Bo225")
+        set_proms("admin", "226")
+        r = client_for("pg").post("/api/news", {"title": "Pour les 225", "audiences": ["225"]}, format="json")
+        nid = r.json()["id"]
+        News.objects.create(title="Pour tous")
+        titles = lambda u: [n["title"] for n in client_for(u).get("/api/news").json()]  # noqa: E731
+        self.assertIn("Pour les 225", titles("comm"))
+        self.assertIn("Pour les 225", titles("pg"))  # l'auteur
+        self.assertNotIn("Pour les 225", titles("admin"))
+        self.assertIn("Pour tous", titles("admin"))
+        self.assertEqual(client_for("admin").get(f"/api/news/{nid}").status_code, 404)
+
+    def test_group_audience(self, _):
+        client_for("pg").post("/api/news", {"title": "Cercle", "audiences": ["cercle"]}, format="json")
+        self.assertEqual([n["title"] for n in client_for("zikfet").get("/api/news").json()], ["Cercle"])
+        self.assertEqual(client_for("comm").get("/api/news").json(), [])
+
+    def test_members_can_publish_to_their_group(self, _):
+        a = Audience.objects.get(key="cercle")
+        a.publisher_groups = ""
+        a.save()
+        c = client_for("zikfet")
+        self.assertEqual(c.post("/api/news", {"title": "x", "audiences": ["cercle"]}, format="json").status_code, 400)
+        a.members_can_publish = True
+        a.save()
+        self.assertEqual(c.post("/api/news", {"title": "x", "audiences": ["cercle"]}, format="json").status_code, 201)
+
+    def test_multipart_blank_means_everyone(self, _):
+        c = client_for("comm")
+        r = c.post("/api/news", {"title": "Tous", "audiences": ""}, format="multipart")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(r.json()["audiences"], [])
+        r = client_for("pg").post("/api/news", {"title": "x", "audiences": ["225", "cercle"]}, format="multipart")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual([a["key"] for a in r.json()["audiences"]], ["225", "cercle"])
+
+
+class LdapGroupsParsingTests(TestCase):
+    def test_username_of_dn(self):
+        from .audiences import _username_of
+
+        self.assertEqual(_username_of("cn=Clio,ou=users,dc=rezal,dc=fr"), "clio")
+        self.assertEqual(_username_of("cn=admin,dc=rezal,dc=fr"), "admin")
+        self.assertEqual(_username_of("o=x"), "")

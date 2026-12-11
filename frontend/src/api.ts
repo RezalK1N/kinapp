@@ -12,8 +12,12 @@ export type Me = {
   role_labels: string[];
   /** Publier des événements (agenda). */
   can_publish: boolean;
-  /** Publier une information (page Infos). */
+  /** Publier une information (page Infos), pour tout le monde ou pour une audience. */
   can_post_info: boolean;
+  /** Publier une information pour tout le monde (sans audience). */
+  can_post_info_everyone: boolean;
+  /** Audiences cochables dans « Publier pour » (prom's, boquettes). */
+  info_audiences: Audience[];
   /** Épingler une information à l'accueil. */
   can_pin_info: boolean;
   /** Notifications reçues : toutes, seulement les épinglées, aucune. */
@@ -56,6 +60,9 @@ export type Author = {
   line: string;
 } | null;
 
+/** À qui s'adresse une information : une prom's (« 225 ») ou une boquette (« cercle »). */
+export type Audience = { key: string; label: string };
+
 /** Une information (page Infos). `title` = objet, `body` = message. */
 export type News = {
   id: number;
@@ -69,6 +76,8 @@ export type News = {
   created_at: string;
   updated_at: string;
   can_edit: boolean;
+  /** Vide = tout le monde. Plusieurs prom's = bi-prom's. */
+  audiences: Audience[];
 };
 
 export type EventItem = {
