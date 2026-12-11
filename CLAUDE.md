@@ -45,8 +45,8 @@ condition de prom's** (précisé par Rézal).
   refusés ; `--deconnecter` ferme leurs sessions déjà ouvertes (sinon ils restent connectés
   jusqu'à 46 j).
 
-Reste à faire : `GRANT SELECT (is_gadz, is_conscrit) ON appuser_utilisateur TO kinapp_ro;` sur
-nikiDB (si pas déjà fait), puis sur la VM `manage.py acces_gadz` et `--deconnecter`. Vérifier
+GRANT `SELECT (is_gadz, is_conscrit)` sur `appuser_utilisateur` fait par Rézal (vérifié le
+2026-12-11 avec `\dp`). Reste à faire : sur la VM, `manage.py acces_gadz` puis `--deconnecter`. Vérifier
 que les gadz sont bien cochés dans niki avant (script de marquage préparé sur Touille,
 `~/kinapp-niki-gadz`, jamais exécuté par Claude).
 
