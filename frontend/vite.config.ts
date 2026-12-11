@@ -10,6 +10,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
+      // Enregistrement fait dans src/pwa.ts (vérification au retour dans l'appli, rechargement).
+      injectRegister: false,
       includeAssets: ["favicon.ico", "favicon-96.png", "apple-touch-icon.png"],
       manifest: {
         id: "/?xlvi",
