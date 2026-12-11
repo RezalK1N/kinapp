@@ -461,6 +461,14 @@ est vide, aucune sauvegarde automatique depuis le 2026-12-06 ; remettre
 `15 4 * * * /opt/kinapp/deploy/kinapp/backup.sh >> /var/backups/kinapp/backup.log 2>&1`
 (refusé par les garde-fous de Claude sans accord explicite de Rézal).
 
+Mise à jour automatique de la PWA (2026-12-11, PR #31, déployée `ba316f9`) : l'appli installée gardait
+l'ancien code car la page ouverte en arrière-plan ne se rechargeait jamais. `frontend/src/pwa.ts`
+cherche une nouvelle version à chaque retour dans l'appli (visibilité, focus) et recharge la page une
+fois quand le nouveau service worker prend la main (pas à la 1re installation, pas de vérification en
+tâche de fond pour ne pas couper une saisie). Côté serveur rien à changer (`index.html`, `sw.js`,
+manifeste en `no-cache`, `/assets/*` immuable). Les téléphones déjà installés ont l'ancien code :
+une dernière fois, fermer l'appli et la rouvrir deux fois.
+
 Reste à faire (côté Rézal) : faire pointer DNS interne et proxy vers l'adresse principale
 (même port) puis supprimer le fichier netplan temporaire (`netplan apply`) ;
 `KINAPP_LEGAL_CONTACT_EMAIL` (le reste des mentions légales est rempli) ;
