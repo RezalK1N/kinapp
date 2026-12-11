@@ -4,6 +4,9 @@ import { BrowserRouter } from "react-router-dom";
 import { AuthProvider } from "./auth";
 import App from "./App";
 import "./styles.css";
+import { setupPwaUpdates } from "./pwa";
+
+setupPwaUpdates();
 
 console.info("%cKinapp", "color:#e3120b;font:700 20px Georgia", "· XLVI");
 
