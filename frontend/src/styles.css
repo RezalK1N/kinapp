@@ -127,6 +127,9 @@ input, textarea {
 }
 input[type="checkbox"] { width: auto; }
 textarea { resize: vertical; }
+.dt-input { display: flex; gap: 8px; }
+.dt-input input[type="date"] { flex: 1 1 auto; min-width: 0; }
+.dt-input input[inputmode="numeric"] { flex: 0 0 6.5em; text-align: center; font-size: 16px; }
 .form { display: flex; flex-direction: column; gap: 12px; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; }
 .row > label { flex: 1 1 200px; }

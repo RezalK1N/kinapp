@@ -742,3 +742,10 @@ placé en tête de `.main` dans `Layout.tsx`, styles `.island` en fin de `styles
 Vérifié : `tsc`, build, captures mobile clair/sombre, ordi sombre, Profil, Agenda (API `me`
 simulée dans Playwright). Reste à faire : pousser/PR quand Rézal le dira (après
 `claude/infos-audiences` et `claude/barre-du-bas`).
+
+## Heure saisie au clavier dans Publier (2026-12-11)
+`components/DateTimeInput.tsx` remplace les `datetime-local` de `Publish.tsx` (début/fin d'événement,
+fin d'épinglage d'une info) : date native + heure en champ texte `inputMode="numeric"`, « : » inséré
+automatiquement, validation 00:00–23:59 (setCustomValidity bloque l'envoi). value/onChange restent au
+format `YYYY-MM-DDTHH:MM`. Style `.dt-input` dans styles.css (variables de thème, 16 px contre le zoom iOS).
+Commit local seulement, pas de push.
