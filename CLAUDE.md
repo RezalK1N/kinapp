@@ -538,3 +538,30 @@ test : 365 photos, ~180 Ko par photo, ~0,5 s par photo). Droits /admin : rôle `
 (toutes les permissions de l'app photos), ajouté ou retiré à chaque connexion
 (`accounts/backends.sync_admin_groups`, `roles.ADMIN_GROUPS`). Reste à faire : choix des albums par Rézal,
 bureau : relire le volet droit à l'image.
+
+## Groupes LDAP des clubs (Kifekoi KIN225, 2026-12-11)
+
+**Les groupes LDAP sont gérés par niki**, pas à la main : `appuser/models.py` de niki a un
+modèle `Groupe` (table qui prolonge `auth_group`) dont le `post_save` crée le `LdapGroup`
+(`groupOfNames`, `description` = pk Django, membre par défaut `cn=admin,dc=rezal,dc=fr`), et
+un signal `m2m_changed` sur les groupes d'un utilisateur qui le retire de **tous** les groupes
+LDAP puis le remet dans ses groupes niki (un groupe ajouté seulement dans le LDAP serait perdu ;
+un `auth_group` créé sans passer par `Groupe` fait planter tout ajout). Pour attribuer un
+groupe : menu « Groupes » de la fiche utilisateur dans l'admin niki. Niki tourne avec le
+python système (`/usr/bin/python3`, pas le `venv` du dossier), `manage.py shell` dans `~/niki`.
+Le LDAP n'est joignable en SSH que via la console web Proxmox (hôte « archi », réseau 192.168).
+
+Fait à partir du Kifekoi KIN225 (Excel de Rézal, hors dépôt) par un script `manage.py shell`
+sur niki (essai à blanc puis application) : 53 groupes créés (`team_<club>` pour chaque
+institution, boquette et passa'ss, ex. `team_cercle`, `team_hentai`, `team_ultra`, plus
+`Com_int`), 343 ajouts. Groupes existants complétés : `team_kfet`, `guinche`, `team_elec`,
+`phot_ss`, `team_rezal` (rôle admin dans Kinapp), `zt_cercle` (rôle zio : seulement Zte et
+Vzt du Cercle ; le bureau complet est dans `team_cercle`). Personne n'a été retiré des
+anciens groupes (membres de l'an dernier toujours là). 16 personnes du Kifekoi n'ont pas de
+compte niki : Rézal les ajoutera à la main dans niki quand elles en auront un (liste et
+groupes dans les fichiers du projet, `ldap-roles/`). 13 personnes ont deux comptes niki :
+les deux sont dans les groupes.
+
+Reste à faire : retirer les anciens membres des groupes à droits (`team_rezal`, `team_kfet`,
+`zt_cercle`) ; éventuels groupes de responsables `zt_<club>` ; nouveaux groupes à mapper dans
+`LDAP_GROUP_ROLE_MAP` s'ils doivent donner des droits Kinapp (rôles relus à la connexion).

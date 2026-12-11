@@ -312,7 +312,7 @@ LDAP = {
     # Groupes groupOfNames dans ou=groups.
     "GROUP_FILTER": env("LDAP_GROUP_FILTER", default="(member={dn})"),
     # Correspondance groupe LDAP (cn, sans tenir compte de la casse) -> rôle Kinapp,
-    # Bind anonyme possible : BIND_DN vide. Com_int est à créer dans le LDAP.
+    # Bind anonyme possible : BIND_DN vide. Com_int existe depuis le 2026-12-11.
     "GROUP_ROLE_MAP": env.dict(
         "LDAP_GROUP_ROLE_MAP",
         default=dict(p.split("=") for p in "team_rezal=admin|rezal,ViziO=admin,MT=admin,zt_cercle=zio,team_kfet=zikfet,Com_int=comm".split(",")),
