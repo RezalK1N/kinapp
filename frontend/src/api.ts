@@ -318,3 +318,27 @@ export type PhotoAlbumPage = {
   photos: PhotoItem[];
   next: number | null;
 };
+
+/** Arbre de la fam's du PG connecté (`GET /api/fams/arbre`). */
+export type FamsNode = {
+  id: number;
+  proms: number;
+  fams: string;
+  bucque: string;
+  first_name: string;
+  last_name: string;
+  /** Vide : numéro inconnu ou masqué par la personne. */
+  phone: string;
+  me: boolean;
+  /** Ne fait que microter la fam's (pas de la fam's) : dessiné petit et transparent. */
+  micro: boolean;
+};
+export type FamsEdge = { from: number; to: number; micro: boolean };
+export type FamsTree = {
+  available: boolean;
+  reason?: "no_fams" | "not_imported";
+  fams?: string;
+  proms?: number;
+  nodes: FamsNode[];
+  edges: FamsEdge[];
+};

@@ -3,6 +3,7 @@ import { api, type Audience, type EventItem, type News } from "../api";
 import { useMe } from "../auth";
 import { fmtDay, fmtTime, toLocalInput } from "../format";
 import { useApi } from "../hooks";
+import DateTimeInput from "../components/DateTimeInput";
 
 type Kind = "news" | "event";
 
@@ -151,7 +152,7 @@ function NewsForm({ initial, onDone, canPin, everyone, audiences }: {
               )}
               {renew && <p className="muted small">Sera épinglée 7 jours à partir de maintenant.</p>}
               <label>Fin de l'épinglage (optionnel, 7 jours max)
-                <input type="datetime-local" value={until} max={maxUntil} onChange={(e) => setUntil(e.target.value)} />
+                <DateTimeInput value={until} max={maxUntil} onChange={setUntil} />
               </label>
             </>
           )}
@@ -208,8 +209,8 @@ function EventForm({ initial, onDone, everyone, audiences }: {
     <form className="form card" onSubmit={submit}>
       <label>Titre<input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} /></label>
       <div className="row">
-        <label>Début<input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} required /></label>
-        <label>Fin (optionnel)<input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} /></label>
+        <label>Début<DateTimeInput value={start} onChange={setStart} required /></label>
+        <label>Fin (optionnel)<DateTimeInput value={end} onChange={setEnd} /></label>
       </div>
       <label>Lieu<input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Kfet, Biffute, Foyer…" /></label>
       <label>Description<textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} /></label>

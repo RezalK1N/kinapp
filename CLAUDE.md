@@ -184,7 +184,7 @@ Numéros 1 à ~335. 72 numéros présents dans les 9 prom's. 80 couples (prom's,
 plusieurs fiches (bis, doublons). Prom's avec préfixe de tabagn's (« Bo225 », « Cl223 »,
 « LI 219 », « Me215 ») ou texte libre (« 219 birse », « Hors prom's 218 »).
 
-### Pour un arbre multi-années, il manque
+### Pour un arbre multi-années, il manquait (fait le 2026-12-11, voir « Arbre de fam's »)
 
 1. Une table Kinapp « PG historique » (prom's, tabagn's, fam's normalisées en liste de
    numéros, bucque, lien optionnel vers un compte), importée de la Kfet (y compris
@@ -196,6 +196,61 @@ plusieurs fiches (bis, doublons). Prom's avec préfixe de tabagn's (« Bo225 »,
    anciens à trouver.
 5. Côté droits : `GRANT SELECT (debucquable)` sur `users` si on veut distinguer
    « supprimé » de « non-débucquable ».
+
+## Arbre de fam's (2026-12-11, branche locale `claude/arbre-fams`, pas poussée)
+
+Demande de Rézal : onglet **« Arbre de fam's »** dans Services (`/arbre`), arbre généalogique de
+la fam's du PG connecté, seulement pour sa fam's (noms et numéros). L'annuaire garde son filtre
+(gadz/conscrits, prom's ≥ 224) : l'arbre est une vue à part.
+- **Source** : Google Sheet « Généalogie des fam'ss (210-226) » (Drive partagé avec Rézal ; le PDF
+  envoyé en est l'impression), onglet « Feuille 1 ». Une colonne par prom's (210-213, 215-220,
+  225, 226 : fam's, bucque, nom/prénom, blairal selon les années ; pas de 214) et un bloc commun
+  221-224 où une ligne = une fam's, avec des notes « Microté par la X » (colonne vide après 223 et
+  224) et « Fusion avec la X ». niki n'a ni prom's ni fam's pour les 226 et quasi rien avant 220 :
+  le tableau est la seule source complète. Les onglets « Copie de Feuille 1 », « Feuille 3 » sont
+  des copies (ignorés).
+- `backend/fams/` : `parse.py` (fam's écrites à la main → jetons `main` / `micro`, voir sa
+  docstring : µ μ u ù mic micro m _ exposants indices espaces = micro ; - * x / = composée ;
+  « 68+1 » = 69 (affiché « 68+1 » tel qu'écrit), « 7+62+53 (122) » = 122 (affiché « 122 »,
+  `display_fams`) ; « 16+ » = jeton `16p`, **autre fam's que la 16** ; suffixes cl*/tt/ch/li/me/bo
+  ignorés : 86cl* = 86, 164tt = 164 (ajouts au fil des années) ; XLVI = 46 ; « 162-> » = 162 ;
+  la description entre {} ou () prime. Règles confirmées par Rézal le 2026-12-11),
+  `sheet.py` (colonnes repérées par leur en-tête, `LAYOUT`/`BLOCK` ; même prom's + même bucque + même
+  nom = une personne, fam's réunies), `tree.py` (règle), `service.py` (API), modèle `FamsMember`
+  (/admin, champ `locked` = corrigé à la main, gardé par les imports).
+- **Règle de rattachement** (`tree.py`) : deux PG de prom's voisines sont reliés s'ils ont un jeton
+  en commun. Partant du PG connecté, on monte vers les plus jeunes en ajoutant toute la fam's d'un PG
+  qui la partage (fusion : « 46 » + « 46-77 » → la 77 entre) mais seulement le jeton microté d'un
+  micro (« 127µ20 » porte la 20, pas la lignée 127), puis on redescend de 226 à 210 avec ce jeu :
+  une fam's composée qui se sépare donne plusieurs branches. Année sans personne pour un jeton =
+  la branche saute l'année. PG seul dans son arbre (« 189µ50-100 ») = on prend aussi ses micro.
+  Tailles réelles : médiane 19 PG, max 63 (« 9-139-112-80 » en 226). XLVI-77 : une seule branche de
+  210 à 226 (pas de fusion réelle en 215, c'était l'exemple de Rézal, testé dans `TreeTests`).
+- **Accès** : `GET /api/fams/arbre`, **sans paramètre** (règles d'usage acceptées). Le PG connecté
+  est retrouvé par son compte niki (rapproché à l'import : nom+prénom, sinon blairal), sinon nom +
+  prom's ; à défaut, fam's/prom's niki/Kfet (`default_fams`), **jamais** la fam's saisie dans le
+  Profil (sinon on lirait les numéros d'une autre fam's). Numéro : niki à jour si le compte est
+  rapproché, sinon celui du tableau ; vide si « masquer mon numéro ».
+- `manage.py fams_import <xlsx> [--apply]` (essai à blanc par défaut ; lit niki pour rapprocher,
+  `--sans-niki` sinon) : remplace toutes les fiches non verrouillées. Fichier jamais dans le dépôt.
+  Fait sur la base locale du PC de dev le 2026-12-11 : 2296 PG, 661 rapprochés de niki (226 : 106,
+  225 : 118, 221-224 : 75 à 118 par prom's). Blairal dans le tableau : 210-213, 216, 220, 225,
+  226 seulement ; ailleurs seulement via niki.
+- Front : `famtree.ts` (placement en rangées, barycentres), `pages/ArbreFams.tsx` (canvas : glisser,
+  molette, pincer, +/−/recentrer ; tronc en bas = prom's la plus jeune ; épaisseur des branches =
+  nombre d'anciens ; toi en vert ; **micros** (PG atteint seulement par une fam's qu'il microte,
+  `micro: true` dans l'API, ex. Big Brother 134µ…XLVI-77 en 225) : nœud deux fois plus petit, gris,
+  semi-transparent, bucque en petit, trait fin pointillé à 35 % d'opacité, n'épaissit pas les
+  branches (Rézal : ils ne font pas partie de la fam's) ; clic = le PG grossit, la vue glisse, fiche
+  bucque / nom / fam's / prom's / numéro en **texte simple** ; « Voir en liste » en dessous).
+  Pas de bouton Appeler/SMS ni de lien tel: (Rézal : pas d'appel par erreur) ; `index.html` a
+  `format-detection telephone=no` pour qu'iOS ne rende pas les numéros cliquables tout seul. Styles `.ft-*`,
+  couleurs `--bark`, `--leaf`, `--me`. Icône `tree`.
+- RGPD : ligne ajoutée au registre (à valider par le bureau : information des anciens).
+Vérifié : 14 tests `fams` (169 au total), `tsc`, build, captures mobile clair/sombre et ordi
+(API simulée dans Playwright avec les vrais arbres, numéros remplacés).
+Reste à faire : sur la VM, `migrate` puis `fams_import` (copier l'export xlsx sur la VM, relire
+la sortie, `--apply`) ; réimporter quand le tableau change (226 à compléter chaque année).
 
 ## Onglet Machines (2026-12-04)
 
@@ -687,3 +742,10 @@ placé en tête de `.main` dans `Layout.tsx`, styles `.island` en fin de `styles
 Vérifié : `tsc`, build, captures mobile clair/sombre, ordi sombre, Profil, Agenda (API `me`
 simulée dans Playwright). Reste à faire : pousser/PR quand Rézal le dira (après
 `claude/infos-audiences` et `claude/barre-du-bas`).
+
+## Heure saisie au clavier dans Publier (2026-12-11)
+`components/DateTimeInput.tsx` remplace les `datetime-local` de `Publish.tsx` (début/fin d'événement,
+fin d'épinglage d'une info) : date native + heure en champ texte `inputMode="numeric"`, « : » inséré
+automatiquement, validation 00:00–23:59 (setCustomValidity bloque l'envoi). value/onChange restent au
+format `YYYY-MM-DDTHH:MM`. Style `.dt-input` dans styles.css (variables de thème, 16 px contre le zoom iOS).
+Commit local seulement, pas de push.

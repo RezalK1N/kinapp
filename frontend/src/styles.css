@@ -127,6 +127,9 @@ input, textarea {
 }
 input[type="checkbox"] { width: auto; }
 textarea { resize: vertical; }
+.dt-input { display: flex; gap: 8px; }
+.dt-input input[type="date"] { flex: 1 1 auto; min-width: 0; }
+.dt-input input[inputmode="numeric"] { flex: 0 0 6.5em; text-align: center; font-size: 16px; }
 .form { display: flex; flex-direction: column; gap: 12px; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; }
 .row > label { flex: 1 1 200px; }
@@ -490,3 +493,48 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 @media (min-width: 900px) {
   .island { margin: -16px 0 18px; top: 12px; max-width: 640px; align-self: center; width: 100%; }
 }
+
+/* Arbre de fam's (2026-12-11) : canvas déplaçable, tronc en bas, fiche au clic. */
+:root { --bark: #8a6a4b; --leaf: #4f9a5e; --me: #17834a; }
+@media (prefers-color-scheme: dark) { :root { --bark: #b39472; --leaf: #6fbf7e; } }
+.ft-sub { margin: -4px 0 10px; }
+.ft-stage { position: relative; }
+.ft-canvas {
+  position: relative; height: calc(100dvh - var(--nav-h) - 190px); min-height: 380px; max-height: 900px;
+  border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+  background: radial-gradient(ellipse at 50% 100%, var(--panel), var(--bg) 70%);
+}
+.ft-canvas canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.ft-canvas canvas:active { cursor: grabbing; }
+.ft-tools { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.ft-tools button {
+  width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--card);
+  color: var(--ink); font: 600 18px/1 system-ui, sans-serif; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+.ft-card {
+  position: absolute; left: 10px; right: 10px; bottom: 10px; max-width: 420px; margin: 0 auto;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18); animation: ft-up 0.22s ease-out;
+}
+@keyframes ft-up { from { opacity: 0; transform: translateY(16px) scale(0.97); } }
+.ft-close {
+  position: absolute; right: 8px; top: 6px; border: 0; background: none; color: var(--mute);
+  font-size: 22px; line-height: 1; cursor: pointer; padding: 4px 8px;
+}
+.ft-bucque { font-size: 22px; font-weight: 700; padding-right: 28px; overflow-wrap: anywhere; }
+.ft-name { font-size: 15px; margin: 2px 0 4px; }
+.ft-me {
+  display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--me);
+  color: #fff; font-size: 11px; font-weight: 600; vertical-align: middle;
+}
+.ft-phone { margin-top: 8px; font-size: 20px; font-weight: 600; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; user-select: all; }
+.ft-legend { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.ft-lg { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--bark); margin-left: 8px; }
+.ft-lg.dash { border-top: 1.5px dashed var(--bark); opacity: 0.45; }
+.ft-lg.dot { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--leaf); }
+.ft-lg.dot.me { background: var(--me); outline: 2px solid var(--ink); }
+.ft-list { margin-top: 12px; }
+.ft-list summary { cursor: pointer; color: var(--mute); }
+.ft-year ul { list-style: none; padding: 0; margin: 0 0 10px; }
+.ft-year li { padding: 3px 0; }
+.ft-list .linkish { border: 0; background: none; color: var(--ink); padding: 0; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }

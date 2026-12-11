@@ -19,6 +19,7 @@ const PATHS: Record<string, string> = {
   pin: "M9 4h6l-1 6 3 3H7l3-3zM12 13v7",
   bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0",
   photo: "M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+  tree: "M12 21v-7M12 14l-4-4M12 14l4-4M8 10a3 3 0 1 1 0-.01M16 10a3 3 0 1 1 0-.01M12 9V6M12 6a2.5 2.5 0 1 1 0-.01",
   info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h.01",
 };
 
