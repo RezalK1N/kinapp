@@ -165,6 +165,11 @@ class AudienceTests(TestCase):
             [("225", "proms", "225"), ("226", "proms", "226"), ("cercle", "group", "team_cercle")],
         )
 
+    def test_rezal_publishes_for_proms_only(self, _):
+        self.assertEqual(
+            {a.key for a in Audience.objects.all() if "team_rezal" in a.publisher_group_set()}, {"225", "226"}
+        )
+
     def test_me_lists_allowed_audiences(self, _):
         me = client_for("pg").get("/api/me").json()
         self.assertEqual([a["key"] for a in me["info_audiences"]], ["225", "226", "cercle"])

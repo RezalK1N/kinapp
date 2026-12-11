@@ -503,7 +503,8 @@ Demande de Rézal : un entonnoir, plus le rôle est élevé, plus on diffuse lar
   « team_cercle »), `publisher_groups` (groupes LDAP qui y publient, virgules, casse ignorée),
   `members_can_publish` (membres du groupe publient pour lui, **éteint partout**), `active`, `order`.
   Migration `content/0005` crée 225, 226, Cercle (`team_cercle`), publiables par `zt_cercle`
-  (ZiO), `ViziO`, `MT`, `Com_int` (noms vérifiés dans le LDAP le 2026-12-11).
+  (ZiO), `ViziO`, `MT`, `Com_int` (noms vérifiés dans le LDAP le 2026-12-11). `content/0006`
+  ajoute `team_rezal` aux publieurs de 225 et 226 (pas du Cercle), demande de Rézal.
 - `News.audiences` (M2M, `content/0004`) : vide = tout le monde (droits d'avant inchangés :
   `KINAPP_INFO_PUBLISHER_ROLES`). Sinon seuls les membres d'une des audiences **et l'auteur**
   voient l'info (liste, accueil, détail, modif : 404 pour les autres, admins compris) et
@@ -523,6 +524,8 @@ Pour la suite (hors périmètre) : boquettes propres à chaque rôle d'après le
 des `Audience` `group` (team_<club>) dans /admin avec les bons `publisher_groups` ; membres de
 boquette (BB, B²…) qui publient pour la leur = cocher `members_can_publish`. Rien à coder.
 Reste à faire : `migrate` en prod ; retirer les anciens membres de `zt_cercle` (7 membres).
+Rézal veut attendre avant de nouvelles PR : commits locaux seulement, sans push, jusqu'à son feu vert.
+Le Kifekoi (Excel) n'est pas sur le PC de dev : impossible d'y lire les Zidents des boquettes.
 
 ## Fam's libre dans le profil (2026-12-05)
 
