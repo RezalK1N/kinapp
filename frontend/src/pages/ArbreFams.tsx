@@ -103,9 +103,10 @@ function TreeCanvas({ tree, selected, onSelect }: { tree: Layout; selected: numb
       if (!a || !b) continue;
       const dy = (a.y - b.y) * 0.55;
       ctx.strokeStyle = P.bark;
-      ctx.globalAlpha = e.micro ? 0.7 : 1;
-      ctx.lineWidth = Math.max(1, (1.2 + Math.sqrt(b.weight) * 1.4) * k);
-      ctx.setLineDash(e.micro ? [6 * Math.max(k, 0.5), 5 * Math.max(k, 0.5)] : []);
+      // Micro (Rézal) : trait fin, pointillé et transparent, il ne fait pas partie de la fam's.
+      ctx.globalAlpha = e.micro ? 0.35 : 1;
+      ctx.lineWidth = e.micro ? Math.max(1, 1.3 * k) : Math.max(1, (1.2 + Math.sqrt(b.weight) * 1.4) * k);
+      ctx.setLineDash(e.micro ? [3 * Math.max(k, 0.6), 4 * Math.max(k, 0.6)] : []);
       ctx.beginPath();
       ctx.moveTo(sx(a.x), sy(a.y));
       ctx.bezierCurveTo(sx(a.x), sy(a.y - dy), sx(b.x), sy(b.y + dy), sx(b.x), sy(b.y));
@@ -124,7 +125,7 @@ function TreeCanvas({ tree, selected, onSelect }: { tree: Layout; selected: numb
     const order = [...tree.nodes].sort((a, b) => grow(a.id) - grow(b.id));
     for (const n of order) {
       const g = grow(n.id);
-      const r = Math.max(4, R * k) * g;
+      const r = (n.micro ? Math.max(2.5, R * 0.5 * k) : Math.max(4, R * k)) * g;
       const x = sx(n.x);
       const y = sy(n.y);
       if (x < -60 || x > w + 60 || y < -60 || y > h + 60) continue;
@@ -138,15 +139,16 @@ function TreeCanvas({ tree, selected, onSelect }: { tree: Layout; selected: numb
       }
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fillStyle = n.me ? P.me : P.leaf;
+      ctx.globalAlpha = n.micro && n.id !== selected ? 0.5 : 1;
+      ctx.fillStyle = n.me ? P.me : n.micro ? P.mute : P.leaf;
       ctx.fill();
-      ctx.lineWidth = n.me || n.id === selected ? 3 : 2;
+      ctx.lineWidth = n.me || n.id === selected ? 3 : n.micro ? 1 : 2;
       ctx.strokeStyle = n.me || n.id === selected ? P.ink : P.card;
       ctx.stroke();
       const showLabel = k >= 0.45 || n.me || n.id === selected;
       if (showLabel && (n.bucque || n.last_name)) {
         const big = n.id === selected;
-        ctx.font = `${big ? 700 : n.me ? 700 : 500} ${big ? 15 : 12}px system-ui, sans-serif`;
+        ctx.font = `${big || n.me ? 700 : n.micro ? 400 : 500} ${big ? 15 : n.micro ? 10 : 12}px system-ui, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
         let label = n.bucque || n.last_name;
@@ -159,9 +161,10 @@ function TreeCanvas({ tree, selected, onSelect }: { tree: Layout; selected: numb
         ctx.strokeStyle = P.bg;
         ctx.lineJoin = "round";
         ctx.strokeText(label, x, y + r + 4);
-        ctx.fillStyle = P.ink;
+        ctx.fillStyle = n.micro && !big ? P.mute : P.ink;
         ctx.fillText(label, x, y + r + 4);
       }
+      ctx.globalAlpha = 1;
     }
     if (fly.current || now - sel.t0 < 300) raf.current = requestAnimationFrame(draw);
   }, [tree, selected]);
@@ -342,6 +345,7 @@ function Card({ n, onClose }: { n: FamsNode; onClose: () => void }) {
       {n.bucque && fullName(n) && <div className="ft-name">{fullName(n)}</div>}
       <div className="muted small">
         Fam's {n.fams || "?"} · Prom's {n.proms}
+        {n.micro && " · micro, pas de la fam's"}
       </div>
       {/* Numéro affiché seulement, sans lien tel:/sms: : pas d'appel par erreur (Rézal). */}
       {n.phone ? (
@@ -385,7 +389,7 @@ export default function ArbreFams() {
             {sel && <Card n={sel} onClose={() => setSelected(null)} />}
           </div>
           <p className="muted small ft-legend">
-            <span className="ft-lg full" /> même fam's <span className="ft-lg dash" /> fam's microtée{" "}
+            <span className="ft-lg full" /> même fam's <span className="ft-lg dash" /> micro (pas de la fam's){" "}
             <span className="ft-lg dot me" /> toi
           </p>
           <details className="ft-list">

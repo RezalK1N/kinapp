@@ -15,7 +15,8 @@ jeton en commun, en suivant la fam's portée :
    notée) reste ouvert : la branche saute l'année.
 
 Liens : du plus jeune vers le plus ancien ; ``micro`` quand le jeton qui les relie est
-microté d'un côté (trait pointillé dans l'appli).
+microté d'un côté. Un PG atteint seulement par un jeton microté (``main`` hors de la fam's)
+est un micro : pas de la fam's, dessiné petit, relié par un trait fin pointillé transparent.
 """
 from collections import defaultdict
 from dataclasses import dataclass
@@ -45,6 +46,7 @@ def _walk(by_proms, order, wanted):
     """Parcourt les prom's dans ``order`` ; renvoie (PG retenus, liens, jetons finaux)."""
     wanted = set(wanted)
     kept: list[Node] = []
+    micros: set[int] = set()  # PG qui ne font que microter la fam's (pas de la fam's)
     edges: dict[tuple[int, int], bool] = {}
     open_ends: dict[str, list[Node]] = {}
     for p in order:
@@ -55,6 +57,8 @@ def _walk(by_proms, order, wanted):
         gained = set()
         for n in matched:
             kept.append(n)
+            if not n.main & wanted:
+                micros.add(n.id)
             for t in n.tokens & wanted:
                 for prev in open_ends.get(t, ()):
                     micro = t in n.micro or t in prev.micro
@@ -65,11 +69,12 @@ def _walk(by_proms, order, wanted):
             gained |= carried(n, wanted)
         open_ends.update(new_ends)
         wanted |= gained
-    return kept, edges, wanted
+    return kept, edges, wanted, micros
 
 
-def build(nodes: list[Node], start: Node) -> tuple[list[Node], list[tuple[int, int, bool]]]:
-    """PG de l'arbre de la fam's de ``start`` et liens (plus jeune, plus ancien, micro)."""
+def build(nodes: list[Node], start: Node) -> tuple[list[Node], list[tuple[int, int, bool]], set[int]]:
+    """PG de l'arbre de la fam's de ``start``, liens (plus jeune, plus ancien, micro) et ids
+    des PG qui ne font que microter la fam's (dessinés en petit : pas de la fam's)."""
     by_proms: dict[int, list[Node]] = defaultdict(list)
     for n in nodes:
         if n.tokens:
@@ -80,9 +85,9 @@ def build(nodes: list[Node], start: Node) -> tuple[list[Node], list[tuple[int, i
     # 1. vers les plus jeunes : la fam's telle qu'elle est aujourd'hui
     up = [p for p in years if p > start.proms]
     for seed in (set(start.main), set(start.tokens)):
-        _, _, wanted = _walk(by_proms, up, seed or set(start.tokens))
+        wanted = _walk(by_proms, up, seed or set(start.tokens))[2]
         # 2. de la plus jeune à la plus ancienne
-        kept, edges, _ = _walk(by_proms, list(reversed(years)), wanted)
+        kept, edges, _, micros = _walk(by_proms, list(reversed(years)), wanted)
         # Numéro nouveau, sans personne avant ni après (« 189µ50-100 ») : sa fam's est
         # celle qu'il microte.
         if len(kept) > 1 or not start.micro:
@@ -90,4 +95,5 @@ def build(nodes: list[Node], start: Node) -> tuple[list[Node], list[tuple[int, i
     if start not in kept:  # PG sans fam's lisible : il reste seul dans son arbre
         kept.append(start)
     ids = {n.id for n in kept}
-    return kept, [(a, b, m) for (a, b), m in edges.items() if a in ids and b in ids]
+    micros.discard(start.id)
+    return kept, [(a, b, m) for (a, b), m in edges.items() if a in ids and b in ids], micros

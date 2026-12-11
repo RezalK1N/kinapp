@@ -68,7 +68,7 @@ def tree_for(user) -> dict:
     if not members:
         return {"available": False, "reason": "not_imported", "nodes": [], "edges": []}
 
-    kept, edges = build([_node(m) for m in members], start)
+    kept, edges, micros = build([_node(m) for m in members], start)
     by_id = {m.id: m for m in members}
     usernames = {by_id[n.id].username for n in kept if n.id in by_id and by_id[n.id].username}
     hidden = set(Profile.objects.filter(user__username__in=usernames, hide_phone=True)
@@ -80,11 +80,11 @@ def tree_for(user) -> dict:
         if m is None:  # le PG connecté, absent du tableau
             nodes.append({"id": ME_ID, "proms": n.proms, "fams": label, "bucque": user.profile.effective_bucque
                           if hasattr(user, "profile") else "", "first_name": user.first_name,
-                          "last_name": user.last_name, "phone": "", "me": True})
+                          "last_name": user.last_name, "phone": "", "me": True, "micro": False})
             continue
         phone = "" if m.username in hidden else (live.get(m.username) or m.phone)
         nodes.append({"id": m.id, "proms": m.proms, "fams": m.fams, "bucque": m.bucque, "first_name": m.first_name,
-                      "last_name": m.last_name, "phone": phone, "me": m.id == me_id})
+                      "last_name": m.last_name, "phone": phone, "me": m.id == me_id, "micro": m.id in micros})
     return {
         "available": True,
         "fams": label,

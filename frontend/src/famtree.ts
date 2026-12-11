@@ -60,13 +60,15 @@ export function layout(nodes: FamsNode[], edges: FamsEdge[]): Layout {
   const base = rows[0]?.length ? mean(rows[0].map((n) => x.get(n.id)!)) : 0;
 
   // Poids d'un PG = lui + tous ses anciens : épaisseur de la branche qui y mène.
+  const micro = new Set(nodes.filter((n) => n.micro).map((n) => n.id));
   const memo = new Map<number, Set<number>>();
   const ancestors = (id: number): Set<number> => {
     const known = memo.get(id);
     if (known) return known;
     const out = new Set<number>([id]);
     memo.set(id, out);
-    for (const p of parents.get(id) ?? []) ancestors(p).forEach((a) => out.add(a));
+    // Les micros ne comptent pas : ils n'épaississent pas les branches de la fam's.
+    for (const p of parents.get(id) ?? []) if (!micro.has(p)) ancestors(p).forEach((a) => out.add(a));
     return out;
   };
   const placed: Placed[] = nodes.map((n) => ({

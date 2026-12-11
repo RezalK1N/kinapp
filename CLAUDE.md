@@ -238,7 +238,10 @@ la fam's du PG connecté, seulement pour sa fam's (noms et numéros). L'annuaire
   226 seulement ; ailleurs seulement via niki.
 - Front : `famtree.ts` (placement en rangées, barycentres), `pages/ArbreFams.tsx` (canvas : glisser,
   molette, pincer, +/−/recentrer ; tronc en bas = prom's la plus jeune ; épaisseur des branches =
-  nombre d'anciens ; pointillé = micro ; toi en vert ; clic = le PG grossit, la vue glisse, fiche
+  nombre d'anciens ; toi en vert ; **micros** (PG atteint seulement par une fam's qu'il microte,
+  `micro: true` dans l'API, ex. Big Brother 134µ…XLVI-77 en 225) : nœud deux fois plus petit, gris,
+  semi-transparent, bucque en petit, trait fin pointillé à 35 % d'opacité, n'épaissit pas les
+  branches (Rézal : ils ne font pas partie de la fam's) ; clic = le PG grossit, la vue glisse, fiche
   bucque / nom / fam's / prom's / numéro en **texte simple** ; « Voir en liste » en dessous).
   Pas de bouton Appeler/SMS ni de lien tel: (Rézal : pas d'appel par erreur) ; `index.html` a
   `format-detection telephone=no` pour qu'iOS ne rende pas les numéros cliquables tout seul. Styles `.ft-*`,

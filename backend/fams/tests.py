@@ -84,7 +84,7 @@ class TreeTests(TestCase):
         nodes += [N(1000 + p, p, ["46"]) for p in range(210, 215)]
         nodes += [N(2000 + p, p, ["77"]) for p in range(210, 215)]
         nodes += [N(3000 + p, p, ["12"]) for p in range(210, 227)]  # autre fam's
-        kept, edges = build(nodes, nodes[10])  # 225
+        kept, edges, micros = build(nodes, nodes[10])  # 225
         ids = {n.id for n in kept}
         self.assertEqual(len(kept), 12 + 5 + 5)
         self.assertFalse(any(i >= 3000 for i in ids))
@@ -92,27 +92,29 @@ class TreeTests(TestCase):
         self.assertIn((215, 2214, False), edges)
         self.assertIn((226, 225, False), edges)
         # Depuis un ancien de la 77 : même arbre (la fam's d'aujourd'hui est XLVI-77).
-        kept2, _ = build(nodes, nodes[12 + 5 + 2])
+        kept2, _, _ = build(nodes, nodes[12 + 5 + 2])
         self.assertEqual({n.id for n in kept2}, ids)
 
     def test_micro(self):
         """127µ20 porte la 20 cette année-là, mais pas la lignée 127."""
         nodes = [N(1, 226, ["20"]), N(2, 225, ["127"], ["20"]), N(3, 224, ["20"]), N(4, 224, ["127"]),
                  N(5, 223, ["127"])]
-        kept, edges = build(nodes, nodes[0])
+        kept, edges, micros = build(nodes, nodes[0])
         self.assertEqual({n.id for n in kept}, {1, 2, 3})
+        self.assertEqual(micros, {2})
         self.assertIn((1, 2, True), edges)
         self.assertIn((2, 3, True), edges)
 
     def test_annee_manquante(self):
         nodes = [N(1, 216, ["5"]), N(2, 213, ["5"])]  # 214, 215 absents
-        kept, edges = build(nodes, nodes[0])
+        kept, edges, _ = build(nodes, nodes[0])
         self.assertEqual(edges, [(1, 2, False)])
 
     def test_numero_nouveau_qui_microte(self):
         nodes = [N(1, 225, ["189"], ["50", "100"]), N(2, 224, ["50", "100"]), N(3, 226, ["50", "100"])]
-        kept, _ = build(nodes, nodes[0])
+        kept, _, micros = build(nodes, nodes[0])
         self.assertEqual({n.id for n in kept}, {1, 2, 3})
+        self.assertEqual(micros, set())  # c'est lui qui microte : son arbre est la fam's microtée
 
 
 class ApiTests(TestCase):
