@@ -114,8 +114,13 @@ def login_view(request):
             {"detail": f"Trop d'essais ratés pour ce compte. Réessaie dans {settings.KINAPP_LOGIN_LOCK_MINUTES} minutes."},
             status=status.HTTP_429_TOO_MANY_REQUESTS,
         )
+    from .gadz import NOT_REGISTERED, NotRegistered
+
     try:
         user = authenticate(request, username=username, password=password)
+    except NotRegistered:
+        shared.delete(fails_key)  # le mot de passe était bon
+        return Response({"detail": NOT_REGISTERED, "code": "not_registered"}, status=status.HTTP_403_FORBIDDEN)
     except Exception:
         return Response(
             {"detail": "Impossible de joindre niki pour l'instant. Réessaie dans un moment."},

@@ -27,6 +27,29 @@ Seuil `KINAPP_DIRECTORY_ARCHI_MAX_PROMS` (223, 0 = désactivé), à monter chaqu
 `manage.py annuaire_archis` (lecture seule) donne le nombre masqué et les prom's illisibles.
 Reste à faire : lancer cette commande sur la VM pour le chiffre réel.
 
+## Accès réservé aux gadz et conscrits (2026-12-10)
+
+Demande de Rézal : seuls les comptes niki cochés **« is gadz » ou « is conscrit »**
+(`appuser_utilisateur.is_gadz` / `is_conscrit`) se connectent et apparaissent dans l'annuaire.
+L'annuaire garde en plus la règle des archis (prom's ≥ 224). La connexion n'a **aucune
+condition de prom's** (précisé par Rézal).
+- `accounts/gadz.py` : `flag_columns()` teste si `kinapp_ro` peut lire ces colonnes (cache
+  10 min) ; illisibles = case ignorée (comportement d'avant, erreur dans les logs) pour ne pas
+  bloquer tout le monde si le GRANT manque. Réglages `NIKI_DB_COL_IS_GADZ` / `NIKI_DB_COL_IS_CONSCRIT`.
+- Connexion : `NikiProvider` lit les cases (`Identity.registered`), `KinappBackend` lève
+  `NotRegistered` (aucun compte local créé), `login_view` répond 403 « Vous n'êtes pas enregistré
+  gadzarts, veuillez vous rapprocher du Rézal. » (mot de passe bon seulement ; sinon message
+  habituel, compteur d'échecs remis à zéro). Compte mock `nongadz` pour le voir en dev.
+- Annuaire : `directory._niki_entries` ajoute `(p.is_gadz OR p.is_conscrit)` au WHERE.
+- `manage.py acces_gadz` (lecture seule de niki) : comptes cochés, profils Kinapp désormais
+  refusés ; `--deconnecter` ferme leurs sessions déjà ouvertes (sinon ils restent connectés
+  jusqu'à 46 j).
+
+GRANT `SELECT (is_gadz, is_conscrit)` sur `appuser_utilisateur` fait par Rézal (vérifié le
+2026-12-11 avec `\dp`). Reste à faire : sur la VM, `manage.py acces_gadz` puis `--deconnecter`. Vérifier
+que les gadz sont bien cochés dans niki avant (script de marquage préparé sur Touille,
+`~/kinapp-niki-gadz`, jamais exécuté par Claude).
+
 ## Agenda (vue semaine, 2026-12-04)
 
 L'onglet Agenda est une grille semaine façon agenda scolaire (`frontend/src/pages/Agenda.tsx`,

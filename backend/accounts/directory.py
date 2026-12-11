@@ -29,7 +29,7 @@ def _mock_entries():
     rows = [
         dict(username=u.username, bucque=u.bucque, fams=u.fams, proms=u.proms, first_name=u.first_name,
              last_name=u.last_name, chambre=f"{i + 1}{i:02d}", phone=f"06 00 00 00 {i:02d}", email=u.email)
-        for i, u in enumerate(MOCK_USERS.values())
+        for i, u in enumerate(MOCK_USERS.values()) if u.registered is not False
     ]
     rows += [
         dict(username="lmoreau", bucque="Pich'", fams="146", proms="225", first_name="Léa", last_name="Moreau",
@@ -57,13 +57,24 @@ def _niki_entries():
         col("p", c["DB_COL_PROMS"]), col("u", c["DB_COL_FIRST_NAME"]), col("u", c["DB_COL_LAST_NAME"]),
         col("p", c["DB_COL_CHAMBRE"]), col("p", c["DB_COL_PHONE"]), col("u", c["DB_COL_EMAIL"]),
     ]
-    where = f" WHERE u.{q(c['DB_COL_ACTIVE'])} = %s" if c["DB_COL_ACTIVE"] else ""
+    from .gadz import registered_where
+
+    conds, params = [], []
+    if c["DB_COL_ACTIVE"]:
+        conds.append(f"u.{q(c['DB_COL_ACTIVE'])} = %s")
+        params.append(True)
+    # Seulement les comptes cochés « is gadz » ou « is conscrit » dans niki.
+    flag_sql, flag_params = registered_where("niki", "p")
+    if flag_sql:
+        conds.append(flag_sql)
+        params += flag_params
+    where = " WHERE " + " AND ".join(conds) if conds else ""
     sql = (
         f"SELECT {', '.join(cols)} FROM {q(c['DB_TABLE'])} u"
         f" JOIN {q(c['DB_PROFILE_TABLE'])} p ON p.{q(c['DB_PROFILE_FK'])} = u.{q(c['DB_COL_ID'])}{where}"
     )
     with conn.cursor() as cur:
-        cur.execute(sql, [True] if where else [])
+        cur.execute(sql, params)
         rows = cur.fetchall()
     return [{k: str(v or "").strip() for k, v in zip(FIELDS, row)} for row in rows]
 

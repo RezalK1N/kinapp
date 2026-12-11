@@ -185,6 +185,12 @@ NIKI = {
     "DB_COL_PROMS": env("NIKI_DB_COL_PROMS", default="proms"),
     "DB_COL_CHAMBRE": env("NIKI_DB_COL_CHAMBRE", default="chambre"),
     "DB_COL_PHONE": env("NIKI_DB_COL_PHONE", default="phone"),
+    # Cases de niki : seuls les comptes cochés « is gadz » OU « is conscrit » se connectent
+    # et apparaissent dans l'annuaire (accounts/gadz.py ; l'annuaire masque en plus les
+    # archis, voir KINAPP_DIRECTORY_ARCHI_MAX_PROMS). Vide = case ignorée. Demande
+    # « GRANT SELECT (is_gadz, is_conscrit) ON appuser_utilisateur TO kinapp_ro ».
+    "DB_COL_IS_GADZ": env("NIKI_DB_COL_IS_GADZ", default="is_gadz"),
+    "DB_COL_IS_CONSCRIT": env("NIKI_DB_COL_IS_CONSCRIT", default="is_conscrit"),
     "LOGIN_URL": env("NIKI_LOGIN_URL", default=""),
     "API_TOKEN": env("NIKI_API_TOKEN", default=""),
     "TIMEOUT": env.int("NIKI_TIMEOUT", default=5),

@@ -14,6 +14,8 @@ class Identity:
     proms: str = ""
     roles: list[str] = field(default_factory=list)
     phone: str = ""  # sert seulement à retrouver la fiche Kfet, jamais affiché
+    # Case « is gadz » ou « is conscrit » cochée dans niki ; None = non lu (filtre désactivé).
+    registered: bool | None = None
 
 
 class IdentityProvider:
