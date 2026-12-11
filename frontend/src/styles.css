@@ -524,8 +524,7 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
   display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--me);
   color: #fff; font-size: 11px; font-weight: 600; vertical-align: middle;
 }
-.ft-phone { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-.ft-phone .btn { text-decoration: none; }
+.ft-phone { margin-top: 8px; font-size: 20px; font-weight: 600; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; user-select: all; }
 .ft-legend { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .ft-lg { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--bark); margin-left: 8px; }
 .ft-lg.dash { border-top-style: dashed; opacity: 0.8; }

@@ -17,7 +17,7 @@ class ParseTests(TestCase):
         self.check("XLVI-77", ["46", "77"])
         self.check("46-77{XLVI-77}", ["46", "77"])
         self.check("134µ109-XVLI-77", ["134"], ["109", "46", "77"])
-        self.check("127{127µ20µ131ch}", ["127"], ["20", "131ch"])
+        self.check("127{127µ20µ131ch}", ["127"], ["20", "131"])
         self.check("36 (36-180µ23)", ["36", "180"], ["23"])
         self.check("110-126u3u94u80", ["110", "126"], ["3", "94", "80"])
         self.check("14mic82", ["14"], ["82"])
@@ -31,16 +31,27 @@ class ParseTests(TestCase):
         self.check("68+1", ["69"])
         self.check("7+62+53 (122)", ["122"])
         self.check("181µ185+123-125", ["181"], ["185", "123", "125"])
-        self.check("16+ -59", ["16p", "59"])
-        self.check("86 CL*", ["86cl"])
-        self.check("81CL*", ["81cl"])
-        self.check("164tt", ["164tt"])
+        self.check("16+ -59", ["16p", "59"])  # 16+ et 16 : deux fam's (Rézal)
+        self.check("16", ["16"])
+        self.check("86 CL*", ["86"])
+        self.check("81CL*", ["81"])
+        self.check("164tt", ["164"])
+        self.check("32-47-164BO*", ["32", "47", "164"])
+        self.check("116{116µ68+1Me}", ["116"], ["69"])
         self.check("162->", ["162"])
         self.check("162 flèche", ["162"])
         self.check("π145", ["145"])
         self.check("12-92.", ["12", "92"])
         self.check("2/13/2012", ["2", "13"])
         self.check("1.0", ["1"])
+
+    def test_affichage(self):
+        from .parse import display_fams
+
+        self.assertEqual(display_fams("7+62+53 (122)"), "122")
+        self.assertEqual(display_fams("68+1"), "68+1")
+        self.assertEqual(display_fams("1.0"), "1")
+        self.assertEqual(display_fams("XLVI-77"), "XLVI-77")
 
     def test_illisible(self):
         self.assertFalse(parse_fams("").ok)

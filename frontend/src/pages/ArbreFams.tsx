@@ -14,7 +14,6 @@ type Cam = { k: number; tx: number; ty: number };
 
 const ease = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 const fullName = (n: FamsNode) => `${n.first_name} ${n.last_name}`.trim();
-const telHref = (p: string) => `tel:${p.replace(/\s/g, "")}`;
 
 function colors(el: HTMLElement) {
   const s = getComputedStyle(el);
@@ -344,10 +343,10 @@ function Card({ n, onClose }: { n: FamsNode; onClose: () => void }) {
       <div className="muted small">
         Fam's {n.fams || "?"} · Prom's {n.proms}
       </div>
+      {/* Numéro affiché seulement, sans lien tel:/sms: : pas d'appel par erreur (Rézal). */}
       {n.phone ? (
-        <div className="ft-phone">
-          <a className="btn" href={telHref(n.phone)}>Appeler {n.phone}</a>
-          <a className="btn ghost" href={`sms:${n.phone.replace(/\s/g, "")}`}>SMS</a>
+        <div className="ft-phone" x-apple-data-detectors="false">
+          {n.phone}
         </div>
       ) : (
         <p className="muted small">Numéro inconnu ou masqué.</p>

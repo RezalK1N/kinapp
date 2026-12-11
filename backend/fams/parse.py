@@ -8,7 +8,8 @@ Une fam's se lit comme une liste de numéros (« jetons ») :
 µ, μ, u, ù, mic, micro, « m84 », _ (bloc 221-224), exposants et indices (« 31³³ », « 184₁₄₁ »),
 espaces entre deux groupes (« 36-180 120-183 ») = micro ; - * x / = composée ;
 « 68+1 » = 69 et « 7+62+53 (122) » = 122 (jeux de mots) ; « 16+ » = jeton à part « 16p » ;
-suffixes de tabagn's gardés dans le jeton (« 86cl* » = 86cl, « 164tt », « 131ch ») ;
+suffixes ajoutés au fil des années ignorés : « 86cl* », « 164tt », « 131ch » = 86, 164, 131
+(Rézal, 2026-12-11) ; mais « 16+ » est une autre fam's que la 16 (jeton « 16p ») ;
 chiffres romains (« XLVI » = 46) ; flèches, « π », point final ignorés ; « 2/13/2012 » = « 2-13 »
 (le tableur l'avait pris pour une date) ; « 1.0 » = « 1 ».
 Entre accolades ou parenthèses, la description détaillée prime : « 139{139µ6} », « 36 (36-180µ23) ».
@@ -22,7 +23,7 @@ SUB = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
 SUFFIXES = ("tt", "cl", "ch", "li", "me", "bo")
 ROMAN = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
 ROMAN_TYPOS = {"XVLI": "XLVI"}
-TOKEN = re.compile(r"^\d+(?:tt|cl|ch|li|me|bo|p)?$")
+TOKEN = re.compile(r"^\d+p?$")
 
 
 @dataclass
@@ -69,7 +70,7 @@ def _normalize(s: str) -> str:
     s = re.sub(r"[₀₁₂₃₄₅₆₇₈₉]+", lambda m: "µ" + m.group().translate(SUB), s)
     s = re.sub(r"(?i)fl[eè]che", "", s)
     s = re.sub(r"->|→|➡️|➡|>|π|️", "", s)
-    s = re.sub(r"(?i)(\d)\s*(" + "|".join(SUFFIXES) + r")\*?(?![a-z])", lambda m: m.group(1) + m.group(2).lower(), s)
+    s = re.sub(r"(?i)(\d)\s*(" + "|".join(SUFFIXES) + r")\*?(?![a-z])", r"\1", s)
     # Après les suffixes : « 81 CL* » ne doit pas devenir 81-150.
     s = re.sub(r"(?<![a-z])[IVXLC]{2,}\b", lambda m: _roman(m.group()), s)
     s = re.sub(r"(?i)(\d)\s*(?:micro|mic|m|u)\s*(?=\d)", r"\1µ", s)
@@ -82,9 +83,9 @@ def _normalize(s: str) -> str:
 
 
 def _group_tokens(group: str, out: list[str], unknown: list[str]):
-    pun = re.fullmatch(r"(\d+(?:\+\d+)+)([a-z]{2})?", group)
+    pun = re.fullmatch(r"\d+(?:\+\d+)+", group)
     if pun:  # « 68+1 » = 69 : jeu de mots sur le numéro
-        out.append(str(sum(int(x) for x in pun.group(1).split("+"))) + (pun.group(2) or ""))
+        out.append(str(sum(int(x) for x in group.split("+"))))
         return
     for part in re.split(r"[-+]", group):
         if not part:
@@ -109,6 +110,14 @@ def _parse_flat(s: str) -> Fams:
         _group_tokens(g, f.micro, f.unknown)
     f.micro = [t for t in f.micro if t not in f.main]
     return f
+
+
+def display_fams(raw: str) -> str:
+    """Fam's telle qu'affichée : le texte du tableau, sauf une addition suivie du numéro
+    (« 7+62+53 (122) ») qui s'affiche « 122 ». « 68+1 » reste « 68+1 » (Rézal)."""
+    s = clean_cell(raw)
+    m = re.fullmatch(r"\d+(?:\s*\+\s*\d+)+\s*[({]\s*(\d+)\s*[)}]", s)
+    return m.group(1) if m else s
 
 
 def parse_fams(raw: str) -> Fams:

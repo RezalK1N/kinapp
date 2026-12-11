@@ -211,8 +211,10 @@ la fam's du PG connecté, seulement pour sa fam's (noms et numéros). L'annuaire
   des copies (ignorés).
 - `backend/fams/` : `parse.py` (fam's écrites à la main → jetons `main` / `micro`, voir sa
   docstring : µ μ u ù mic micro m _ exposants indices espaces = micro ; - * x / = composée ;
-  « 68+1 » = 69, « 7+62+53 (122) » = 122 ; « 16+ » = jeton `16p` ; suffixes cl*/tt/ch/li/me/bo
-  gardés : `86cl` ≠ `86` ; XLVI = 46 ; flèches ignorées ; la description entre {} ou () prime),
+  « 68+1 » = 69 (affiché « 68+1 » tel qu'écrit), « 7+62+53 (122) » = 122 (affiché « 122 »,
+  `display_fams`) ; « 16+ » = jeton `16p`, **autre fam's que la 16** ; suffixes cl*/tt/ch/li/me/bo
+  ignorés : 86cl* = 86, 164tt = 164 (ajouts au fil des années) ; XLVI = 46 ; « 162-> » = 162 ;
+  la description entre {} ou () prime. Règles confirmées par Rézal le 2026-12-11),
   `sheet.py` (colonnes repérées par leur en-tête, `LAYOUT`/`BLOCK` ; même prom's + même bucque + même
   nom = une personne, fam's réunies), `tree.py` (règle), `service.py` (API), modèle `FamsMember`
   (/admin, champ `locked` = corrigé à la main, gardé par les imports).
@@ -237,13 +239,13 @@ la fam's du PG connecté, seulement pour sa fam's (noms et numéros). L'annuaire
 - Front : `famtree.ts` (placement en rangées, barycentres), `pages/ArbreFams.tsx` (canvas : glisser,
   molette, pincer, +/−/recentrer ; tronc en bas = prom's la plus jeune ; épaisseur des branches =
   nombre d'anciens ; pointillé = micro ; toi en vert ; clic = le PG grossit, la vue glisse, fiche
-  bucque / nom / fam's / prom's / Appeler / SMS ; « Voir en liste » en dessous). Styles `.ft-*`,
+  bucque / nom / fam's / prom's / numéro en **texte simple** ; « Voir en liste » en dessous).
+  Pas de bouton Appeler/SMS ni de lien tel: (Rézal : pas d'appel par erreur) ; `index.html` a
+  `format-detection telephone=no` pour qu'iOS ne rende pas les numéros cliquables tout seul. Styles `.ft-*`,
   couleurs `--bark`, `--leaf`, `--me`. Icône `tree`.
 - RGPD : ligne ajoutée au registre (à valider par le bureau : information des anciens).
-Vérifié : 13 tests `fams` (168 au total), `tsc`, build, captures mobile clair/sombre et ordi
+Vérifié : 14 tests `fams` (169 au total), `tsc`, build, captures mobile clair/sombre et ordi
 (API simulée dans Playwright avec les vrais arbres, numéros remplacés).
-Questions posées à Rézal (réponses à reporter ici) : sens de « 16+ », de « 162-> » (flèche), des
-suffixes cl*/tt (fam's distinctes ?), traitement du micro.
 Reste à faire : sur la VM, `migrate` puis `fams_import` (copier l'export xlsx sur la VM, relire
 la sortie, `--apply`) ; réimporter quand le tableau change (226 à compléter chaque année).
 

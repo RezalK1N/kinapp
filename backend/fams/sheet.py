@@ -14,7 +14,7 @@ listée dans deux lignes : elle porte les deux fam's.
 import re
 from dataclasses import dataclass, field
 
-from .parse import Fams, clean_cell, fold, parse_fams, phone
+from .parse import Fams, clean_cell, display_fams, fold, parse_fams, phone
 
 SHEET = "Feuille 1"
 
@@ -133,8 +133,8 @@ def read_rows(book: dict[str, list[list[str]]]) -> tuple[list[Row], list[str]]:
     out, notes = [], []
 
     def add(proms, fams_raw, ref, **kw):
-        fams_raw = clean_cell(fams_raw)
         parsed = parse_fams(fams_raw)
+        fams_raw = display_fams(fams_raw)
         if not parsed.ok:
             notes.append(f"{proms} {ref} : fam's « {fams_raw} » illisible ({', '.join(parsed.unknown) or 'vide'})")
         out.append(Row(proms=proms, fams=fams_raw, parsed=parsed, refs=[ref], **kw))
