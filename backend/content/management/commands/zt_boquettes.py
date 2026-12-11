@@ -2,6 +2,7 @@
 
     manage.py zt_boquettes kifekoi.xlsx           # essai à blanc : ce qui serait fait
     manage.py zt_boquettes kifekoi.xlsx --apply   # enregistre
+    manage.py zt_boquettes kifekoi.xlsx --corrections zt-corrections.txt --apply
 
 Lit les onglets INSTITUTIONS, BOQUETTES et PASSASS (un club toutes les 4 colonnes :
 rôle, nom, kgib's, tél ; nom du club en 1re ligne). Un Zident = une ligne dont le rôle
@@ -10,7 +11,9 @@ accents et casse ignorés ; sinon le numéro de téléphone, s'il n'est qu'à un
 dans le Kifekoi et que le prénom ou le nom niki ressemble à celui du Kifekoi). Pour chaque club qui a au moins
 un Zident reconnu, l'audience du groupe LDAP `team_<club>` est créée si besoin et ses
 `publisher_users` remplacés par les logins trouvés. Rien n'est écrit dans niki ni dans le
-LDAP. Les noms non reconnus sont listés : à corriger à la main dans /admin (Audiences).
+LDAP. Les noms non reconnus sont listés : à corriger dans un fichier de corrections
+(une ligne « Nom du Kifekoi = login niki[, autre login] », « # » = commentaire), hors du
+dépôt comme le Kifekoi, pour que les corrections survivent à une nouvelle passe.
 
 Le Kifekoi contient des données personnelles : il ne va jamais dans le dépôt.
 """
@@ -125,8 +128,9 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("xlsx")
         parser.add_argument("--apply", action="store_true", help="Enregistrer (sinon essai à blanc).")
+        parser.add_argument("--corrections", help="Fichier « Nom du Kifekoi = login » pour les noms non reconnus.")
 
-    def handle(self, xlsx, apply, **opts):
+    def handle(self, xlsx, apply, corrections=None, **opts):
         from accounts.directory import _entries
         from content.audiences import _read_ldap_groups
         from content.models import Audience
@@ -158,6 +162,18 @@ class Command(BaseCommand):
                 return set()
             return {u for u, niki_name in by_phone.get(tel, []) if looks_alike(name_key(name), niki_name)}
 
+        fixes = {}
+        if corrections:
+            try:
+                with open(corrections, encoding="utf-8") as f:
+                    for line in f:
+                        line = line.split("#", 1)[0].strip()
+                        if "=" in line:
+                            name, _, logins_txt = line.partition("=")
+                            fixes[name_key(name)] = {u.strip() for u in logins_txt.split(",") if u.strip()}
+            except OSError as exc:
+                raise CommandError(f"Corrections illisibles : {exc}") from exc
+
         if not by_name:
             raise CommandError("Annuaire niki vide : impossible de rapprocher les noms.")
         groups = set(_read_ldap_groups())
@@ -169,8 +185,9 @@ class Command(BaseCommand):
             group = GROUP_ALIASES.get(slug) or f"team_{slug}"
             logins, lines = set(), []
             for role, name, phone in people:
-                found = by_name.get(name_key(name)) or by_tel(name, phone)
-                how = "nom" if by_name.get(name_key(name)) else "tél" if found else ""
+                fixed = fixes.get(name_key(name))
+                found = fixed or by_name.get(name_key(name)) or by_tel(name, phone)
+                how = "correction" if fixed else "nom" if by_name.get(name_key(name)) else "tél" if found else ""
                 if found:
                     logins |= found
                     lines.append(f"    {role} : {name} -> {', '.join(sorted(found))} ({how})")

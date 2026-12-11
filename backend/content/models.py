@@ -39,6 +39,11 @@ class Audience(models.Model):
         help_text="Logins niki séparés par des virgules (Zt, Zte, Vzt de la boquette). "
         "Rempli par « manage.py zt_boquettes » depuis le Kifekoi, corrigeable ici.",
     )
+    open_to_publishers = models.BooleanField(
+        "ouverte à tous les publieurs", default=False,
+        help_text="Tout PG qui publie déjà quelque chose (comm, ZiKfet, ZiO, MT, Rézal, un Zt…) "
+        "peut publier pour elle. Cochée pour les prom's.",
+    )
     members_can_publish = models.BooleanField(
         "les membres du groupe y publient", default=False,
         help_text="Groupe LDAP seulement : chaque membre de la boquette peut publier pour elle.",

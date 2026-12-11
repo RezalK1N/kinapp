@@ -4,6 +4,7 @@ import { useMe } from "../auth";
 import { useSwipe } from "../swipe";
 import Icon from "./Icon";
 import NotifPrompt from "./NotifPrompt";
+import ProfileNudge from "./ProfileNudge";
 import { SERVICE_PAGES } from "../pages/Services";
 
 export default function Layout() {
@@ -63,6 +64,7 @@ export default function Layout() {
         {me.display_name.slice(0, 1).toUpperCase()}
       </NavLink>
       <main className="main" ref={main} data-dir={swipeDir}>
+        <ProfileNudge />
         <NotifPrompt />
         <Outlet />
         <footer className="credit">Usiné par Clio XLVI-77 KIN225</footer>

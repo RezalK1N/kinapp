@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, type NotifLevel } from "../api";
 import { useAuth, useMe } from "../auth";
 import { useApi } from "../hooks";
@@ -16,6 +16,12 @@ export default function Profile() {
   const navigate = useNavigate();
   const [install, setInstall] = useState<InstallEvent | null>(null);
   const standalone = window.matchMedia("(display-mode: standalone)").matches;
+  const { hash } = useLocation();
+
+  // Arrivée depuis un îlot (« /profil#mes-infos », « /profil#mes-cours ») : on descend au formulaire.
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [hash]);
 
   useEffect(() => {
     const onPrompt = (e: Event) => {
@@ -125,7 +131,7 @@ function DirectoryForm() {
   }
 
   return (
-    <form className="card form" onSubmit={submit}>
+    <form className="card form anchor" id="mes-infos" onSubmit={submit}>
       <h2 className="h-small">Mes infos dans l'annuaire</h2>
       <div className="row">
         <label>Bucque<input value={bucque} maxLength={46} placeholder={me.niki_bucque || "ta bucque"}
@@ -158,6 +164,12 @@ function DirectoryForm() {
   );
 }
 
+/** Le clavier numérique d'iPhone n'a pas de tiret : on garde les chiffres et on insère le tiret après 4. */
+function formatLiseId(raw: string): string {
+  const d = raw.replace(/\D/g, "").slice(0, 8);
+  return d.length > 4 ? `${d.slice(0, 4)}-${d.slice(4)}` : d;
+}
+
 /** Identifiant Lise, saisi une fois : les cours de l'école s'affichent ensuite dans l'Agenda. */
 function LiseForm() {
   const me = useMe();
@@ -181,12 +193,12 @@ function LiseForm() {
   }
 
   return (
-    <form className="card form" onSubmit={(e: FormEvent) => { e.preventDefault(); save(value.trim()); }}>
+    <form className="card form anchor" id="mes-cours" onSubmit={(e: FormEvent) => { e.preventDefault(); save(value.trim()); }}>
       <h2 className="h-small">Mes cours (Lise)</h2>
       <label>Identifiant Lise
         <input value={value} inputMode="numeric" pattern="[0-9]{4}-[0-9]{4}" maxLength={9} autoComplete="off"
           placeholder="2024-1234" title="Format 2024-1234"
-          onChange={(e) => { setValue(e.target.value); setState("idle"); }} />
+          onChange={(e) => { setValue(formatLiseId(e.target.value)); setState("idle"); }} />
       </label>
       <p className="muted small">
         À saisir une seule fois : tes cours s'affichent ensuite dans l'<Link to="/agenda">Agenda</Link>, à côté des

@@ -282,7 +282,6 @@ a.tile:hover { border-color: var(--ink); }
 .dir-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
 .dir-side .chip { margin: 0; }
 .dir-phone { display: inline-flex; align-items: center; gap: 4px; color: var(--slate); text-decoration: none; font-size: 14px; white-space: nowrap; }
-.nudge { display: block; text-decoration: none; border-color: var(--ink); color: var(--ink); font-weight: 600; }
 .filters { display: flex; gap: 10px; margin-bottom: 4px; }
 .filters label { flex: 1; font-size: 13px; }
 select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; width: 100%; }
@@ -468,3 +467,26 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 /* « Publier pour » (audiences d'une info) */
 .aud-box legend { font-weight: 600; font-size: 14px; padding: 0 4px; }
 .info-for { margin: -2px 0 6px; }
+
+/* --- Îlots en haut de l'écran (profil à compléter, identifiant Lise) --- */
+/* Collés en haut pendant le défilement. Sur mobile, ils laissent la place à la pastille du profil. */
+.island {
+  position: sticky; top: calc(8px + env(safe-area-inset-top)); z-index: 9;
+  display: flex; align-items: center; gap: 12px; margin: -6px 46px 14px 0; padding: 10px 14px;
+  border-radius: 14px; background: var(--ink); color: var(--bg); text-decoration: none;
+  box-shadow: 0 6px 20px color-mix(in srgb, #000 22%, transparent);
+  animation: island-in 0.35s ease-out;
+}
+.island.soft { background: var(--card); color: var(--ink); border: 1px solid var(--slate); }
+.isl-text { flex: 1; display: flex; flex-direction: column; gap: 1px; color: inherit; text-decoration: none; font-size: 15px; }
+.isl-sub { font-size: 13px; opacity: 0.75; }
+.isl-go { font-size: 26px; line-height: 1; }
+.isl-close {
+  flex: none; width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--panel);
+  color: var(--ink); font: 400 20px/1 inherit; cursor: pointer;
+}
+.anchor { scroll-margin-top: calc(84px + env(safe-area-inset-top)); }
+@keyframes island-in { from { opacity: 0; transform: translateY(-8px); } }
+@media (min-width: 900px) {
+  .island { margin: -16px 0 18px; top: 12px; max-width: 640px; align-self: center; width: 100%; }
+}

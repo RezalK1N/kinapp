@@ -101,6 +101,7 @@ Détail, risques et vérifications : `docs/edt-lise.md`. Branche `claude/project
   (`reason` = `no_id` / `not_configured` / `unreachable`, `stale`). Rien en base, cours hors
   de `content.Event`. Identifiant jamais dans les logs (empreinte HMAC).
 - Front : l'Agenda fusionne événements de la rez et cours (case « Afficher mes cours (Lise) »).
+- Saisie (2026-12-11) : le champ du Profil garde le clavier numérique (`inputMode="numeric"`, sans tiret sur iPhone) ; `formatLiseId` (Profile.tsx) ne garde que les chiffres et insère le tiret après 4. Saisie avec ou sans tiret tolérée, l'API reçoit toujours `2024-1234`. Le pop-up d'invitation Lise devrait réutiliser ce formatage.
   Couleurs : CM jaune orangé `--ev-cm`, ED violet `--ev-ed`, TP bleu franc `--ev-tp`
   (`#1565d8`, demandé par Rézal le 2026-12-06), autres cours `--ev-ecole`
   (`:root` de `styles.css`). Titre = module
@@ -548,8 +549,17 @@ niki/LDAP**, une liste de logins dans chaque audience.
 - Événements : `Event.audiences` + `only_author`, même logique que les infos (`AudiencesMixin` dans
   `serializers.py`, filtre `audiences.visible_q` pour liste, détail, `events/next`). Droit « tout le
   monde » des événements = `PUBLISHER_ROLES` ; sinon une audience publiable suffit
-  (`permissions.can_post_any_event`). Conséquence : ViziO, MT, Com_int, team_rezal peuvent aussi
-  publier des événements pour 225/226/Cercle (mêmes audiences que les infos).
+  (`permissions.can_post_any_event`). Mêmes audiences que les infos.
+- Prom's ouvertes à tous (demande de Rézal) : `Audience.open_to_publishers` (`content/0008`, coché
+  sur 224, 225, 226 ; audience **224 créée**, 99 PG dans l'annuaire). Tout PG qui publie déjà
+  quelque chose (rôle infos/événements « tout le monde », ou une audience non ouverte : Zt, Cercle…)
+  peut cibler ces prom's (`audiences._is_publisher`). Prom's suivante : ajouter l'audience dans
+  /admin en cochant « ouverte à tous les publieurs ».
+- Cercle et Rézal sont **deux entités séparées** : team_rezal (admins Kinapp) ne publie pas pour
+  le Cercle et ne lit pas ses publications, **/admin compris** (`admin.AudienceFilteredAdmin`
+  filtre infos et événements avec `visible_q`). Seule porte restante : un admin peut modifier les
+  audiences dans /admin. Au 2026-12-11, 2 membres de team_rezal sont aussi dans zt_cercle
+  (anciens membres à retirer dans niki, sinon ils publient pour le Cercle).
 - `/api/me` : `can_publish` = événement pour tout le monde ou pour une audience,
   `can_publish_everyone` ; `info_audiences` sert aux deux formulaires. Front : `AudienceBox` et
   `useTargets` partagés dans `Publish.tsx`, « Pour : … » / « Visible par toi seul » dans `EventRow`
@@ -658,3 +668,22 @@ Demande de Rézal, branche `claude/barre-du-bas`.
   « maintenant » de l'agenda, solde négatif, rupture de stock, boutons de suppression, barres
   des stats Kfet.
 Une PWA installée peut garder l'ancienne couleur de manifest jusqu'à sa mise à jour.
+
+## Îlots « Complète ton profil » et identifiant Lise (2026-12-11)
+
+Branche locale `claude/bandeau-profil` (partie de `claude/infos-audiences` + fusion de
+`claude/barre-du-bas`), **pas poussée**, à la demande de Rézal. `components/ProfileNudge.tsx`,
+placé en tête de `.main` dans `Layout.tsx`, styles `.island` en fin de `styles.css`.
+- Îlot sombre (`var(--ink)`, donc inversé en thème sombre), collé en haut pendant le défilement,
+  laissant la place à la pastille du profil sur mobile, centré sur ordi. Affiché tant que bucque,
+  fam's, prom's ou kgib's est vide (`missingFields`, valeurs effectives de `/api/me` : niki/Kfet
+  comptent). Liste ce qui manque, mène à `/profil#mes-infos`. **Pas de bouton fermer** : il
+  disparaît dès l'enregistrement (`updateMe` rafraîchit `me`). Sur le Profil, il reste comme rappel.
+- Sinon, si `lise_id` est vide : îlot clair refermable « Tes cours dans l'Agenda » → `/profil#mes-cours`.
+  Jamais les 2 premiers jours (`localStorage kinapp-lise-first`), puis au plus tous les 5 jours
+  après « × » ou un clic (`kinapp-lise-later`). Pas sur la page Profil.
+- Le Profil défile jusqu'à l'ancre du hash (`.anchor` = scroll-margin sous l'îlot). La carte
+  « Renseigne ton kgib's » de l'accueil (`.nudge`) est supprimée, l'îlot la remplace.
+Vérifié : `tsc`, build, captures mobile clair/sombre, ordi sombre, Profil, Agenda (API `me`
+simulée dans Playwright). Reste à faire : pousser/PR quand Rézal le dira (après
+`claude/infos-audiences` et `claude/barre-du-bas`).
