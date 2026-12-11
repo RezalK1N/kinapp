@@ -438,7 +438,7 @@ valeur codée. Repli : bucque, sinon prénom, sinon nom affiché ; prom's vide =
 
 ## Kfet sur l'accueil (2026-12-05, revu)
 
-Kfet n'est plus dans la barre de navigation (`Layout.tsx`) : entrée pleine largeur
+Kfet n'était plus dans la barre de navigation (`Layout.tsx`, y revient le 2026-12-11) : entrée pleine largeur
 `.kfet-wide` en haut de l'accueil (`Home.tsx`, avant `.home-cols`), qui mène à `/kfet`
 (page et URL inchangées). Reste à faire : rien.
 
@@ -484,7 +484,7 @@ table, API `/api/news`), verbose « information ». `title` = objet, `body` = me
   Vide = notifications désactivées. Https obligatoire en prod.
 - RGPD : registre et page Confidentialité mis à jour (abonnements = données perso, services
   push hors UE, contenu chiffré de bout en bout).
-- Barre du bas mobile : 9 entrées, elle défile de côté (< 900 px).
+- Barre du bas : revue le 2026-12-11, voir « Barre du bas réduite ».
 
 Vérifié : 109 tests backend (dont chiffrement réel avec les clés générées, sans envoi),
 build, captures mobile et ordi. **Pas testé** : réception réelle d'une notification (Chromium
@@ -629,3 +629,32 @@ les deux sont dans les groupes.
 Reste à faire : retirer les anciens membres des groupes à droits (`team_rezal`, `team_kfet`,
 `zt_cercle`) ; éventuels groupes de responsables `zt_<club>` ; nouveaux groupes à mapper dans
 `LDAP_GROUP_ROLE_MAP` s'ils doivent donner des droits Kinapp (rôles relus à la connexion).
+
+## Dev local sur le PC de Rézal (2026-12-11)
+`~/kinapp` sur `main`. Dev sans Docker : venv `backend/.venv`, base Kinapp locale SQLite.
+`.env.prod` = copie du .env de prod (ignoré via `.git/info/exclude`). Le `.env` de dev (600)
+en reprend niki (`kinapp_ro`, auth niki/db), la Kfet (`kinapp_ro`), le LDAP et les machines,
+mais avec `DJANGO_DEBUG=true`, `ALLOWED_HOSTS=localhost,127.0.0.1` et une clé propre au dev.
+Lecture seule garantie : NikiRouter écrit toujours sur `default`, pas de SQL d'écriture,
+recharge HelloAsso non configurée. Nécessite le VPN. Lancer : `cd backend && .venv/bin/python
+manage.py runserver 7746` et `cd frontend && npm run dev` (http://localhost:4677).
+
+## Barre du bas réduite, plus de rouge (2026-12-11)
+
+Demande de Rézal, branche `claude/barre-du-bas`.
+- Barre (`Layout.tsx`, mobile en bas et ordi à gauche) : Infos, Agenda, Accueil, Kfet, Services,
+  plus **Publication** (`/publier`) si `can_publish` ou `can_post_info` (rôles LDAP). 5 ou 6
+  entrées sans défilement ; `data-count` sur `.nav` règle la taille des icônes (`--ico` 26 px,
+  23 px à 6) et des libellés. Le balayage suit cet ordre.
+- Services (`pages/Services.tsx`) : tuiles internes `SERVICE_PAGES` en tête (Photos, C'vis,
+  Recharger, Machines, Annuaire), puis « Liens » = services de /admin (un service dont l'URL est
+  une de ces pages est masqué pour éviter le doublon). Ces pages comptent comme l'onglet Services
+  (onglet actif, balayage). La tuile Kfet de l'accueil reste.
+- Rouge retiré des bords et accents : `theme-color` (barre d'état / bords du navigateur et de la
+  PWA) = couleur du fond, `#ffffff` en clair, `#10191e` en sombre (`index.html`, media
+  queries ; manifest `theme_color` `#ffffff`). Onglet actif, pastille profil, info épinglée,
+  carte « complète ton profil », recharge, machine en cours, cloche : `var(--ink)` (noir en
+  clair, blanc en sombre). Gardé en rouge car porteur de sens : erreurs, contrôles et ligne
+  « maintenant » de l'agenda, solde négatif, rupture de stock, boutons de suppression, barres
+  des stats Kfet.
+Une PWA installée peut garder l'ancienne couleur de manifest jusqu'à sa mise à jour.
