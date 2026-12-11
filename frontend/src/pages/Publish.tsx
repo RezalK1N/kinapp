@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { api, type Audience, type EventItem, type News } from "../api";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { api, type Audience, type EventItem, type News, type NewsPhoto } from "../api";
 import { useMe } from "../auth";
 import { fmtDay, fmtTime, toLocalInput } from "../format";
 import { useApi } from "../hooks";
@@ -82,6 +82,58 @@ export default function Publish() {
   );
 }
 
+const MAX_PHOTOS = 10;
+const MAX_MB = 8;
+
+/** Photos d'une info : jusqu'à 10, 8 Mo chacune. Le serveur les compresse et ne garde
+ *  que la version compressée (l'original n'est jamais conservé). */
+function PhotoPicker({ kept, files, setFiles, onRemoveKept }: {
+  kept: NewsPhoto[]; files: File[]; setFiles: (f: File[]) => void; onRemoveKept: (id: number) => void;
+}) {
+  const [warn, setWarn] = useState<string | null>(null);
+  const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
+  useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
+  const room = MAX_PHOTOS - kept.length - files.length;
+
+  function add(list: FileList | null) {
+    const picked = Array.from(list ?? []);
+    const heavy = picked.filter((f) => f.size > MAX_MB * 1024 * 1024);
+    const ok = picked.filter((f) => f.size <= MAX_MB * 1024 * 1024);
+    const msgs = [];
+    if (heavy.length) msgs.push(`${heavy.map((f) => f.name).join(", ")} : plus de ${MAX_MB} Mo, ignorée${heavy.length > 1 ? "s" : ""}.`);
+    if (ok.length > room) msgs.push(`${MAX_PHOTOS} photos maximum : seules les ${Math.max(0, room)} premières sont ajoutées.`);
+    setWarn(msgs.join(" ") || null);
+    setFiles([...files, ...ok.slice(0, Math.max(0, room))]);
+  }
+
+  return (
+    <fieldset className="photo-box">
+      <legend>Photos (optionnel, {MAX_PHOTOS} max, {MAX_MB} Mo chacune)</legend>
+      {(kept.length > 0 || files.length > 0) && (
+        <div className="photo-grid">
+          {kept.map((p) => (
+            <figure key={`k${p.id}`}>
+              <img src={p.url} alt="" />
+              <button type="button" aria-label="Retirer cette photo" onClick={() => onRemoveKept(p.id)}>×</button>
+            </figure>
+          ))}
+          {files.map((f, i) => (
+            <figure key={`n${i}-${f.name}`}>
+              <img src={previews[i]} alt="" />
+              <button type="button" aria-label="Retirer cette photo" onClick={() => setFiles(files.filter((_, j) => j !== i))}>×</button>
+            </figure>
+          ))}
+        </div>
+      )}
+      {room > 0 && (
+        <input type="file" accept="image/*" multiple onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
+      )}
+      {warn && <p className="error small">{warn}</p>}
+      <p className="muted small">Elles sont compressées par le serveur (sans les données de localisation) ; seule la version compressée est gardée.</p>
+    </fieldset>
+  );
+}
+
 function NewsForm({ initial, onDone, canPin, everyone, audiences }: {
   initial: News | null; onDone: () => void; canPin: boolean; everyone: boolean; audiences: Audience[];
 }) {
@@ -91,8 +143,8 @@ function NewsForm({ initial, onDone, canPin, everyone, audiences }: {
   const [pinned, setPinned] = useState(initial?.pinned ?? false);
   const [until, setUntil] = useState("");
   const [renew, setRenew] = useState(false);
-  const [image, setImage] = useState<File | null>(null);
-  const [removeImage, setRemoveImage] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const [removed, setRemoved] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const maxUntil = toLocalInput(new Date(Date.now() + 7 * 86400_000).toISOString());
@@ -114,12 +166,13 @@ function NewsForm({ initial, onDone, canPin, everyone, audiences }: {
       fd.append("pinned", pinned ? "true" : "false");
       if (pinned && until) fd.append("pinned_until", new Date(until).toISOString());
     }
-    if (image) fd.append("image", image);
-    if (removeImage) fd.append("remove_image", "true");
+    files.forEach((f) => fd.append("images", f));
+    removed.forEach((id) => fd.append("remove_images", String(id)));
     try {
       await api(initial ? `news/${initial.id}` : "news", { method: initial ? "PATCH" : "POST", body: fd });
       onDone();
-      if (!initial) { setTitle(""); setBody(""); setPinned(false); setUntil(""); setImage(null); aud.setTargets([]); }
+      if (!initial) { setTitle(""); setBody(""); setPinned(false); setUntil(""); setFiles([]); aud.setTargets([]); }
+      setRemoved([]);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -133,12 +186,8 @@ function NewsForm({ initial, onDone, canPin, everyone, audiences }: {
         placeholder="Coupure d'eau, Soirée Kfet…" /></label>
       <label>Message<textarea rows={6} value={body} onChange={(e) => setBody(e.target.value)} /></label>
       <AudienceBox aud={aud} everyone={everyone} what="info" />
-      <label>Image (optionnel)
-        <input type="file" accept="image/*" onChange={(e) => setImage(e.target.files?.[0] ?? null)} />
-      </label>
-      {initial?.image && (
-        <label className="check"><input type="checkbox" checked={removeImage} onChange={(e) => setRemoveImage(e.target.checked)} /> Retirer l'image actuelle</label>
-      )}
+      <PhotoPicker kept={(initial?.images ?? []).filter((p) => !removed.includes(p.id))}
+        files={files} setFiles={setFiles} onRemoveKept={(id) => setRemoved((r) => [...r, id])} />
       {canPin && (
         <fieldset className="pin-box">
           <label className="check"><input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} /> Épingler à l'accueil</label>

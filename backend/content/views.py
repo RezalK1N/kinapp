@@ -29,7 +29,7 @@ class NewsViewSet(viewsets.ModelViewSet):
         from .audiences import visible_q
 
         ids = News.objects.filter(visible_q(self.request.user)).values("pk")
-        qs = News.objects.filter(pk__in=ids).select_related("author__profile").prefetch_related("audiences")
+        qs = News.objects.filter(pk__in=ids).select_related("author__profile").prefetch_related("audiences", "images")
         if self.action != "list":
             return qs
         params = self.request.query_params

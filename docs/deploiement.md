@@ -161,7 +161,7 @@ server {
     ssl_certificate     /etc/letsencrypt/live/kinapp.example.org/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/kinapp.example.org/privkey.pem;
 
-    client_max_body_size 10m;     # images des actus
+    client_max_body_size 100m;    # photos des infos : 10 × 8 Mo par envoi
 
     location / {
         proxy_pass http://192.0.2.50:80;

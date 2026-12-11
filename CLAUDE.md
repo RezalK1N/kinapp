@@ -749,3 +749,36 @@ fin d'épinglage d'une info) : date native + heure en champ texte `inputMode="nu
 automatiquement, validation 00:00–23:59 (setCustomValidity bloque l'envoi). value/onChange restent au
 format `YYYY-MM-DDTHH:MM`. Style `.dt-input` dans styles.css (variables de thème, 16 px contre le zoom iOS).
 Commit local seulement, pas de push.
+
+## Photos des infos : 10 par info, compressées par le serveur (2026-12-11)
+
+Demande de Rézal, branche locale `claude/infos-photos` (partie de `claude/arbre-fams`), pas poussée.
+- Bug corrigé : l'image d'une info avait une marge négative (`.news img`, -14 px en haut) qui la
+  remontait sur l'objet. Maintenant sous l'objet, largeur du contenu de la carte, 245 px de haut
+  au plus (avant : pleine largeur, 280 px), soit ~12 % de moins en diagonale.
+- Modèle `content.NewsImage` (news, image, width, height, order ; fichier supprimé par
+  `post_delete`). `News.image` retiré : la migration `content/0009` déplace l'image existante en
+  première photo, recompressée (si la recompression échoue, le fichier d'origine est gardé ;
+  migration réversible, vérifiée).
+- `content/images.py` (même principe que `photos/images.py`, le « script des photos du Drive ») :
+  Pillow vérifie le contenu (JPEG/MPO/PNG/WebP/GIF, pas l'extension), refuse > 60 Mpx,
+  `exif_transpose`, côté long à 2048 px, WebP qualité 80, **aucune métadonnée**, nom aléatoire
+  (`/media` est servi sans contrôle). L'original n'est jamais écrit dans les media (mémoire ou
+  fichier temporaire de Django, fermé tout de suite). Réglages `.env` : `KINAPP_INFO_IMAGES_MAX`
+  (10), `KINAPP_INFO_IMAGE_MAX_MB` (8), `KINAPP_INFO_IMAGE_PX` (2048), `KINAPP_INFO_IMAGE_QUALITY` (80).
+  Stockage : volume Docker `media` (déjà sauvegardé par `backup.sh`), ~0,2-0,5 Mo par photo.
+- API `/api/news` : écriture `images` (fichiers, ajoutés à la suite), `remove_images` (ids),
+  `remove_image: true` = tout retirer ; lecture `images: [{id,url,width,height}]` et `image` = la
+  première. Compression à la validation : une photo illisible ou trop lourde = 400, rien d'enregistré.
+  Admin : photos en ligne dans la fiche d'une info (retrait seulement).
+- Front : `components/PhotoCarousel.tsx` (défilement aimanté, points, « 2/3 », flèches au survol
+  sur ordi, toucher = ouvre la photo) dans `InfoCard` (accueil et fil). `Publish.tsx` : `PhotoPicker`
+  (plusieurs fichiers, aperçus avec ×, contrôle 8 Mo et 10 max avant l'envoi).
+- Limites d'envoi : Caddy `request_body max_size 100MB` sur `/api/*`. **À faire par Rézal** : le
+  reverse proxy nginx de la rez doit passer `client_max_body_size` à `100m` pour Kinapp (le guide
+  disait 10m, `docs/deploiement.md` corrigé), sinon un envoi de plusieurs photos finit en 413.
+- RGPD : registre et page Confidentialité (photos recompressées sans localisation, original non gardé).
+Vérifié : 173 tests (dont orientation EXIF, métadonnées absentes, faux fichier, 8 Mo, 10 max,
+suppression des fichiers), migration aller/retour sur une copie de la base, build, captures iPhone
+(publication de 3 photos, accueil, balayage). Dev local : migration 0009 appliquée à `db.sqlite3`.
+Pas testé : HEIC d'Android (refusé avec un message clair ; iOS convertit en JPEG à l'envoi).

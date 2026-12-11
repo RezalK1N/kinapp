@@ -91,7 +91,7 @@ export function Confidentialite() {
           <li><b>Infos de la rez</b> : bucque, fam's, prom's, kgib's (chambre), téléphone.</li>
           <li><b>Kfet</b> : solde, historique de consos et de rechargements, stats.</li>
           <li><b>Droits</b> : tes groupes LDAP (résident, bureau, Kfet…), pour savoir ce que tu peux faire.</li>
-          <li><b>Contenus</b> : les infos et les événements de l'agenda, avec leur auteur (prénom, nom, bucque, fam's).</li>
+          <li><b>Contenus</b> : les infos (et leurs photos, recompressées sans données de localisation ; l'original envoyé n'est pas gardé) et les événements de l'agenda, avec leur auteur (prénom, nom, bucque, fam's).</li>
           <li><b>Notifications</b>, si tu les autorises : l'adresse d'abonnement de chaque appareil (fournie par ton navigateur) et ton choix (toutes, épinglées, aucune).</li>
           <li><b>Ce que tu saisis</b> dans ton profil : bucque, kgib's, fam's, prom's, « masquer mon numéro ».</li>
           <li><b>Cours de l'école</b>, si tu le choisis : ton identifiant Lise (jamais ton mot de passe) et ton emploi du temps.</li>
