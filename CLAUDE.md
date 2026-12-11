@@ -101,6 +101,7 @@ Détail, risques et vérifications : `docs/edt-lise.md`. Branche `claude/project
   (`reason` = `no_id` / `not_configured` / `unreachable`, `stale`). Rien en base, cours hors
   de `content.Event`. Identifiant jamais dans les logs (empreinte HMAC).
 - Front : l'Agenda fusionne événements de la rez et cours (case « Afficher mes cours (Lise) »).
+- Saisie (2026-12-11) : le champ du Profil garde le clavier numérique (`inputMode="numeric"`, sans tiret sur iPhone) ; `formatLiseId` (Profile.tsx) ne garde que les chiffres et insère le tiret après 4. Saisie avec ou sans tiret tolérée, l'API reçoit toujours `2024-1234`. Le pop-up d'invitation Lise devrait réutiliser ce formatage.
   Couleurs : CM jaune orangé `--ev-cm`, ED violet `--ev-ed`, TP bleu franc `--ev-tp`
   (`#1565d8`, demandé par Rézal le 2026-12-06), autres cours `--ev-ecole`
   (`:root` de `styles.css`). Titre = module

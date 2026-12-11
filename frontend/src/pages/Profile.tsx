@@ -158,6 +158,12 @@ function DirectoryForm() {
   );
 }
 
+/** Le clavier numérique d'iPhone n'a pas de tiret : on garde les chiffres et on insère le tiret après 4. */
+function formatLiseId(raw: string): string {
+  const d = raw.replace(/\D/g, "").slice(0, 8);
+  return d.length > 4 ? `${d.slice(0, 4)}-${d.slice(4)}` : d;
+}
+
 /** Identifiant Lise, saisi une fois : les cours de l'école s'affichent ensuite dans l'Agenda. */
 function LiseForm() {
   const me = useMe();
@@ -186,7 +192,7 @@ function LiseForm() {
       <label>Identifiant Lise
         <input value={value} inputMode="numeric" pattern="[0-9]{4}-[0-9]{4}" maxLength={9} autoComplete="off"
           placeholder="2024-1234" title="Format 2024-1234"
-          onChange={(e) => { setValue(e.target.value); setState("idle"); }} />
+          onChange={(e) => { setValue(formatLiseId(e.target.value)); setState("idle"); }} />
       </label>
       <p className="muted small">
         À saisir une seule fois : tes cours s'affichent ensuite dans l'<Link to="/agenda">Agenda</Link>, à côté des
