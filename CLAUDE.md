@@ -659,3 +659,22 @@ Demande de Rézal, branche `claude/barre-du-bas`.
   « maintenant » de l'agenda, solde négatif, rupture de stock, boutons de suppression, barres
   des stats Kfet.
 Une PWA installée peut garder l'ancienne couleur de manifest jusqu'à sa mise à jour.
+
+## Îlots « Complète ton profil » et identifiant Lise (2026-12-11)
+
+Branche locale `claude/bandeau-profil` (partie de `claude/infos-audiences` + fusion de
+`claude/barre-du-bas`), **pas poussée**, à la demande de Rézal. `components/ProfileNudge.tsx`,
+placé en tête de `.main` dans `Layout.tsx`, styles `.island` en fin de `styles.css`.
+- Îlot sombre (`var(--ink)`, donc inversé en thème sombre), collé en haut pendant le défilement,
+  laissant la place à la pastille du profil sur mobile, centré sur ordi. Affiché tant que bucque,
+  fam's, prom's ou kgib's est vide (`missingFields`, valeurs effectives de `/api/me` : niki/Kfet
+  comptent). Liste ce qui manque, mène à `/profil#mes-infos`. **Pas de bouton fermer** : il
+  disparaît dès l'enregistrement (`updateMe` rafraîchit `me`). Sur le Profil, il reste comme rappel.
+- Sinon, si `lise_id` est vide : îlot clair refermable « Tes cours dans l'Agenda » → `/profil#mes-cours`.
+  Jamais les 2 premiers jours (`localStorage kinapp-lise-first`), puis au plus tous les 5 jours
+  après « × » ou un clic (`kinapp-lise-later`). Pas sur la page Profil.
+- Le Profil défile jusqu'à l'ancre du hash (`.anchor` = scroll-margin sous l'îlot). La carte
+  « Renseigne ton kgib's » de l'accueil (`.nudge`) est supprimée, l'îlot la remplace.
+Vérifié : `tsc`, build, captures mobile clair/sombre, ordi sombre, Profil, Agenda (API `me`
+simulée dans Playwright). Reste à faire : pousser/PR quand Rézal le dira (après
+`claude/infos-audiences` et `claude/barre-du-bas`).
