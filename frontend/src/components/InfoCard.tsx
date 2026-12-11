@@ -1,6 +1,7 @@
 import type { News } from "../api";
 import { fmtAgo, fmtDay, fmtTime } from "../format";
 import Icon from "./Icon";
+import PhotoCarousel from "./PhotoCarousel";
 
 /** Ligne d'auteur façon WhatsApp : Prénom Nom "Bucque Fams". */
 export const authorLine = (n: News) => n.author?.line ?? "";
@@ -15,7 +16,7 @@ export function AudienceLine({ n }: { n: News }) {
 function Body({ n }: { n: News }) {
   return (
     <>
-      {n.image && <img src={n.image} alt="" loading="lazy" />}
+      <PhotoCarousel photos={n.images ?? []} />
       {n.body && <p className="news-body">{n.body}</p>}
       {n.pinned && n.pinned_until && (
         <p className="muted small">Épinglée à l'accueil jusqu'au {fmtDay(n.pinned_until)} {fmtTime(n.pinned_until)}</p>

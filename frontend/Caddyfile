@@ -14,6 +14,10 @@
 	encode gzip zstd
 
 	handle /api/* {
+		# Infos : jusqu'à 10 photos de 8 Mo dans un envoi (le proxy amont doit suivre).
+		request_body {
+			max_size 100MB
+		}
 		reverse_proxy api:7746 {
 			# Photos : Django vérifie la session puis répond « X-Accel-Redirect: /12/12345-thumb.webp »,
 			# et Caddy envoie lui-même le fichier du cache (jamais accessible sans ce contrôle).

@@ -355,3 +355,89 @@ class ZtKifekoiTests(TestCase):
         self.assertEqual(
             {c: [n for _, n, _ in p] for c, p in zidents(book).items()}, {"Elec": ["Ana Bel", "Eva Fal"]}
         )
+
+
+import io  # noqa: E402
+import shutil  # noqa: E402
+import tempfile  # noqa: E402
+
+from django.core.files.uploadedfile import SimpleUploadedFile  # noqa: E402
+from PIL import Image  # noqa: E402
+
+from .models import NewsImage  # noqa: E402
+
+
+def jpeg(w=3000, h=2000, orientation=None, name="p.jpg"):
+    img = Image.new("RGB", (w, h), (200, 30, 30))
+    exif = Image.Exif()
+    exif[0x010F] = "Fabricant"  # Make : métadonnée qui doit disparaître
+    exif[0x8825] = {2: (48.0, 51.0, 0.0)}  # GPS
+    if orientation:
+        exif[0x0112] = orientation
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", exif=exif, quality=95)
+    return SimpleUploadedFile(name, buf.getvalue(), content_type="image/jpeg")
+
+
+class InfoPhotosTests(TestCase):
+    def setUp(self):
+        self.media = tempfile.mkdtemp()
+        self.override = override_settings(MEDIA_ROOT=self.media)
+        self.override.enable()
+
+    def tearDown(self):
+        self.override.disable()
+        shutil.rmtree(self.media, ignore_errors=True)
+
+    def post(self, files, **extra):
+        return client_for("comm").post("/api/news", {"title": "Photos", "images": files, **extra}, format="multipart")
+
+    def test_compressed_webp_without_metadata_and_rotated(self):
+        r = self.post([jpeg(orientation=6), jpeg(1000, 800)])
+        self.assertEqual(r.status_code, 201, r.content)
+        pics = r.json()["images"]
+        self.assertEqual(len(pics), 2)
+        self.assertEqual(r.json()["image"], pics[0]["url"])
+        first = NewsImage.objects.get(id=pics[0]["id"])
+        with Image.open(first.image.path) as im:
+            self.assertEqual(im.format, "WEBP")
+            self.assertEqual(im.size, (1365, 2048))  # tourné de 90° puis réduit
+            self.assertFalse(im.getexif())
+            self.assertNotIn("exif", im.info)
+        self.assertRegex(first.image.name, r"^news/\d{4}/\d{2}/[0-9a-f]{32}\.webp$")
+        # seuls les fichiers compressés sont dans les media
+        names = [p.name for p in __import__("pathlib").Path(self.media).rglob("*") if p.is_file()]
+        self.assertEqual(len(names), 2)
+        self.assertTrue(all(n.endswith(".webp") for n in names))
+
+    def test_not_an_image_is_refused(self):
+        fake = SimpleUploadedFile("x.jpg", b"<?php echo 1; ?>", content_type="image/jpeg")
+        r = self.post([fake])
+        self.assertEqual(r.status_code, 400)
+        self.assertFalse(News.objects.exists())
+
+    @override_settings(KINAPP_INFOS={**__import__("django.conf").conf.settings.KINAPP_INFOS, "IMAGE_MAX_MB": 1})
+    def test_too_heavy(self):
+        big = SimpleUploadedFile("b.jpg", b"\xff" * (1024 * 1024 + 1), content_type="image/jpeg")
+        self.assertEqual(self.post([big]).status_code, 400)
+
+    def test_ten_max_and_edit(self):
+        r = self.post([jpeg(100, 100, name=f"{i}.jpg") for i in range(11)])
+        self.assertEqual(r.status_code, 400)
+        r = self.post([jpeg(100, 100, name=f"{i}.jpg") for i in range(9)])
+        self.assertEqual(r.status_code, 201, r.content)
+        nid, pics = r.json()["id"], r.json()["images"]
+        c = client_for("comm")
+        r = c.patch(f"/api/news/{nid}", {"images": [jpeg(100, 100), jpeg(100, 100)]}, format="multipart")
+        self.assertEqual(r.status_code, 400)
+        r = c.patch(
+            f"/api/news/{nid}", {"images": [jpeg(100, 100), jpeg(100, 100)], "remove_images": [pics[0]["id"]]},
+            format="multipart",
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(len(r.json()["images"]), 10)
+        self.assertNotIn(pics[0]["id"], [p["id"] for p in r.json()["images"]])
+        path = NewsImage.objects.filter(news_id=nid).first().image.path
+        c.delete(f"/api/news/{nid}")
+        self.assertFalse(__import__("os").path.exists(path))
+        self.assertFalse(NewsImage.objects.exists())

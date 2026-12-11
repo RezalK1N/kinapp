@@ -65,11 +65,16 @@ export type Author = {
 /** À qui s'adresse une information : une prom's (« 225 ») ou une boquette (« cercle »). */
 export type Audience = { key: string; label: string };
 
+/** Une photo d'une info, déjà compressée (WebP) par le serveur. */
+export type NewsPhoto = { id: number; url: string; width: number; height: number };
+
 /** Une information (page Infos). `title` = objet, `body` = message. */
 export type News = {
   id: number;
   title: string;
   body: string;
+  /** Photos (10 max), dans l'ordre ; `image` = la première. */
+  images: NewsPhoto[];
   image: string | null;
   /** Épinglée à l'accueil en ce moment (jusqu'à `pinned_until`). */
   pinned: boolean;

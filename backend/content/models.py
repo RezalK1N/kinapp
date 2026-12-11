@@ -1,5 +1,7 @@
 from django.conf import settings
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils import timezone
 
 
@@ -75,7 +77,6 @@ class News(models.Model):
 
     title = models.CharField("objet", max_length=177)
     body = models.TextField("message", blank=True)
-    image = models.ImageField(upload_to="news/%Y/%m/", blank=True)
     pinned_until = models.DateTimeField("épinglée à l'accueil jusqu'au", null=True, blank=True)
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="news")
     # Vide = tout le monde. Sinon seuls les PG d'au moins une audience la voient et en
@@ -104,6 +105,31 @@ class News(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class NewsImage(models.Model):
+    """Une photo d'une info (10 au plus), déjà compressée en WebP par `content/images.py` :
+    l'original envoyé par le publieur n'est jamais gardé. Fichier supprimé avec la ligne."""
+
+    news = models.ForeignKey(News, on_delete=models.CASCADE, related_name="images")
+    image = models.ImageField(upload_to="news/%Y/%m/")
+    width = models.PositiveIntegerField(default=0)
+    height = models.PositiveIntegerField(default=0)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "photo d'une information"
+        verbose_name_plural = "photos des informations"
+
+    def __str__(self):
+        return self.image.name
+
+
+@receiver(post_delete, sender=NewsImage)
+def _delete_news_image_file(sender, instance, **kwargs):
+    if instance.image:
+        instance.image.delete(save=False)
 
 
 class Event(models.Model):

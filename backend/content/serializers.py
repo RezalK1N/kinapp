@@ -1,6 +1,7 @@
+from django.db import models
 from rest_framework import serializers
 
-from .models import Event, News
+from .models import Event, News, NewsImage
 
 
 class AuthorField(serializers.Field):
@@ -96,19 +97,35 @@ class NewsSerializer(AudiencesMixin, serializers.ModelSerializer):
     pinned = OptionalBooleanField(required=False)
     pinned_until = serializers.DateTimeField(required=False, allow_null=True)
     can_edit = serializers.SerializerMethodField()
+    # Photos (10 max) : `images` = nouvelles photos, ajoutées à la suite ; `remove_images` =
+    # ids des photos à retirer ; `remove_image: true` (ancien formulaire) = toutes les retirer.
+    images = serializers.ListField(child=serializers.FileField(), write_only=True, required=False)
+    remove_images = serializers.ListField(child=serializers.IntegerField(), write_only=True, required=False)
     remove_image = serializers.BooleanField(write_only=True, required=False)
     audiences = _audiences_field()
 
     class Meta:
         model = News
         fields = [
-            "id", "title", "body", "image", "pinned", "pinned_until", "author", "created_at", "updated_at",
-            "can_edit", "remove_image", "audiences",
+            "id", "title", "body", "images", "pinned", "pinned_until", "author", "created_at", "updated_at",
+            "can_edit", "remove_images", "remove_image", "audiences",
         ]
         read_only_fields = ["author", "created_at", "updated_at"]
 
     def to_representation(self, obj):
         data = self.audiences_repr(obj, super().to_representation(obj))
+        request = self.context.get("request")
+        pics = [
+            {
+                "id": p.id,
+                "url": request.build_absolute_uri(p.image.url) if request else p.image.url,
+                "width": p.width,
+                "height": p.height,
+            }
+            for p in obj.images.all()
+        ]
+        data["images"] = pics
+        data["image"] = pics[0]["url"] if pics else None  # première photo (anciens clients)
         data["pinned"] = obj.is_pinned
         if not obj.is_pinned:
             data["pinned_until"] = None
@@ -133,7 +150,53 @@ class NewsSerializer(AudiencesMixin, serializers.ModelSerializer):
 
     def validate(self, attrs):
         self._validate_audiences(attrs)
+        self._validate_images(attrs)
         return self._validate_pin(attrs)
+
+    def _validate_images(self, attrs):
+        """Compresse les nouvelles photos dès la validation : une photo illisible refuse
+        toute la publication (400) avant que rien ne soit enregistré."""
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        from . import images as I
+
+        files = attrs.pop("images", None) or []
+        current = list(self.instance.images.values_list("id", flat=True)) if self.instance else []
+        if attrs.pop("remove_image", False):
+            remove = set(current)
+        else:
+            remove = set(attrs.pop("remove_images", None) or []) & set(current)
+        attrs.pop("remove_images", None)
+        top = I.conf("IMAGES_MAX")
+        if len(current) - len(remove) + len(files) > top:
+            raise serializers.ValidationError({"images": f"{top} photos maximum par info."})
+        done = []
+        try:
+            for f in files:
+                I.check_size(f)
+                done.append(I.compress(f))
+        except DjangoValidationError as e:
+            raise serializers.ValidationError({"images": e.messages})
+        finally:
+            for f in files:
+                f.close()  # l'original (mémoire ou fichier temporaire) n'est jamais gardé
+        attrs["_new_images"] = done
+        attrs["_remove_images"] = remove
+        return attrs
+
+    def _save_images(self, news, new, remove):
+        from django.core.files.base import ContentFile
+
+        from . import images as I
+
+        for pic in news.images.filter(id__in=remove):
+            pic.delete()  # le fichier part avec (signal post_delete)
+        last = news.images.aggregate(m=models.Max("order"))["m"]
+        start = 0 if last is None else last + 1
+        for i, (data, w, h) in enumerate(new):
+            pic = NewsImage(news=news, width=w, height=h, order=start + i)
+            pic.image.save(I.new_basename(), ContentFile(data), save=False)
+            pic.save()
 
     def _validate_pin(self, attrs):
         from datetime import timedelta
@@ -167,20 +230,19 @@ class NewsSerializer(AudiencesMixin, serializers.ModelSerializer):
         attrs["pinned_until"] = min(until, limit)
         return attrs
 
-    def validate_image(self, image):
-        if image and image.size > 4_600_000:
-            raise serializers.ValidationError("Image trop lourde (4,6 Mo max).")
-        return image
-
     def update(self, instance, validated_data):
-        if validated_data.pop("remove_image", False):
-            instance.image.delete(save=False)
-            instance.image = None
-        return super().update(instance, validated_data)
+        new = validated_data.pop("_new_images", [])
+        remove = validated_data.pop("_remove_images", set())
+        instance = super().update(instance, validated_data)
+        self._save_images(instance, new, remove)
+        return instance
 
     def create(self, validated_data):
-        validated_data.pop("remove_image", None)
-        return super().create(validated_data)
+        new = validated_data.pop("_new_images", [])
+        validated_data.pop("_remove_images", None)
+        instance = super().create(validated_data)
+        self._save_images(instance, new, set())
+        return instance
 
 
 class EventSerializer(AudiencesMixin, serializers.ModelSerializer):

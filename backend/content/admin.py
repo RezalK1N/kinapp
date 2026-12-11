@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Audience, Event, News
+from .models import Audience, Event, News, NewsImage
 
 
 class AudienceFilteredAdmin(admin.ModelAdmin):
@@ -14,8 +14,22 @@ class AudienceFilteredAdmin(admin.ModelAdmin):
         return qs.filter(pk__in=qs.model.objects.filter(visible_q(request.user)).values("pk"))
 
 
+class NewsImageInline(admin.TabularInline):
+    """Photos déjà compressées : on peut en retirer, pas en ajouter (l'ajout passe par
+    la page Publication, qui compresse)."""
+
+    model = NewsImage
+    extra = 0
+    fields = ("image", "width", "height", "order")
+    readonly_fields = ("image", "width", "height")
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(News)
 class NewsAdmin(AudienceFilteredAdmin):
+    inlines = [NewsImageInline]
     list_display = ("title", "pinned_until", "author", "created_at")
     list_filter = ("audiences",)
     search_fields = ("title", "body")

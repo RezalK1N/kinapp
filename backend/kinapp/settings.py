@@ -330,6 +330,12 @@ KINAPP_INFOS = {
     "PUBLISHER_ROLES": {r.strip().lower() for r in env.list("KINAPP_INFO_PUBLISHER_ROLES", default=["admin", "zio", "zikfet", "comm"])},
     "PINNER_ROLES": {r.strip().lower() for r in env.list("KINAPP_INFO_PINNER_ROLES", default=["admin", "zio", "zikfet", "comm"])},
     "PIN_MAX_DAYS": env.int("KINAPP_INFO_PIN_MAX_DAYS", default=7),
+    # Photos d'une info (content/images.py) : le serveur les recompresse (WebP sans
+    # métadonnées, côté le plus long ramené à IMAGE_PX) et ne garde jamais l'original.
+    "IMAGES_MAX": env.int("KINAPP_INFO_IMAGES_MAX", default=10),
+    "IMAGE_MAX_MB": env.int("KINAPP_INFO_IMAGE_MAX_MB", default=8),
+    "IMAGE_PX": env.int("KINAPP_INFO_IMAGE_PX", default=2048),
+    "IMAGE_QUALITY": env.int("KINAPP_INFO_IMAGE_QUALITY", default=80),
 }
 # Web Push (VAPID). Clés générées par `manage.py vapid_keys`, uniquement dans le .env.
 # Clé privée vide = notifications désactivées (rien n'est proposé aux PG).
