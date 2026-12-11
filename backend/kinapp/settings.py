@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "ecole",
     "notifs",
     "photos",
+    "fams",
 ]
 
 MIDDLEWARE = [

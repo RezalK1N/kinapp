@@ -36,6 +36,7 @@ Mise à jour : 2026-12-05 (informations et notifications push).
 | Notifications | par appareil : adresse d'abonnement (`endpoint` du service push), clés de chiffrement publiques du navigateur, dates de création et de dernier passage ; par compte : choix toutes / épinglées / aucune | Le navigateur du PG, après son autorisation | Oui (table `notifs_pushsubscription`, champ `Profile.notif_level`) |
 | Cours de l'école | identifiant Lise (`2024-1234`, jamais de mot de passe), emploi du temps | Le PG (identifiant), Lise (flux iCal public, lecture seule) | Identifiant : oui, visible par le PG seul (masqué dans l'admin). Cours : non, cache mémoire 1 h, copie de secours 7 j max |
 | Photos | images où des résidents sont reconnaissables (albums publiés), chemin et date du fichier, demandes de retrait (photo, demandeur, motif) | NAS de l'asso, dossiers des phot'ss (compte en lecture seule) | Copie réduite (400 et 1600 px, sans EXIF ni GPS) des photos des albums publiés ; jamais l'original |
+| Arbre des fam's | prom's, fam's, bucque, nom, prénom, téléphone des PG des prom's 210 à 226 (anciens compris) | Tableau « Généalogie des fam'ss » tenu par les PG (import `manage.py fams_import`), téléphone niki à jour si le compte est rapproché | Oui (table `fams_famsmember`). Montré seulement aux PG de la même fam's, dans l'arbre de leur fam's ; « masquer mon numéro » respecté |
 | Règles d'usage | version acceptée, date | Le PG | Oui |
 | Technique | cookie de session, date de dernière connexion, journaux serveur | Kinapp | Oui |
 
@@ -51,6 +52,7 @@ Pas de donnée sensible (santé, opinions…), pas de mot de passe, pas de profi
 | Abonnements aux notifications | Jusqu'à ce que le PG coupe les notifications sur l'appareil, que le service push réponde que l'abonnement n'existe plus (effacé au premier envoi raté), ou suppression du profil (cascade). 10 appareils au plus par compte |
 | Cours Lise (cache) | 1 h, puis copie de secours 7 jours au plus ; effacés du cache quand l'identifiant change ou que le profil est supprimé |
 | Photos (copies réduites) | Tant que l'album est publié et la photo présente sur le NAS ; effacées quand la photo disparaît du NAS. Une photo retirée n'est plus montrée (le fichier du NAS se supprime à part, par le bureau). Demandes de retrait : gardées pour la trace, le demandeur est retiré à la suppression de son profil |
+| Arbre des fam's | Jusqu'au prochain import du tableau (qui remplace tout, sauf les fiches corrigées à la main) ; une personne peut demander au bureau le retrait de son numéro ou de sa fiche (fiche corrigée et verrouillée dans l'admin). **À valider par le bureau** : information des anciens dont le numéro est montré à leur fam's |
 | Sessions | Durée de session Django (2 semaines par défaut) ; effacées à la suppression du profil |
 | niki, Kfet, LDAP | Hors Kinapp : règles propres à chaque outil |
 

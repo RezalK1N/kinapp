@@ -12,6 +12,7 @@ export const SERVICE_PAGES = [
   { to: "/recharger", label: "Recharger", icon: "card", sub: "Compte Kfet, HelloAsso" },
   { to: "/machines", label: "Machines", icon: "machines", sub: "Machines à laver" },
   { to: "/annuaire", label: "Annuaire", icon: "book", sub: "Bucque, fam's, prom's" },
+  { to: "/arbre", label: "Arbre de fam's", icon: "tree", sub: "Ta fam's, de 210 à aujourd'hui" },
 ];
 
 export default function Services() {

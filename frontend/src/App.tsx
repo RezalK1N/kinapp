@@ -9,6 +9,7 @@ import Profile from "./pages/Profile";
 import Publish from "./pages/Publish";
 import Infos from "./pages/Infos";
 import Annuaire from "./pages/Annuaire";
+import ArbreFams from "./pages/ArbreFams";
 import Cvis from "./pages/Cvis";
 import Machines from "./pages/Machines";
 import Photos, { PhotoAlbum } from "./pages/Photos";
@@ -37,6 +38,7 @@ export default function App() {
         <Route path="agenda" element={<Agenda />} />
         <Route path="services" element={<Services />} />
         <Route path="annuaire" element={<Annuaire />} />
+        <Route path="arbre" element={<ArbreFams />} />
         <Route path="kfet" element={<Kfet />} />
         <Route path="kfet/pg/:id" element={<KfetPgView />} />
         <Route path="kfet/stats" element={<KfetGeneralStats />} />
