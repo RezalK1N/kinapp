@@ -65,7 +65,7 @@ class AudiencesMixin:
         user = self.context["request"].user
         if not getattr(obj, "editable_in_kinapp", True) or not user.is_authenticated:
             return False
-        if obj.author_id == user.id and not can_post_any_event(user):
+        if obj.author_id == user.id and not can_post_any_event(user) and not obj.only_author:
             return False  # ancien publieur qui n'a plus de droit
         return can_edit(user, obj)
 

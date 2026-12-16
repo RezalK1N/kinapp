@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import type { Edt, EventItem } from "../api";
+import { api, type Edt, type EventItem } from "../api";
 import { BLOCK, DAY_END, DAY_START, eventEnd, layoutDay } from "../agenda";
 import { useMe } from "../auth";
 import { useSwipe } from "../swipe";
@@ -114,7 +114,7 @@ export default function Agenda() {
     <div className="page agenda" ref={pageRef}>
       <div className="wk-titlebar">
         <h1>Agenda</h1>
-        {me.can_publish && !adding && (
+        {!adding && (
           <button className="btn sm" onClick={() => { setAdding(true); setDraft(`${isoDate(now > monday && now < addDays(monday, 7) ? now : monday)}T${String(Math.min(Math.max(now.getHours() + 1, 8), 22)).padStart(2, "0")}:00`); }}>
             + Ajouter un événement
           </button>
@@ -187,7 +187,7 @@ export default function Agenda() {
 
       {adding && (
         <div className="card wk-add" ref={form}>
-          <p className="small muted">Touche la grille à l'endroit voulu pour fixer le début, puis complète.</p>
+          <p className="small muted">Touche la grille à l'endroit voulu pour fixer le début, puis complète.{!me.can_publish && " Cet événement sera visible par toi seul."}</p>
           <EventForm initial={null} defaultStart={draft} everyone={me.everyone_mode ?? null} audiences={me.info_audiences ?? []}
             onDone={() => { closeAdd(); reload(); }} onCancel={closeAdd} />
         </div>
@@ -205,6 +205,14 @@ export default function Agenda() {
         <div className="card wk-detail" ref={detail}>
           <EventRow e={selected} />
           <button className="link" onClick={() => setSelected(null)}>Fermer</button>
+          {selected.can_edit && selected.source === "kinapp" && typeof selected.id === "number" && (
+            <button className="link danger" onClick={async () => {
+              if (!window.confirm("Supprimer cet événement ?")) return;
+              await api(`events/${selected.id}`, { method: "DELETE" });
+              setSelected(null);
+              reload();
+            }}>Supprimer</button>
+          )}
         </div>
       ) : (
         !loading && (

@@ -27,6 +27,23 @@ class PublisherOrReadOnly(BasePermission):
         return can_edit(request.user, obj)
 
 
+class EventPermission(PublisherOrReadOnly):
+    """Les événements : tout PG connecté peut en créer pour lui seul (agenda perso). Le
+    sérialiseur refuse les autres canaux à qui n'en a pas le droit (`only_author`)."""
+
+    def has_permission(self, request, view):
+        if request.method in SAFE_METHODS or getattr(view, "action", None) != "review":
+            return request.user.is_authenticated
+        return super().has_permission(request, view)
+
+    def has_object_permission(self, request, view, obj):
+        if request.method not in SAFE_METHODS and getattr(view, "action", None) != "review":
+            # Sans droit de publier, on ne touche qu'à ses propres événements perso.
+            if not (can_post_any_event(request.user) or (obj.only_author and obj.author_id == request.user.id)):
+                return False
+        return super().has_object_permission(request, view, obj)
+
+
 def can_edit(user, obj) -> bool:
     from .rights import can_moderate
 

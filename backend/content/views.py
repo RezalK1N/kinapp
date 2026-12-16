@@ -10,7 +10,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from .models import Event, News, Status
-from .permissions import InfoPublisherOrReadOnly, PublisherOrReadOnly
+from .permissions import EventPermission, InfoPublisherOrReadOnly
 from .serializers import EventSerializer, NewsSerializer, ReviewSerializer
 
 
@@ -145,7 +145,7 @@ class EventViewSet(ReviewMixin, viewsets.ModelViewSet):
     son auteur (un Zt qui ne coche rien : lui seul)."""
 
     serializer_class = EventSerializer
-    permission_classes = [PublisherOrReadOnly]
+    permission_classes = [EventPermission]
     model = Event
 
     def get_queryset(self):
