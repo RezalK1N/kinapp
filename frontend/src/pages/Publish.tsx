@@ -228,12 +228,15 @@ function NewsForm({ initial, onDone, canPin, everyone, audiences }: {
   );
 }
 
-function EventForm({ initial, onDone, everyone, audiences }: {
+export function EventForm({ initial, onDone, everyone, audiences, defaultStart, onCancel }: {
   initial: EventItem | null; onDone: (saved?: Reviewable) => void; everyone: Everyone; audiences: Audience[];
+  /** Début proposé (format `YYYY-MM-DDTHH:MM`), par ex. le créneau touché dans l'agenda. */
+  defaultStart?: string; onCancel?: () => void;
 }) {
   const [title, setTitle] = useState(initial?.title ?? "");
   const aud = useTargets(initial, audiences, everyone);
-  const [start, setStart] = useState(toLocalInput(initial?.start ?? null));
+  const [start, setStart] = useState(toLocalInput(initial?.start ?? null) || defaultStart || "");
+  useEffect(() => { if (defaultStart) setStart(defaultStart); }, [defaultStart]);
   const [end, setEnd] = useState(toLocalInput(initial?.end ?? null));
   const [location, setLocation] = useState(initial?.location ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
@@ -275,7 +278,7 @@ function EventForm({ initial, onDone, everyone, audiences }: {
       {error && <p className="error">{error}</p>}
       <div className="row">
         <button className="btn" disabled={busy}>{aud.proposing ? "Proposer" : initial ? "Enregistrer" : "Publier"}</button>
-        {initial && <button type="button" className="btn ghost" onClick={() => onDone()}>Annuler</button>}
+        {(initial || onCancel) && <button type="button" className="btn ghost" onClick={onCancel ?? (() => onDone())}>Annuler</button>}
       </div>
     </form>
   );

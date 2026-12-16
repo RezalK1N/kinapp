@@ -66,6 +66,12 @@ chevauchements côte à côte.
 
 Cours Lise du PG ajoutés par-dessus, voir plus bas.
 
+Ajout d'événement depuis l'agenda (2026-12-16, demande de Rézal) : bouton « + Ajouter un événement »
+en haut de l'Agenda (si `can_publish`). Le mode ajout affiche samedi et dimanche, ouvre sous la grille
+`EventForm` (exporté de `Publish.tsx`, `defaultStart`, `onCancel`) ; un toucher sur la grille fixe le
+début (créneau de 30 min, repère pointillé `.wk-draft`). Visibilité = « Publier pour » du formulaire
+(tout le monde / audiences / moi seul). L'onglet Publier reste. Pas testé en navigateur (build + tsc seulement).
+
 Couleurs (Rézal, 2026-12-06) : activités de la rez en **vert** (`--ev-rez: #17834a`),
 contrôles en **rouge** (`kind-exam` : types TEST/TEST_OH/EXAMEN, ou mot « test » dans le
 module, le titre ou la description Lise), TP bleu franc, ED violet, CM jaune orangé.
