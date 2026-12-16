@@ -21,6 +21,8 @@ const PATHS: Record<string, string> = {
   photo: "M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
   tree: "M12 21v-7M12 14l-4-4M12 14l4-4M8 10a3 3 0 1 1 0-.01M16 10a3 3 0 1 1 0-.01M12 9V6M12 6a2.5 2.5 0 1 1 0-.01",
   info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h.01",
+  school: "M4 7h16v12H4zM9 7V5h6v2M4 12h16M10 12v2h4v-2",
+  printer: "M6 9V3h12v6M6 17H4v-6h16v6h-2M7 14h10v7H7z",
 };
 
 export default function Icon({ name, size = 22 }: { name: string; size?: number }) {
