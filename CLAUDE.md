@@ -697,6 +697,29 @@ test : 365 photos, ~180 Ko par photo, ~0,5 s par photo). Droits /admin : rôle `
 (`accounts/backends.sync_admin_groups`, `roles.ADMIN_GROUPS`). Reste à faire : choix des albums par Rézal,
 bureau : relire le volet droit à l'image.
 
+## Onglet Drive (étude, 2026-12-16, rien de codé)
+
+Demande de Rézal : drive.rezal.fr (page DSM « Drive Boquettes », publique via le reverse proxy)
+est délaissé, jugé moins pratique que Google Drive. Onglet Drive dans Kinapp où chacun accède,
+avec son compte LDAP, aux dossiers d'équipe qui lui sont attribués. Étude : Claude Doc « Onglet
+Drive dans Kinapp : étude et plan ».
+- Voie retenue (proposée) : **session NAS du PG**. Kinapp vérifie le mot de passe contre niki
+  (un faux ne part jamais au NAS : sinon le blocage d'IP de DSM couperait Drive et Photos pour
+  tous), ouvre une session File Station avec le compte LDAP du PG, garde seulement le `sid`
+  (chiffré, côté serveur) et relaie List/Thumb/Download/Upload/Search. Les droits sont ceux du
+  NAS, rien recopié dans Kinapp, aucun compte NAS à pouvoirs. API Synology Drive (non documentée)
+  seulement si File Station est refusé aux PG.
+- Fichiers servis en pièce jointe (`attachment`, `nosniff`, CSP sandbox) : jamais de HTML d'un
+  PG exécuté sur kinapp.rezal.fr. Limites par jour comme Photos. Envois ≤ 100 Mo (proxy).
+- API présentes sur le NAS (`SYNO.API.Info` public, 2026-12-16) : `SYNO.API.Auth` v7,
+  `SYNO.FileStation.List/Thumb/Upload/Sharing/Search`, `SYNO.SynologyDrive.*` (`Files` v11).
+- Essai en lecture seule prêt : `drive/essai-drive.py` dans les fichiers du projet (à lancer dans le
+  conteneur `api` de la VM avec le compte de Rézal : format du login, droit File Station,
+  mot de passe = niki ?, double authentification).
+Reste à faire : essai, puis choix de Rézal (périmètre V1 : lecture + dépôt recommandé ; mot de passe
+demandé dans l'onglet ; durée 7 j ; aucun changement NAS ; sort de drive.rezal.fr), puis code
+(`backend/drive`, client Synology commun avec `photos/nas.py`, `pages/Drive.tsx`, tuile Services).
+
 ## Groupes LDAP des clubs (Kifekoi KIN225, 2026-12-11)
 
 **Les groupes LDAP sont gérés par niki**, pas à la main : `appuser/models.py` de niki a un
