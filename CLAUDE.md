@@ -374,6 +374,16 @@ Détail, contrat, déploiement pas à pas et doublons de l'historique : `docs/re
   Rechargement affiché = conso de montant < 0 (produit 8309, avant 3222), seule source
   qui crédite. `dry_run => false` en prod, crédits HelloAsso vérifiés par Rézal.
 
+### Adresse préremplie (2026-12-16, branche `claude/project-thread-h1d9qc`)
+
+Demande de Rézal : tout le monde habite à la même adresse, donc le payeur HelloAsso reçoit
+`address`, `zipCode`, `city`, `country` (FRA) en plus du nom et du mail. Réglages `.env`
+`HELLOASSO_PAYER_ADDRESS`, `HELLOASSO_PAYER_ZIP_CODE`, `HELLOASSO_PAYER_CITY`,
+`HELLOASSO_PAYER_COUNTRY` (vide = rien envoyé ; adresse hors dépôt). `_payer` (views.py) les
+envoie, `recharge.php` (`build_payer`) les garde dans le bloc `payer`, la page Recharger les
+affiche. **Reste à faire** : régler les 3 variables dans le `.env` de la VM et redéployer
+`recharge.php` sur la VM HelloAsso (sinon l'adresse n'est pas préremplie).
+
 ## Confidentialité, mentions légales, règles d'usage (2026-12-04)
 
 Minimum RGPD, **à faire relire par le bureau** (pas un avis juridique). Registre :

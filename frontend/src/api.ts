@@ -310,7 +310,7 @@ export type RechargeConfig = {
   presets: string[];
   fallback_url: string;
   me: (RechargeAccount & { balance: string }) | null;
-  payer: { firstName?: string; lastName?: string; email?: string };
+  payer: { firstName?: string; lastName?: string; email?: string; address?: string; zipCode?: string; city?: string; country?: string };
   recent: RechargeItem[];
 };
 
