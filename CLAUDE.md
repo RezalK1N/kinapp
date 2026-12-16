@@ -819,3 +819,11 @@ remis à jour depuis : `Com_int` existe maintenant et le filtre gadz/conscrits e
 - Les admins LDAP ont `is_staff` sans permission Django : droits donnés à la main, sauf
   « Gestion des photos » (rôle `rezal`, ajouté à la connexion).
 - Pas encore codés : rôle photos (originaux réservés ?), rôles de débucquage.
+
+## Services : liens externes (2026-12-16)
+
+`frontend/src/pages/Services.tsx` : `EXTERNAL_PAGES` = tuiles qui ouvrent un site dans un nouvel
+onglet (Promoam, Imprimante = zachine, Plex, Drive = drive.rezal.fr, Wifi = niki.rezal.fr), placées
+après les pages internes. Un lien de l'admin avec la même adresse est masqué (pas de doublon).
+Icônes `school` et `printer` ajoutées dans `Icon.tsx`. Reste à faire : l'onglet Drive intégré
+(thread à part), le reste du message de Rézal du 2026-12-16 (arbre, rôles de publication, agenda, photos).
