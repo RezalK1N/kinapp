@@ -26,8 +26,8 @@ export default function Infos() {
         {me.can_post_info && <Link to="/publier" className="btn sm">Publier une info</Link>}
       </header>
       {infos.error && <p className="error">{infos.error}</p>}
-      {pinned.map((n) => <FoldedInfo key={n.id} n={n} open={n.id === target} />)}
-      {others.map((n) => <InfoCard key={n.id} n={n} />)}
+      {pinned.map((n) => <FoldedInfo key={n.id} n={n} open={n.id === target} onRemoved={infos.reload} />)}
+      {others.map((n) => <InfoCard key={n.id} n={n} onRemoved={infos.reload} />)}
       {infos.data?.length === 0 && <p className="muted">Pas encore d'info.</p>}
     </div>
   );

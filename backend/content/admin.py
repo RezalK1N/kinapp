@@ -1,6 +1,8 @@
+from django import forms
 from django.contrib import admin
+from django.db import models
 
-from .models import Audience, Event, News, NewsImage
+from .models import Audience, Event, News, NewsImage, PublishRole, RoleRight
 
 
 class AudienceFilteredAdmin(admin.ModelAdmin):
@@ -30,26 +32,121 @@ class NewsImageInline(admin.TabularInline):
 @admin.register(News)
 class NewsAdmin(AudienceFilteredAdmin):
     inlines = [NewsImageInline]
-    list_display = ("title", "pinned_until", "author", "created_at")
-    list_filter = ("audiences",)
+    list_display = ("title", "status", "pinned_until", "author", "created_at")
+    list_filter = ("status", "audiences")
     search_fields = ("title", "body")
     filter_horizontal = ("audiences",)
 
 
+class ChannelRightInline(admin.TabularInline):
+    """Sur la fiche d'un canal : les rôles qui y ont un droit précis."""
+
+    model = RoleRight
+    extra = 0
+    fields = ("role", "level")
+    verbose_name = "droit précis d'un rôle sur ce canal"
+    verbose_name_plural = "droits précis des rôles sur ce canal (les droits généraux sont sur la fiche du rôle)"
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(target=RoleRight.Target.AUDIENCE)
+
+
 @admin.register(Audience)
 class AudienceAdmin(admin.ModelAdmin):
-    list_display = (
-        "label", "key", "kind", "value", "publisher_groups", "publisher_users", "open_to_publishers",
-        "members_can_publish", "active", "order",
-    )
+    list_display = ("label", "key", "kind", "value", "publisher_users", "active", "order")
     list_editable = ("active", "order")
+    list_filter = ("kind", "active")
     search_fields = ("label", "value", "publisher_users")
+    inlines = [ChannelRightInline]
+
+
+class RoleRightInline(admin.TabularInline):
+    model = RoleRight
+    extra = 1
+    fields = ("target", "audience", "level")
+    autocomplete_fields = ("audience",)
+
+
+@admin.register(PublishRole)
+class PublishRoleAdmin(admin.ModelAdmin):
+    """Rôles de publication, façon Discord : des membres et un droit par canal."""
+
+    inlines = [RoleRightInline]
+    formfield_overrides = {models.TextField: {"widget": forms.Textarea(attrs={"rows": 2, "cols": 80})}}
+    list_display = ("name", "members", "rights_summary", "can_pin", "active", "order")
+    list_editable = ("active", "order")
+    search_fields = ("name", "ldap_groups", "users")
+    change_list_template = "admin/content/publishrole/change_list.html"
+    fieldsets = (
+        (None, {"fields": ("name", "description", "active", "order")}),
+        ("Membres (un seul critère suffit)", {
+            "fields": ("ldap_groups", "users", "kinapp_roles", "zidents", "everyone"),
+            "description": "Les groupes LDAP se gèrent dans niki (menu « Groupes » de la fiche). "
+                           "Kinapp les lit en direct : un changement compte en 5 minutes, sans reconnexion.",
+        }),
+        ("Droits", {
+            "fields": ("can_pin",),
+            "description": "Droits par canal ci-dessous : aucun, proposer (soumis à validation), publier, "
+                           "ou valider (publier + accepter les propositions + modifier ou retirer les "
+                           "publications des autres). Un droit sur un canal précis remplace, pour ce rôle, "
+                           "les droits généraux (« Toutes les prom's »…). Un PG garde le plus fort de ses rôles.",
+        }),
+    )
+
+    @admin.display(description="membres")
+    def members(self, role):
+        parts = []
+        if role.everyone:
+            parts.append("tous les PG")
+        if role.zidents:
+            parts.append("tous les Zidents")
+        parts += [x for x in (role.ldap_groups, role.kinapp_roles, role.users) if x]
+        return " · ".join(parts) or "–"
+
+    @admin.display(description="droits")
+    def rights_summary(self, role):
+        return " · ".join(
+            f"{r.audience.label if r.audience_id else r.get_target_display()} : {r.get_level_display()}"
+            for r in role.rights.select_related("audience")
+        ) or "–"
+
+    def get_urls(self):
+        from django.urls import path
+
+        return [
+            path("verifier/", self.admin_site.admin_view(self.check_view), name="content_publishrole_check"),
+        ] + super().get_urls()
+
+    def check_view(self, request):
+        """Droits d'un PG, tels que Kinapp les calcule (rôles, canaux, associations)."""
+        from django.contrib.auth import get_user_model
+        from django.template.response import TemplateResponse
+
+        from .models import Level
+        from .rights import ALL, Rights
+
+        login = request.GET.get("login", "").strip()
+        ctx = {**self.admin_site.each_context(request), "title": "Droits d'un PG", "login": login, "opts": self.model._meta}
+        if login:
+            user = get_user_model().objects.filter(username__iexact=login).first()
+            if user is None:
+                ctx["error"] = "Aucun compte Kinapp avec cet identifiant (le PG doit s'être connecté une fois)."
+            else:
+                r = Rights(user)
+                ctx["found"] = user
+                ctx["roles"] = r.roles
+                ctx["can_pin"] = r.can_pin
+                ctx["rows"] = [("Tout le monde", Level(r.level(ALL)).label)] + [
+                    (a.label, Level(r.level(a)).label) for a in r.channels(Level.PROPOSE)
+                ]
+                ctx["groups"] = sorted(r.groups)
+        return TemplateResponse(request, "admin/content/publishrole/check.html", ctx)
 
 
 @admin.register(Event)
 class EventAdmin(AudienceFilteredAdmin):
-    list_display = ("title", "start", "end", "location", "source", "author")
-    list_filter = ("source", "audiences")
+    list_display = ("title", "start", "end", "location", "source", "status", "author")
+    list_filter = ("source", "status", "audiences")
     filter_horizontal = ("audiences",)
     date_hierarchy = "start"
     search_fields = ("title", "location")

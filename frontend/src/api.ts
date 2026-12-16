@@ -18,8 +18,18 @@ export type Me = {
   can_post_info: boolean;
   /** Publier une information pour tout le monde (sans audience). */
   can_post_info_everyone: boolean;
-  /** Audiences cochables dans « Publier pour » (prom's, boquettes). */
+  /** Canaux cochables dans « Publier pour » ; mode « propose » = soumis à validation. */
   info_audiences: Audience[];
+  /** Droit sur « Tout le monde » : publier, proposer, ou rien. */
+  everyone_mode: "publish" | "propose" | null;
+  /** Valide les propositions d'au moins un canal (Com int). */
+  can_review: boolean;
+  /** « Mes droits » : rôles de publication (/admin), associations, droits par canal. */
+  publish_roles: string[];
+  associations: { key: string; label: string; role: string; level: RightLevel | null }[];
+  channel_rights: { key: string; label: string; level: RightLevel }[];
+  /** Groupes LDAP qui ne sont pas des canaux (Com_int, zt_cercle…). */
+  other_groups: string[];
   /** Épingler une information à l'accueil. */
   can_pin_info: boolean;
   /** Notifications reçues : toutes, seulement les épinglées, aucune. */
@@ -62,14 +72,31 @@ export type Author = {
   line: string;
 } | null;
 
-/** À qui s'adresse une information : une prom's (« 225 ») ou une boquette (« cercle »). */
-export type Audience = { key: string; label: string };
+/** À qui s'adresse une information : une prom's (« 225 ») ou une boquette (« cercle »).
+ *  `mode` (dans /api/me seulement) : « propose » = la publication attendra une validation. */
+export type Audience = { key: string; label: string; mode?: "publish" | "propose" };
+
+export type RightLevel = "propose" | "publish" | "review";
+
+/** État d'une publication : une proposition attend la validation (Com int…). */
+export type PubStatus = "published" | "pending" | "refused";
+
+/** Champs communs aux infos et événements publiés dans Kinapp (validation). */
+export type Reviewable = {
+  status?: PubStatus;
+  /** Motif d'un refus (seulement si refusée). */
+  review_note?: string;
+  /** Canaux qui attendent une validation (« Prom's 225 », « Tout le monde »). */
+  pending_for?: string[];
+  /** Je peux accepter ou refuser cette proposition. */
+  can_review?: boolean;
+};
 
 /** Une photo d'une info, déjà compressée (WebP) par le serveur. */
 export type NewsPhoto = { id: number; url: string; width: number; height: number };
 
 /** Une information (page Infos). `title` = objet, `body` = message. */
-export type News = {
+export type News = Reviewable & {
   id: number;
   title: string;
   body: string;
@@ -89,7 +116,7 @@ export type News = {
   only_author: boolean;
 };
 
-export type EventItem = {
+export type EventItem = Reviewable & {
   /** Nombre pour un événement Kinapp, « lise-… » pour un cours de l'école. */
   id: number | string;
   /** « kinapp » (publié ici) ou « ecole » (cours lu sur Lise). */

@@ -610,6 +610,10 @@ Reste à faire : générer les clés VAPID sur la VM, liste des rôles publiants
 
 ### Audiences « Publier pour » (2026-12-11, branche `claude/infos-audiences`)
 
+**Remplacé le 2026-12-16 par les rôles de publication** (section suivante) : les champs
+`publisher_groups`, `open_to_publishers`, `members_can_publish` et les réglages
+`KINAPP_INFO_PUBLISHER_ROLES` / `KINAPP_INFO_PINNER_ROLES` ne décident plus rien.
+
 Demande de Rézal : un entonnoir, plus le rôle est élevé, plus on diffuse large. Étape 1 faite.
 - Modèle `content.Audience` (/admin, « audiences des informations ») : `key`, `label`, `kind`
   (`proms` = prom's lue dans `Profile.effective_proms` via `directory.proms_numbers`, « Bo225 »
@@ -681,6 +685,59 @@ En prod le 2026-12-11 (PR #27 et #28) : `zt_boquettes --apply` sur la VM avec le
 Reste à faire (Rézal) : compléter dans /admin les Zidents non reconnus (ou un fichier
 `--corrections`, hors dépôt) ; trancher les sous-rôles (« Zt Muscu », « Zte Sound »…) qui ne doivent
 pas publier ; relancer la commande à chaque nouveau Kifekoi (copie dans `~/kinapp-donnees/` sur la VM).
+
+### Rôles de publication, propositions et validation (2026-12-16, branche `claude/project-thread-mtwdqt`)
+
+Demande de Rézal : gérer dans /admin qui publie dans quel canal, rôles personnalisables façon
+Discord (publier, accepter des propositions, rien) ; Com int publie et retire pour tout le monde ;
+un Zt publie pour son association et **propose** aux prom's (validé par Com int) ; « Mes droits »
+affiche les associations du PG et son rôle dans chacune.
+- Modèles (`content/models.py`, migration `content/0010`) : `Audience` = « canal de publication »
+  (garde `publisher_users` = Zidents du Kifekoi) ; `PublishRole` (membres : groupes LDAP, logins,
+  rôles Kinapp, « tous les Zidents », « tous les PG » ; `can_pin` = épingle à l'accueil) ;
+  `RoleRight` (cible : Tout le monde, Toutes les prom's, Son association = là où il est Zident,
+  Ses associations = là où il est membre, ou un canal précis ; niveau `Level` : aucun < proposer <
+  publier < valider). Un PG garde le plus fort de ses rôles ; dans un rôle, un droit sur un canal
+  précis **remplace** les droits généraux (ex. « Toutes les prom's : publier » + « 226 : aucun »).
+  Mêmes droits pour infos et événements. Rien n'est écrit dans niki/LDAP ; groupes lus en direct.
+- Calcul : `content/rights.py` (`rights_for(user)`, gardé le temps d'une requête, remis à zéro
+  par `request_started`) ; `accounts.roles.can_publish/can_post_info/can_pin_info` en dépendent.
+- Migration 0010 reprend l'existant : « Bureau et admins » (rôles Kinapp des anciens réglages :
+  tout le monde + prom's = publier, épingle), « Com int » (groupe Com_int : tout le monde + prom's
+  = valider), « Groupe <g> » pour chaque ancien groupe publieur (zt_cercle, ViziO, MT → Cercle +
+  224-226 ; team_rezal → 224-226), « Zidents » (son association = publier, prom's et tout le monde
+  = proposer), « Membres <canal> » si `members_can_publish` était coché. Retour arrière possible.
+  **Changement voulu** : un Zt ne publie plus directement pour une prom's, il propose.
+- Propositions : `News`/`Event` ont `status` (published / pending / refused), `reviewed_by`,
+  `reviewed_at`, `review_note`. Un canal coché où l'auteur n'a que « proposer » met **toute** la
+  publication en attente. En attente ou refusée = visible de l'auteur (`?mine=1`, détail) et des
+  valideurs seulement, absente du fil, de l'agenda et de `events/next`. Valideur = droit
+  « valider » sur **chacun** des canaux qui attendent (`rights.can_review`). API : `?review=1`
+  (file d'attente), `POST news|events/<id>/review {"decision": "accept"|"refuse", "note"}`.
+  Un auteur qui modifie une proposition refusée la repropose ; s'il retire le canal à valider,
+  elle est publiée. `audiences: ["tous"]` = tout le monde explicitement (proposition possible).
+- Modération : droit « valider » sur un canal de la publication = modifier/retirer celle des
+  autres (Com int retire les infos pour tous ; ne voit toujours pas celles du Cercle).
+- Notifs : info publiée seulement à l'acceptation (`push.recipients` ignore les non publiées) ;
+  « 📝 … à valider » aux valideurs (`push.schedule_review`) ; ✅/❌ à l'auteur (`schedule_decision`).
+- `/api/me` : `info_audiences` avec `mode` (publish/propose), `everyone_mode`, `can_review`,
+  `publish_roles`, `associations` ([{label, role: Zident|Membre, level}]), `channel_rights`,
+  `other_groups` (groupes LDAP sans canal : Com_int…).
+- /admin « Infos et agenda » : Rôles de publication (droits en ligne, colonne résumé, bouton
+  « Vérifier les droits d'un PG » = `/admin/content/publishrole/verifier/?login=`), Canaux (droits
+  précis des rôles en ligne). Le rôle Kinapp `rezal` reçoit le groupe Django « Droits de
+  publication » (`roles.ADMIN_GROUPS`, désormais une liste, specs « appli » ou « appli.modèle ») :
+  team_rezal peut donc modifier tous les rôles, y compris se donner le Cercle (même porte qu'avant).
+- Front : `Publish.tsx` (cases « proposition », bouton « Proposer », bloc « À valider » en tête
+  `#a-valider` avec Accepter / Refuser + motif, état dans Mes publications), `Profile.tsx`
+  (`MyRights` : rôles, associations, où je peux publier), `InfoCard` (« Retirer » pour un valideur
+  sur l'info d'un autre, page Infos). Styles en fin de `styles.css`.
+Vérifié : 185 tests (13 nouveaux dans `ProposalTests`), migration aller/retour sur SQLite avec des
+anciens champs remplis, `tsc`, build, captures mobile (API réelle, groupes LDAP simulés) et /admin.
+Reste à faire : `migrate` en prod (à la mise à jour) puis relire les rôles dans /admin avec Rézal ;
+le rôle exact dans l'association (Trez, Vzt…) n'est pas stocké (seulement Zident / Membre :
+`zt_boquettes` ne garde que les logins des Zt) ; notifications des propositions pas testées en
+vrai (push headless impossible).
 
 ## Fam's libre dans le profil (2026-12-05)
 

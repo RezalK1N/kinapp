@@ -89,6 +89,8 @@ def recipients(info, pinned: bool):
 
     if info.only_author:  # info d'un Zt pour lui seul : pas de notification
         return []
+    if getattr(info, "status", "published") != "published":  # proposition pas encore validée
+        return []
     levels = [Profile.NOTIF_ALL, Profile.NOTIF_PINNED] if pinned else [Profile.NOTIF_ALL]
     qs = PushSubscription.objects.filter(Q(user__profile__notif_level__in=levels) | Q(user__profile__isnull=True))
     if info.author_id:
@@ -219,3 +221,99 @@ def schedule(info, kind: str):
             _deliver_safely(info.pk, kind)
 
     transaction.on_commit(start)
+
+
+# --- Propositions (droit « proposer », voir content.rights) ------------------------
+
+def _kind_word(obj) -> str:
+    return "Événement" if obj._meta.model_name == "event" else "Info"
+
+
+def _subs_of(users):
+    from .models import PushSubscription
+
+    return list(PushSubscription.objects.filter(user__in=list(users)))
+
+
+def _deliver_review(model, pk):
+    from django.apps import apps
+
+    from content.rights import reviewers
+
+    obj = apps.get_model("content", model).objects.select_related("author__profile").filter(pk=pk).first()
+    if obj is None or obj.status != "pending":
+        return
+    from django.contrib.auth import get_user_model
+
+    from .models import PushSubscription
+
+    users = get_user_model().objects.filter(
+        pk__in=PushSubscription.objects.values("user_id")
+    ).select_related("profile")
+    who = author_line(obj.author)
+    data = {
+        "title": f"📝 {_kind_word(obj)} à valider : [{obj.title}]",
+        "body": f"Proposée par {who}" if who else "Nouvelle proposition",
+        "url": "/publier#a-valider",
+        "tag": f"review-{model}-{pk}",
+        "important": False,
+    }
+    counts = send(_subs_of(reviewers(obj, users)), data)
+    log.info("proposition %s %s : %s", model, pk, counts)
+
+
+def _deliver_decision(model, pk, accepted):
+    from django.apps import apps
+
+    from accounts.models import Profile
+
+    obj = apps.get_model("content", model).objects.filter(pk=pk).first()
+    if obj is None or obj.author_id is None:
+        return
+    profile = Profile.objects.filter(user_id=obj.author_id).first()
+    if profile and profile.notif_level == Profile.NOTIF_NONE:
+        return
+    note = f" : {obj.review_note}" if obj.review_note else ""
+    data = {
+        "title": f"{'✅' if accepted else '❌'} [{obj.title}]",
+        "body": "Ta proposition a été acceptée et publiée." if accepted else f"Ta proposition a été refusée{note}.",
+        "url": "/publier",
+        "tag": f"decision-{model}-{pk}",
+        "important": False,
+    }
+    send(_subs_of([obj.author_id]), data)
+
+
+def _run_safely(fn, *args):
+    try:
+        fn(*args)
+    except Exception:
+        log.exception("notification de proposition impossible (%s)", args)
+    finally:
+        if conf()["ASYNC"]:
+            from django.db import connection
+
+            connection.close()
+
+
+def _later(fn, *args):
+    if not enabled():
+        return
+
+    def start():
+        if conf()["ASYNC"]:
+            threading.Thread(target=_run_safely, args=(fn, *args), daemon=True).start()
+        else:
+            _run_safely(fn, *args)
+
+    transaction.on_commit(start)
+
+
+def schedule_review(obj):
+    """Prévient les valideurs qu'une proposition les attend."""
+    _later(_deliver_review, obj._meta.model_name, obj.pk)
+
+
+def schedule_decision(obj, accepted: bool):
+    """Prévient l'auteur que sa proposition est acceptée ou refusée."""
+    _later(_deliver_decision, obj._meta.model_name, obj.pk, accepted)

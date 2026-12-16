@@ -31,54 +31,112 @@ class OptionalBooleanField(serializers.BooleanField):
 
 
 class AudiencesMixin:
-    """Case « Publier pour », commune aux infos et aux événements.
-    Écriture : `audiences` = clés cochées (« 225 », « elec »). Rien de coché = tout le monde
-    pour qui en a le droit (`everyone_right`), sinon l'auteur seul (`only_author`) : un Zt qui
-    ne coche pas sa boquette publie pour lui-même. Lecture : `[{key,label}]` + `only_author`."""
+    """Case « Publier pour » et validation, communes aux infos et aux événements.
 
-    def everyone_right(self, user) -> bool:
-        raise NotImplementedError
+    Écriture : `audiences` = clés cochées (« 225 », « elec »), ou « tous » pour tout le monde.
+    Rien de coché = tout le monde pour qui en a le droit, sinon l'auteur seul (`only_author`) :
+    un Zt qui ne coche rien publie pour lui-même. Un canal où l'auteur a seulement le droit
+    « proposer » met la publication en attente (`status = pending`) jusqu'à ce qu'un valideur
+    l'accepte (content.rights). Lecture : `[{key,label}]`, `only_author`, `status`,
+    `review_note`, `pending_for` (canaux qui attendent une validation)."""
 
     def audiences_repr(self, obj, data):
+        from .models import Status
+
         data["audiences"] = [{"key": a.key, "label": a.label} for a in obj.audiences.all()]
         data["only_author"] = obj.only_author
+        data["status"] = obj.status
+        data["review_note"] = obj.review_note if obj.status == Status.REFUSED else ""
+        data["pending_for"] = []
+        data["can_review"] = False
+        if obj.status == Status.PENDING:
+            from .rights import ALL, can_review, needs_review_for
+
+            labels = {a.pk: a.label for a in obj.audiences.all()}
+            data["pending_for"] = [
+                "Tout le monde" if k == ALL else labels.get(k, "?") for k in needs_review_for(obj.author, obj)
+            ]
+            data["can_review"] = can_review(self.context["request"].user, obj)
         return data
 
-    def _validate_audiences(self, attrs):
-        """Remplace les clés par les audiences, en vérifiant le droit d'y publier.
-        Une audience déjà sur la publication peut rester (un admin qui corrige une faute)."""
-        from accounts import roles as R
-
-        from . import audiences as A
-        from .models import Audience
+    def get_can_edit(self, obj):
+        from .permissions import can_edit, can_post_any_event
 
         user = self.context["request"].user
-        everyone = self.everyone_right(user)
+        if not getattr(obj, "editable_in_kinapp", True) or not user.is_authenticated:
+            return False
+        if obj.author_id == user.id and not can_post_any_event(user):
+            return False  # ancien publieur qui n'a plus de droit
+        return can_edit(user, obj)
+
+    def _validate_audiences(self, attrs):
+        """Remplace les clés par les canaux, vérifie le droit d'y publier ou d'y proposer et
+        décide de l'état. Un canal déjà sur la publication peut rester (un admin qui corrige
+        une faute)."""
+        from accounts import roles as R
+
+        from .models import Audience, Level, Status
+        from .rights import EVERYONE_KEY, can_moderate, rights_for
+
+        user = self.context["request"].user
+        rights = rights_for(user)
+        inst = self.instance
+        is_author = inst is None or inst.author_id == user.pk
+        needs = None  # None = canaux inchangés
         if "audiences" not in attrs:
-            if self.instance is None and not everyone:
-                attrs["only_author"] = True
-            return
-        keys = {k.strip() for k in attrs["audiences"] if k and k.strip()}
-        found = {a.key: a for a in Audience.objects.filter(key__in=keys)}
-        unknown = keys - found.keys()
-        if unknown:
-            raise serializers.ValidationError({"audiences": f"Audience inconnue : {', '.join(sorted(unknown))}."})
-        current = set(self.instance.audiences.values_list("key", flat=True)) if self.instance else set()
-        if not found:
-            public_kept = (
-                self.instance is not None and not current and not self.instance.only_author and R.is_admin(user)
-            )
-            attrs["only_author"] = not (everyone or public_kept)
+            if inst is None:
+                attrs["only_author"] = rights.everyone_level() < Level.PUBLISH
+                needs = False
         else:
-            groups = A.user_groups(user)
-            refused = [
-                a.label for k, a in found.items()
-                if k not in current and not (a.active and A.can_publish_to(user, a, groups))
-            ]
-            if refused:
-                raise serializers.ValidationError({"audiences": f"Tu ne peux pas publier pour : {', '.join(refused)}."})
-            attrs["only_author"] = False
-        attrs["audiences"] = list(found.values())
+            keys = {k.strip() for k in attrs["audiences"] if k and k.strip()}
+            everyone = EVERYONE_KEY in keys
+            keys.discard(EVERYONE_KEY)
+            if everyone and keys:
+                raise serializers.ValidationError({"audiences": "Tout le monde ou des canaux précis, pas les deux."})
+            found = {a.key: a for a in Audience.objects.filter(key__in=keys)}
+            unknown = keys - found.keys()
+            if unknown:
+                raise serializers.ValidationError({"audiences": f"Canal inconnu : {', '.join(sorted(unknown))}."})
+            current = set(inst.audiences.values_list("key", flat=True)) if inst else set()
+            was_public = inst is not None and not current and not inst.only_author
+            recheck_all = inst is not None and is_author and inst.status != Status.PUBLISHED
+            if everyone:
+                level = rights.everyone_level()
+                if level < Level.PROPOSE and not was_public:
+                    raise serializers.ValidationError({"audiences": "Tu ne peux pas publier pour tout le monde."})
+                attrs["only_author"] = False
+                needs = level < Level.PUBLISH and (recheck_all or not was_public)
+            elif not found:
+                public_kept = was_public and (R.is_admin(user) or can_moderate(user, inst))
+                attrs["only_author"] = not (rights.everyone_level() >= Level.PUBLISH or public_kept)
+                needs = False
+            else:
+                new = [a for k, a in found.items() if k not in current]
+                refused = [a.label for a in new if not (a.active and rights.level(a) >= Level.PROPOSE)]
+                if refused:
+                    raise serializers.ValidationError({"audiences": f"Tu ne peux pas publier pour : {', '.join(refused)}."})
+                checked = list(found.values()) if recheck_all else new
+                needs = any(rights.level(a) < Level.PUBLISH for a in checked)
+                attrs["only_author"] = False
+            attrs["audiences"] = list(found.values())
+        attrs.pop("status", None)
+        if not is_author:
+            return  # un valideur ou un admin qui corrige ne change pas l'état
+        if inst is None:
+            attrs["status"] = Status.PENDING if needs else Status.PUBLISHED
+        elif needs or (needs is None and inst.status == Status.REFUSED):
+            attrs["status"] = Status.PENDING  # proposée de nouveau
+        elif needs is False and inst.status != Status.PUBLISHED:
+            attrs["status"] = Status.PUBLISHED  # plus aucun canal à faire valider
+        if attrs.get("status") == Status.PENDING:
+            attrs.update(reviewed_by=None, reviewed_at=None, review_note="")
+
+
+class ReviewSerializer(serializers.Serializer):
+    """Décision d'un valideur sur une proposition."""
+
+    decision = serializers.ChoiceField(choices=["accept", "refuse"])
+    note = serializers.CharField(max_length=377, required=False, allow_blank=True)
 
 
 def _audiences_field():
@@ -130,23 +188,6 @@ class NewsSerializer(AudiencesMixin, serializers.ModelSerializer):
         if not obj.is_pinned:
             data["pinned_until"] = None
         return data
-
-    def get_can_edit(self, obj):
-        from accounts import roles as R
-
-        user = self.context["request"].user
-        if R.is_admin(user):
-            return True
-        if obj.author_id != user.id:
-            return False
-        from .permissions import can_post_any_info
-
-        return can_post_any_info(user)
-
-    def everyone_right(self, user):
-        from accounts import roles as R
-
-        return R.can_post_info(user)
 
     def validate(self, attrs):
         self._validate_audiences(attrs)
@@ -257,23 +298,6 @@ class EventSerializer(AudiencesMixin, serializers.ModelSerializer):
             "author", "created_at", "updated_at", "can_edit", "audiences",
         ]
         read_only_fields = ["source", "author", "created_at", "updated_at"]
-
-    def get_can_edit(self, obj):
-        from accounts import roles as R
-
-        if not obj.editable_in_kinapp:
-            return False
-        user = self.context["request"].user
-        if R.is_admin(user):
-            return True
-        from .permissions import can_post_any_event
-
-        return obj.author_id == user.id and can_post_any_event(user)
-
-    def everyone_right(self, user):
-        from accounts import roles as R
-
-        return R.can_publish(user)
 
     def to_representation(self, obj):
         return self.audiences_repr(obj, super().to_representation(obj))
