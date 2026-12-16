@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { api, type Audience, type EventItem, type News, type NewsPhoto } from "../api";
+import { api, type Audience, type EventItem, type News, type NewsPhoto, type Reviewable } from "../api";
 import { useMe } from "../auth";
 import { fmtDay, fmtTime, toLocalInput } from "../format";
 import { useApi } from "../hooks";
@@ -12,13 +12,17 @@ export default function Publish() {
   const kinds: Kind[] = [...(me.can_post_info ? ["news" as Kind] : []), ...(me.can_publish ? ["event" as Kind] : [])];
   const [kind, setKind] = useState<Kind>(kinds[0] ?? "news");
   const [editing, setEditing] = useState<News | EventItem | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const mineNews = useApi<News[]>(me.can_post_info ? "news?mine=1" : null);
   const mineEvents = useApi<EventItem[]>(me.can_publish ? "events?mine=1" : null);
 
-  const done = () => {
+  const done = (saved?: Reviewable) => {
     setEditing(null);
     mineNews.reload();
     mineEvents.reload();
+    setNotice(saved?.status === "pending"
+      ? `Proposition envoyée${saved.pending_for?.length ? ` pour ${saved.pending_for.join(", ")}` : ""} : elle sera visible une fois validée.`
+      : null);
   };
 
   const remove = async (k: Kind, id: number) => {
@@ -37,6 +41,7 @@ export default function Publish() {
   return (
     <div className="page narrow">
       <h1>Publier</h1>
+      {me.can_review && <ReviewQueue onChange={done} />}
       {kinds.length > 1 && <div className="seg" role="tablist">
         {kinds.map((k) => (
           <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""}
@@ -48,18 +53,19 @@ export default function Publish() {
 
       {kind === "news" ? (
         <NewsForm key={editing?.id ?? "new-news"} initial={editing as News | null} onDone={done} canPin={me.can_pin_info}
-          everyone={me.can_post_info_everyone} audiences={me.info_audiences ?? []} />
+          everyone={me.everyone_mode ?? null} audiences={me.info_audiences ?? []} />
       ) : (
         <EventForm key={editing?.id ?? "new-event"} initial={editing as EventItem | null} onDone={done}
-          everyone={me.can_publish_everyone} audiences={me.info_audiences ?? []} />
+          everyone={me.everyone_mode ?? null} audiences={me.info_audiences ?? []} />
       )}
+      {notice && <p className="pub-notice" role="status">{notice}</p>}
 
       <h2>Mes publications</h2>
       <div className="card">
         {(mineNews.data ?? []).map((n) => (
           <div key={`n${n.id}`} className="mine">
             <div><span className="chip">{n.pinned ? "info épinglée" : "info"}</span> {n.title}
-              <ForLine p={n} /></div>
+              <ForLine p={n} /><StatusLine p={n} /></div>
             <div className="mine-actions">
               <button className="link" onClick={() => startEdit("news", n)}>modifier</button>
               <button className="link danger" onClick={() => remove("news", n.id)}>supprimer</button>
@@ -69,7 +75,7 @@ export default function Publish() {
         {(mineEvents.data ?? []).map((e) => (
           <div key={`e${e.id}`} className="mine">
             <div><span className="chip">événement</span> {e.title} <span className="muted small">{fmtDay(e.start)} {fmtTime(e.start)}</span>
-              <ForLine p={e} /></div>
+              <ForLine p={e} /><StatusLine p={e} /></div>
             <div className="mine-actions">
               <button className="link" onClick={() => startEdit("event", e)}>modifier</button>
               <button className="link danger" onClick={() => remove("event", e.id as number)}>supprimer</button>
@@ -134,11 +140,13 @@ function PhotoPicker({ kept, files, setFiles, onRemoveKept }: {
   );
 }
 
+type Everyone = "publish" | "propose" | null;
+
 function NewsForm({ initial, onDone, canPin, everyone, audiences }: {
-  initial: News | null; onDone: () => void; canPin: boolean; everyone: boolean; audiences: Audience[];
+  initial: News | null; onDone: (saved?: Reviewable) => void; canPin: boolean; everyone: Everyone; audiences: Audience[];
 }) {
   const [title, setTitle] = useState(initial?.title ?? "");
-  const aud = useTargets(initial, audiences);
+  const aud = useTargets(initial, audiences, everyone);
   const [body, setBody] = useState(initial?.body ?? "");
   const [pinned, setPinned] = useState(initial?.pinned ?? false);
   const [until, setUntil] = useState("");
@@ -156,7 +164,7 @@ function NewsForm({ initial, onDone, canPin, everyone, audiences }: {
     const fd = new FormData();
     fd.append("title", title);
     fd.append("body", body);
-    if (aud.offered.length || aud.targets.length) {
+    if (aud.offered.length || aud.targets.length || everyone) {
       if (aud.targets.length) aud.targets.forEach((k) => fd.append("audiences", k));
       else fd.append("audiences", "");
     }
@@ -169,8 +177,8 @@ function NewsForm({ initial, onDone, canPin, everyone, audiences }: {
     files.forEach((f) => fd.append("images", f));
     removed.forEach((id) => fd.append("remove_images", String(id)));
     try {
-      await api(initial ? `news/${initial.id}` : "news", { method: initial ? "PATCH" : "POST", body: fd });
-      onDone();
+      const saved = await api<News>(initial ? `news/${initial.id}` : "news", { method: initial ? "PATCH" : "POST", body: fd });
+      onDone(saved);
       if (!initial) { setTitle(""); setBody(""); setPinned(false); setUntil(""); setFiles([]); aud.setTargets([]); }
       setRemoved([]);
     } catch (err) {
@@ -185,7 +193,7 @@ function NewsForm({ initial, onDone, canPin, everyone, audiences }: {
       <label>Objet<input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={177}
         placeholder="Coupure d'eau, Soirée Kfet…" /></label>
       <label>Message<textarea rows={6} value={body} onChange={(e) => setBody(e.target.value)} /></label>
-      <AudienceBox aud={aud} everyone={everyone} what="info" />
+      <AudienceBox aud={aud} what="info" />
       <PhotoPicker kept={(initial?.images ?? []).filter((p) => !removed.includes(p.id))}
         files={files} setFiles={setFiles} onRemoveKept={(id) => setRemoved((r) => [...r, id])} />
       {canPin && (
@@ -213,18 +221,18 @@ function NewsForm({ initial, onDone, canPin, everyone, audiences }: {
       {!canPin && <p className="muted small">Ton info enverra une notification aux PG abonnés.</p>}
       {error && <p className="error">{error}</p>}
       <div className="row">
-        <button className="btn" disabled={busy}>{initial ? "Enregistrer" : "Publier"}</button>
-        {initial && <button type="button" className="btn ghost" onClick={onDone}>Annuler</button>}
+        <button className="btn" disabled={busy}>{aud.proposing ? "Proposer" : initial ? "Enregistrer" : "Publier"}</button>
+        {initial && <button type="button" className="btn ghost" onClick={() => onDone()}>Annuler</button>}
       </div>
     </form>
   );
 }
 
 function EventForm({ initial, onDone, everyone, audiences }: {
-  initial: EventItem | null; onDone: () => void; everyone: boolean; audiences: Audience[];
+  initial: EventItem | null; onDone: (saved?: Reviewable) => void; everyone: Everyone; audiences: Audience[];
 }) {
   const [title, setTitle] = useState(initial?.title ?? "");
-  const aud = useTargets(initial, audiences);
+  const aud = useTargets(initial, audiences, everyone);
   const [start, setStart] = useState(toLocalInput(initial?.start ?? null));
   const [end, setEnd] = useState(toLocalInput(initial?.end ?? null));
   const [location, setLocation] = useState(initial?.location ?? "");
@@ -241,11 +249,11 @@ function EventForm({ initial, onDone, everyone, audiences }: {
       start: new Date(start).toISOString(),
       end: end ? new Date(end).toISOString() : null,
       // Rien de coché = tout le monde (ou toi seul si ton rôle ne publie pas pour tous).
-      ...(aud.offered.length || aud.targets.length ? { audiences: aud.targets } : {}),
+      ...(aud.offered.length || aud.targets.length || everyone ? { audiences: aud.targets } : {}),
     };
     try {
-      await api(initial ? `events/${initial.id}` : "events", { method: initial ? "PATCH" : "POST", json });
-      onDone();
+      const saved = await api<EventItem>(initial ? `events/${initial.id}` : "events", { method: initial ? "PATCH" : "POST", json });
+      onDone(saved);
       if (!initial) { setTitle(""); setStart(""); setEnd(""); setLocation(""); setDescription(""); aud.setTargets([]); }
     } catch (err) {
       setError((err as Error).message);
@@ -263,11 +271,11 @@ function EventForm({ initial, onDone, everyone, audiences }: {
       </div>
       <label>Lieu<input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Kfet, Biffute, Foyer…" /></label>
       <label>Description<textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-      <AudienceBox aud={aud} everyone={everyone} what="événement" />
+      <AudienceBox aud={aud} what="événement" />
       {error && <p className="error">{error}</p>}
       <div className="row">
-        <button className="btn" disabled={busy}>{initial ? "Enregistrer" : "Publier"}</button>
-        {initial && <button type="button" className="btn ghost" onClick={onDone}>Annuler</button>}
+        <button className="btn" disabled={busy}>{aud.proposing ? "Proposer" : initial ? "Enregistrer" : "Publier"}</button>
+        {initial && <button type="button" className="btn ghost" onClick={() => onDone()}>Annuler</button>}
       </div>
     </form>
   );
@@ -275,35 +283,60 @@ function EventForm({ initial, onDone, everyone, audiences }: {
 
 type Targets = ReturnType<typeof useTargets>;
 
-/** Audiences cochées ; proposées : celles du rôle, plus celles déjà sur la publication modifiée. */
-function useTargets(initial: { audiences?: Audience[] } | null, audiences: Audience[]) {
-  const [targets, setTargets] = useState<string[]>(initial?.audiences?.map((a) => a.key) ?? []);
+const ALL = "tous";
+
+/** Canaux cochés (« tous » = tout le monde) ; proposés : ceux du rôle, plus ceux déjà sur la
+ *  publication modifiée. `proposing` : au moins un canal coché demande une validation. */
+function useTargets(initial: { audiences?: Audience[]; only_author?: boolean } | null, audiences: Audience[], everyone: Everyone) {
+  const wasPublic = !!initial && !initial.audiences?.length && !initial.only_author;
+  const [targets, setTargets] = useState<string[]>(
+    initial?.audiences?.length ? initial.audiences.map((a) => a.key) : wasPublic ? [ALL] : [],
+  );
   const offered = [...audiences, ...(initial?.audiences ?? []).filter((a) => !audiences.some((b) => b.key === a.key))];
-  const toggle = (key: string) => setTargets((t) => (t.includes(key) ? t.filter((k) => k !== key) : [...t, key]));
-  return { targets, setTargets, offered, toggle };
+  const kept = new Set(initial?.audiences?.map((a) => a.key) ?? []);
+  const allChecked = targets.includes(ALL) || (everyone === "publish" && targets.length === 0);
+  const toggle = (key: string) =>
+    setTargets((t) => (t.includes(key) ? t.filter((k) => k !== key) : [...t.filter((k) => k !== ALL), key]));
+  const toggleAll = () => setTargets(allChecked ? [] : [ALL]);
+  const modeOf = (key: string) => (key === ALL ? everyone : offered.find((a) => a.key === key)?.mode);
+  const proposing = targets.some((k) => !(k === ALL ? wasPublic : kept.has(k)) && modeOf(k) === "propose");
+  return { targets, setTargets, offered, toggle, toggleAll, allChecked, everyone, proposing, modeOf };
 }
 
 /** Case « Publier pour ». Rien de coché : tout le monde si le rôle le permet, sinon l'auteur seul
- * (un Zt qui ne coche pas sa boquette publie pour lui-même). */
-function AudienceBox({ aud, everyone, what }: { aud: Targets; everyone: boolean; what: "info" | "événement" }) {
-  if (!aud.offered.length) return null;
+ * (un Zt qui ne coche pas sa boquette publie pour lui-même). Un canal marqué « proposition »
+ * attend la validation (Com int) avant d'être visible. */
+function AudienceBox({ aud, what }: { aud: Targets; what: "info" | "événement" }) {
+  if (!aud.offered.length && !aud.everyone) return null;
   const none = aud.targets.length === 0;
+  const tag = (mode?: string | null) => mode === "propose" && <span className="aud-tag">proposition</span>;
   return (
     <fieldset className="pin-box aud-box">
       <legend>Publier pour</legend>
-      {everyone && (
-        <label className="check"><input type="checkbox" checked={none} onChange={() => aud.setTargets([])} /> Tout le monde</label>
+      {aud.everyone && (
+        <label className="check">
+          <input type="checkbox" checked={aud.allChecked}
+            onChange={() => (aud.everyone === "publish" && none ? undefined : aud.toggleAll())} /> Tout le monde {tag(aud.everyone)}
+        </label>
       )}
       {aud.offered.map((a) => (
         <label key={a.key} className="check">
-          <input type="checkbox" checked={aud.targets.includes(a.key)} onChange={() => aud.toggle(a.key)} /> {a.label}
+          <input type="checkbox" checked={aud.targets.includes(a.key)} onChange={() => aud.toggle(a.key)} /> {a.label} {tag(a.mode)}
         </label>
       ))}
       <p className="muted small">
-        {none
-          ? (everyone ? "Visible par tous les PG." : `Rien de coché : ${what === "info" ? "cette info" : "cet événement"} ne sera visible que par toi.`)
-          : `Seuls les PG des cases cochées ${what === "info" ? "voient cette info et reçoivent sa notification" : "voient cet événement dans l'agenda"}. Les deux prom's = bi-prom's.`}
+        {aud.allChecked
+          ? "Visible par tous les PG."
+          : none
+            ? `Rien de coché : ${what === "info" ? "cette info" : "cet événement"} ne sera visible que par toi.`
+            : `Seuls les PG des cases cochées ${what === "info" ? "voient cette info et reçoivent sa notification" : "voient cet événement dans l'agenda"}. Les deux prom's = bi-prom's.`}
       </p>
+      {aud.proposing && (
+        <p className="aud-propose small">
+          Une case « proposition » est cochée : {what === "info" ? "ton info sera publiée une fois validée" : "ton événement sera publié une fois validé"} par
+          Com int, pour toutes les cases cochées.
+        </p>
+      )}
     </fieldset>
   );
 }
@@ -313,4 +346,80 @@ function ForLine({ p }: { p: { audiences?: Audience[]; only_author?: boolean } }
   if (p.only_author) return <span className="muted small"> · toi seul</span>;
   if (!p.audiences?.length) return null;
   return <span className="muted small"> · pour {p.audiences.map((a) => a.label).join(", ")}</span>;
+}
+
+/** État d'une proposition dans la liste de mes publications. */
+function StatusLine({ p }: { p: Reviewable }) {
+  if (p.status === "pending")
+    return <span className="pub-status pending"> en attente de validation{p.pending_for?.length ? ` (${p.pending_for.join(", ")})` : ""}</span>;
+  if (p.status === "refused")
+    return <span className="pub-status refused"> refusée{p.review_note ? ` : « ${p.review_note} »` : ""}. Modifie-la pour la proposer de nouveau.</span>;
+  return null;
+}
+
+/** Propositions à valider (droit « valider » sur leurs canaux : Com int pour les prom's). */
+function ReviewQueue({ onChange }: { onChange: () => void }) {
+  const news = useApi<News[]>("news?review=1");
+  const events = useApi<EventItem[]>("events?review=1");
+  const items = [
+    ...(news.data ?? []).map((n) => ({ kind: "news" as const, item: n as News | EventItem })),
+    ...(events.data ?? []).map((e) => ({ kind: "events" as const, item: e as News | EventItem })),
+  ];
+  if (!news.data && !events.data) return null;
+  const decided = () => { news.reload(); events.reload(); onChange(); };
+  return (
+    <section id="a-valider" className="card review-queue">
+      <h2 className="h-small">À valider {items.length > 0 && <span className="count">{items.length}</span>}</h2>
+      {items.length === 0 && <p className="muted small">Aucune proposition en attente.</p>}
+      {items.map(({ kind, item }) => <ReviewItem key={`${kind}${item.id}`} kind={kind} item={item} onDone={decided} />)}
+    </section>
+  );
+}
+
+function ReviewItem({ kind, item, onDone }: { kind: "news" | "events"; item: News | EventItem; onDone: () => void }) {
+  const [refusing, setRefusing] = useState(false);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const text = "body" in item ? item.body : item.description;
+
+  async function decide(decision: "accept" | "refuse") {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`${kind}/${item.id}/review`, { method: "POST", json: { decision, note } });
+      onDone();
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <article className="review-item">
+      <p className="small muted">
+        <span className="chip">{kind === "news" ? "info" : "événement"}</span> {item.author?.line}
+        {item.pending_for?.length ? ` · pour ${item.pending_for.join(", ")}` : ""}
+      </p>
+      <h3 className="info-obj">[{item.title}]</h3>
+      {"start" in item && <p className="small">{fmtDay(item.start)} {fmtTime(item.start)}{item.location ? ` · ${item.location}` : ""}</p>}
+      {text && <p className="review-text">{text}</p>}
+      {"images" in item && item.images?.length > 0 && <p className="muted small">{item.images.length} photo{item.images.length > 1 ? "s" : ""}</p>}
+      {refusing && (
+        <label>Motif (envoyé à l'auteur, optionnel)
+          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={377} placeholder="Trop long, mauvaise prom's…" />
+        </label>
+      )}
+      {error && <p className="error small">{error}</p>}
+      <div className="row">
+        {!refusing && <button className="btn sm" disabled={busy} onClick={() => decide("accept")}>Accepter</button>}
+        {refusing
+          ? <>
+              <button className="btn sm danger" disabled={busy} onClick={() => decide("refuse")}>Refuser</button>
+              <button className="btn sm ghost" disabled={busy} onClick={() => setRefusing(false)}>Annuler</button>
+            </>
+          : <button className="btn sm ghost" disabled={busy} onClick={() => setRefusing(true)}>Refuser…</button>}
+      </div>
+    </article>
+  );
 }

@@ -1,4 +1,5 @@
-"""Audiences des informations : qui en fait partie, qui peut y publier.
+"""Audiences (canaux) des informations et événements : qui en fait partie, qui les voit.
+Les droits de publier, proposer ou valider sont dans `content/rights.py`.
 
 Appartenance :
 - prom's : la prom's affichée du PG (`Profile.effective_proms`, saisie > Kfet > niki),
@@ -104,65 +105,37 @@ def audiences_of(user):
     return [a for a in Audience.objects.all() if is_member(user, a, mine, proms)]
 
 
-def _can_publish_closed(user, audience, mine) -> bool:
-    """Droit propre à l'audience : login Zt, groupe publieur, ou membre si coché."""
-    if user.get_username().lower() in audience.publisher_user_set():
-        return True
-    if audience.publisher_group_set() & mine:
-        return True
-    return (
-        audience.members_can_publish
-        and audience.kind == audience.Kind.GROUP
-        and audience.value.strip().lower() in mine
-    )
+def can_publish_to(user, audience) -> bool:
+    """Publier directement pour ce canal (rôles de publication, voir content.rights)."""
+    from .models import Level
+    from .rights import rights_for
 
-
-def _is_publisher(user, mine, active=None) -> bool:
-    """Publie déjà quelque chose : rôle « tout le monde » (infos ou événements) ou une
-    audience non ouverte (boquette, Cercle, ou une prom's par son groupe)."""
-    from accounts import roles as R
-
-    from .models import Audience
-
-    if R.can_post_info(user) or R.can_publish(user):
-        return True
-    active = Audience.objects.filter(active=True) if active is None else active
-    return any(_can_publish_closed(user, a, mine) for a in active)
-
-
-def can_publish_to(user, audience, groups=None) -> bool:
-    """Droit propre à l'audience ; une audience ouverte (prom's) accepte en plus tout publieur."""
-    if not user or not user.is_authenticated:
-        return False
-    mine = user_groups(user) if groups is None else groups
-    if _can_publish_closed(user, audience, mine):
-        return True
-    return audience.open_to_publishers and _is_publisher(user, mine)
+    return rights_for(user).level(audience) >= Level.PUBLISH
 
 
 def allowed_audiences(user):
-    """Audiences proposées à ce PG dans « Publier pour »."""
-    from .models import Audience
+    """Canaux proposés à ce PG dans « Publier pour » : ceux où il publie ou propose."""
+    from .rights import rights_for
 
-    if not user or not user.is_authenticated:
-        return []
-    mine = user_groups(user)
-    active = list(Audience.objects.filter(active=True))
-    publisher = _is_publisher(user, mine, active)
-    return [a for a in active if _can_publish_closed(user, a, mine) or (publisher and a.open_to_publishers)]
+    return rights_for(user).channels()
 
 
 def visible_q(user):
-    """Filtre des infos / événements que ce PG voit : ceux pour tout le monde, les siens,
-    et ceux d'une audience dont il fait partie."""
+    """Filtre des infos / événements que ce PG voit : les publiées pour tout le monde ou
+    pour une audience dont il fait partie, et toutes les siennes (même proposées ou refusées).
+    Les propositions vues par les valideurs sont ajoutées à part (views.reviewable_ids)."""
     from django.db.models import Q
+
+    from .models import Status
 
     visible = Q(audiences__isnull=True, only_author=False)
     if user and user.is_authenticated:
-        visible |= Q(author_id=user.pk)
         mine = [a.pk for a in audiences_of(user)]
         if mine:
             visible |= Q(audiences__in=mine)
+    visible &= Q(status=Status.PUBLISHED)
+    if user and user.is_authenticated:
+        visible |= Q(author_id=user.pk)
     return visible
 
 

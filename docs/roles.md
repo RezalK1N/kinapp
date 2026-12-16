@@ -36,10 +36,9 @@ et toutes les permissions de `/admin`.
 
 | Fonction | Qui | Réglage |
 | --- | --- | --- |
-| Publier un événement (agenda) | comm, admin, zikfet, zio | `PUBLISHER_ROLES` dans `roles.py` (code) |
-| Publier une info | admin, zio, zikfet, comm | `KINAPP_INFO_PUBLISHER_ROLES` (`.env`) |
-| Épingler une info à l'accueil | admin, zio, zikfet, comm | `KINAPP_INFO_PINNER_ROLES` (`.env`) |
-| Modifier/supprimer une publication | son auteur (s'il a encore le droit de publier) ou un admin | code |
+| Publier, proposer ou valider une info / un événement, par canal | rôles de publication (2026-12-16) : Bureau et admins, Com int, Zidents, groupes… | `/admin` → Infos et agenda → Rôles de publication (voir `content/rights.py`) |
+| Épingler une info à l'accueil | rôle de publication coché « épingle » (Bureau et admins au départ) | `/admin` |
+| Modifier/supprimer une publication | son auteur, un admin, ou un valideur d'un de ses canaux (Com int) | code + `/admin` |
 | Valider un lien compte ↔ fiche Kfet | admin, zikfet | code (`kfet/views.py`) |
 | Voir solde et consos d'un autre PG | tout PG connecté | `KFET_OTHERS_PAGE_ROLES` (vide = tous), `KFET_SEARCH_SHOW_BALANCE` |
 | Tuile son.kin dans Services | zikfet, zio, admin | champ « rôles requis » du service dans `/admin` |
@@ -67,8 +66,8 @@ et toutes les permissions de `/admin`.
 1. **`Com_int`** : la comm. Déjà branché dans la correspondance, il suffit de créer le groupe et
    d'y mettre les bonnes personnes. Vérifier d'abord s'il existe sous un autre nom.
 2. **Groupe des publiants supplémentaires** (teams, VP…) si d'autres doivent publier des infos :
-   créer le groupe, l'ajouter dans `LDAP_GROUP_ROLE_MAP` (nouveau rôle, ex. `Team_x=publiant`),
-   puis ajouter le rôle à `KINAPP_INFO_PUBLISHER_ROLES` (et `PINNER` si besoin). Aucun code.
+   créer le groupe dans niki, puis dans `/admin` → Rôles de publication, l'ajouter aux membres d'un
+   rôle (ou créer un rôle) avec ses droits par canal. Ni `.env` ni reconnexion. Aucun code.
 3. **Groupe « débucqueurs »** : le jour où on débucque depuis Kinapp (pas encore codé). À prévoir
    probablement un groupe par lieu (Kfet, C'vis, BB) et un pour le débucquage en negat's,
    comme les 5 niveaux de GestionKIN.

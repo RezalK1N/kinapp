@@ -1,4 +1,6 @@
-import type { News } from "../api";
+import { useState } from "react";
+import { api, type News } from "../api";
+import { useMe } from "../auth";
 import { fmtAgo, fmtDay, fmtTime } from "../format";
 import Icon from "./Icon";
 import PhotoCarousel from "./PhotoCarousel";
@@ -25,8 +27,27 @@ function Body({ n }: { n: News }) {
   );
 }
 
+/** « Retirer » pour un valideur (Com int) ou un admin, sur l'info d'un autre. L'auteur gère
+ *  les siennes depuis la page Publication. */
+function Moderate({ n, onRemoved }: { n: News; onRemoved?: () => void }) {
+  const me = useMe();
+  const [busy, setBusy] = useState(false);
+  if (!onRemoved || !n.can_edit || n.author?.username === me.username) return null;
+  async function remove() {
+    if (!window.confirm(`Retirer l'info « ${n.title} » pour tout le monde ?`)) return;
+    setBusy(true);
+    try {
+      await api(`news/${n.id}`, { method: "DELETE" });
+      onRemoved?.();
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <button className="link danger small info-mod" disabled={busy} onClick={remove}>Retirer</button>;
+}
+
 /** Une information : auteur, [Objet], message. */
-export default function InfoCard({ n }: { n: News }) {
+export default function InfoCard({ n, onRemoved }: { n: News; onRemoved?: () => void }) {
   return (
     <article id={`info-${n.id}`} className={`card news info${n.pinned ? " pinned" : ""}`}>
       <p className="info-who">
@@ -37,12 +58,13 @@ export default function InfoCard({ n }: { n: News }) {
       <h3 className="info-obj">[{n.title}]</h3>
       <AudienceLine n={n} />
       <Body n={n} />
+      <Moderate n={n} onRemoved={onRemoved} />
     </article>
   );
 }
 
 /** Info épinglée en haut du fil : objet et auteur seulement, se déroule au clic. */
-export function FoldedInfo({ n, open }: { n: News; open?: boolean }) {
+export function FoldedInfo({ n, open, onRemoved }: { n: News; open?: boolean; onRemoved?: () => void }) {
   return (
     <details id={`info-${n.id}`} className="card news info pinned folded" open={open}>
       <summary>
@@ -54,6 +76,7 @@ export function FoldedInfo({ n, open }: { n: News; open?: boolean }) {
       </summary>
       <AudienceLine n={n} />
       <Body n={n} />
+      <Moderate n={n} onRemoved={onRemoved} />
     </details>
   );
 }

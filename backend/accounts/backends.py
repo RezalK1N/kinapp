@@ -60,11 +60,16 @@ def sync_admin_groups(user, roles):
     """Groupes de permissions de /admin selon les rôles (R.ADMIN_GROUPS) : ajoutés ou
     retirés à chaque connexion, donc toujours alignés sur le LDAP."""
     from django.contrib.auth.models import Group, Permission
+    from django.db.models import Q
 
     roles = set(roles)
-    for role, (name, apps) in R.ADMIN_GROUPS.items():
+    for role, name, specs in R.ADMIN_GROUPS:
         group, created = Group.objects.get_or_create(name=name)
-        perms = Permission.objects.filter(content_type__app_label__in=apps)
+        which = Q(pk__in=[])
+        for spec in specs:
+            app, _, model = spec.partition(".")
+            which |= Q(content_type__app_label=app, content_type__model=model) if model else Q(content_type__app_label=app)
+        perms = Permission.objects.filter(which)
         if created or group.permissions.count() != perms.count():
             group.permissions.set(perms)
         if role in roles:

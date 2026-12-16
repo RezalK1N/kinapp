@@ -565,3 +565,26 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 .photo-grid img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; display: block; }
 .photo-grid button { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; border: 0;
   background: rgba(0, 0, 0, 0.65); color: #fff; font-size: 15px; line-height: 1; padding: 0; cursor: pointer; }
+
+/* Droits de publication : propositions, validation, « Mes droits » (2026-12-16) */
+.aud-tag { font-size: 11px; border: 1px solid var(--slate); color: var(--slate); border-radius: 20px; padding: 0 7px; margin-left: 4px; }
+.aud-propose { margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--soft, rgba(127,127,127,.12)); }
+.pub-notice { margin: 8px 0 0; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); font-size: 14px; }
+.pub-status { font-size: 13px; }
+.pub-status.pending { color: var(--slate); font-style: italic; }
+.pub-status.refused { color: var(--red); }
+.review-queue h2 .count { display: inline-block; min-width: 20px; text-align: center; font-size: 12px; background: var(--ink); color: var(--bg); border-radius: 10px; padding: 0 6px; margin-left: 4px; }
+.review-item { border-top: 1px solid var(--line); padding: 10px 0 4px; display: flex; flex-direction: column; gap: 6px; }
+.review-item:first-of-type { border-top: 0; }
+.review-item p, .review-item h3 { margin: 0; }
+.review-item .review-text { white-space: pre-wrap; font-size: 14px; max-height: 9em; overflow: auto; }
+.review-item .row { gap: 8px; }
+.info-mod { margin-top: 6px; align-self: flex-start; }
+.rights-h { font-size: 13px; font-weight: 600; margin: 12px 0 4px; color: var(--slate); }
+.rights-list { list-style: none; margin: 0; padding: 0; }
+.rights-list li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.rights-list li:last-child { border-bottom: 0; }
+.rights-role { font-weight: 600; }
+.rights-level { color: var(--slate); text-align: right; }
+.rights-level.lv-review, .rights-level.lv-publish { color: var(--ink); }
+.chip.strong { border-color: var(--ink); color: var(--ink); }
