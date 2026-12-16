@@ -703,6 +703,33 @@ test : 365 photos, ~180 Ko par photo, ~0,5 s par photo). Droits /admin : rôle `
 (`accounts/backends.sync_admin_groups`, `roles.ADMIN_GROUPS`). Reste à faire : choix des albums par Rézal,
 bureau : relire le volet droit à l'image.
 
+### Les phot'ss gèrent l'onglet (2026-12-16, branche `claude/project-thread-ufgi40`)
+
+Demande de Rézal : phot'ss modifie l'onglet, fait des dossiers et choisit quelle prom's voit quoi.
+Détail dans `docs/photos.md` (« Gestion par les phot'ss »).
+- Qui : groupe LDAP `phot_ss` (`PHOTOS_MANAGER_GROUPS`, lu en direct via `content.audiences.user_groups`,
+  pas de reconnexion), plus rôles admin/rezal et superutilisateurs (`photos/access.can_manage`).
+- `photos.Folder` (titre, `parent`, `order`) : dossiers **Kinapp** pour ranger les albums, rien sur le
+  NAS. `Album.folder`, `Album.proms` (« 225,224 », vide = tout le monde, futures prom's comprises),
+  `RemovalRequest.handled_by` (migration `photos/0003`). Albums toujours = dossiers du NAS.
+- Visibilité (`access.album_visible`) : publié + prom's du profil (`audiences.user_proms`) dans la
+  liste ; appliquée à la liste, l'album, les images, l'original et le retrait (404). Dossier montré
+  s'il contient un album visible (compté dans chaque parent). Les gestionnaires voient tout,
+  y compris les photos masquées et les albums non publiés.
+- API `photos/gestion…` (`photos/manage.py`) : vue d'ensemble, dossiers (POST/PATCH/DELETE : le
+  contenu remonte d'un cran, pas de dossier dans lui-même), album (PATCH titre/date/dossier/publié/
+  prom's/couverture ; publier demande une actualisation), photos de l'album par 120, photo (masquer ;
+  remettre = refus du retrait en cours), retraits (sans le nom du demandeur), actualiser.
+  `/api/photos/albums` renvoie aussi `folders` et `can_manage` (et `proms` des albums aux gestionnaires).
+- Front : `Photos.tsx` (dossiers en tuiles, fil d'Ariane, route `/photos/dossier/:fid`, bouton
+  « Gérer »), `PhotosManage.tsx` (`/photos/gestion`, `/photos/gestion/:id`), styles `.ph-folder*`, `.pm-*`.
+- Repris au passage : le verrou « une seule passe d'indexation à la fois » (469f122, resté sur la
+  branche heg5n4, jamais fusionné).
+Vérifié : 7 tests `GestionTests` (181 au total), `tsc`, build, captures iPhone (données fictives).
+Reste à faire : `migrate` en prod ; vérifier que les bonnes personnes sont dans `phot_ss` (anciens
+membres ?) ; régler la visibilité des albums cachés le 2026-12-06 (avant septembre) au lieu de tout cacher.
+Plus tard si demandé : envoyer des photos depuis Kinapp (il faudrait un compte NAS en écriture).
+
 ## Groupes LDAP des clubs (Kifekoi KIN225, 2026-12-11)
 
 **Les groupes LDAP sont gérés par niki**, pas à la main : `appuser/models.py` de niki a un

@@ -13,6 +13,7 @@ import ArbreFams from "./pages/ArbreFams";
 import Cvis from "./pages/Cvis";
 import Machines from "./pages/Machines";
 import Photos, { PhotoAlbum } from "./pages/Photos";
+import PhotosManage, { PhotosManageAlbum } from "./pages/PhotosManage";
 import Recharger, { RechargeReturn } from "./pages/Recharger";
 import Kfet, { KfetGeneralStats, KfetPgView } from "./pages/Kfet";
 import { Confidentialite, MentionsLegales, TermsGate } from "./pages/Legal";
@@ -47,6 +48,9 @@ export default function App() {
         <Route path="recharger/annule/:id" element={<RechargeReturn kind="annule" />} />
         <Route path="recharger/erreur/:id" element={<RechargeReturn kind="erreur" />} />
         <Route path="photos" element={<Photos />} />
+        <Route path="photos/dossier/:fid" element={<Photos />} />
+        <Route path="photos/gestion" element={<PhotosManage />} />
+        <Route path="photos/gestion/:id" element={<PhotosManageAlbum />} />
         <Route path="photos/:id" element={<PhotoAlbum />} />
         <Route path="cvis" element={<Cvis />} />
         <Route path="machines" element={<Machines />} />

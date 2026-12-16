@@ -125,7 +125,7 @@ input, textarea {
   font: inherit; color: var(--ink); background: var(--bg);
   border: 1px solid var(--line); border-radius: 8px; padding: 10px; width: 100%;
 }
-input[type="checkbox"] { width: auto; }
+input[type="checkbox"], input[type="radio"] { width: auto; }
 textarea { resize: vertical; }
 .dt-input { display: flex; gap: 8px; }
 .dt-input input[type="date"] { flex: 1 1 auto; min-width: 0; }
@@ -483,6 +483,66 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 .ph-actions .btn:not(.ghost) { background: #fff; color: #000; border-color: #fff; }
 .ph-ask { max-width: 520px; margin: 0 auto; }
 .ph-ask textarea { width: 100%; font: inherit; border-radius: 8px; padding: 8px; margin: 6px 0; }
+/* Dossiers de l'onglet Photos et page « Gérer » (phot'ss) */
+.ph-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ph-head .btn { text-decoration: none; }
+.ph-trail { margin: -4px 0 8px; color: var(--mute); }
+.ph-trail a { color: var(--ink); }
+.ph-folders { list-style: none; margin: 12px 0 4px; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 560px) { .ph-folders { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .ph-folders { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.ph-folder { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); text-decoration: none; }
+.ph-folder-ico { grid-row: span 2; width: 30px; height: 24px; border-radius: 3px 5px 5px 5px; background: var(--ink); opacity: 0.85; position: relative; }
+.ph-folder-ico::before { content: ""; position: absolute; left: 0; top: -4px; width: 13px; height: 6px; border-radius: 3px 3px 0 0; background: inherit; }
+.ph-folder-ico.sm { width: 18px; height: 14px; grid-row: auto; flex: none; }
+.ph-folder-ico.sm::before { width: 8px; height: 4px; top: -3px; }
+.ph-folder-title { font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.ph-proms { color: var(--slate); }
+.pm h2 { font-size: 17px; margin: 18px 0 6px; }
+.pm-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.pm-msg { flex-basis: 100%; margin: 0; }
+.pm-alert { display: block; width: 100%; text-align: left; font: inherit; color: var(--ink); cursor: pointer; border-color: var(--ink); }
+.pm-folder-list { list-style: none; margin: 6px 0; padding: 0; }
+.pm-folder-list > li { border-bottom: 1px solid var(--line); padding-top: 6px; padding-bottom: 6px; }
+.pm-folder-row { display: flex; align-items: center; gap: 10px; }
+.pm-folder-name { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+.pm-folder-edit { padding: 6px 0; }
+.pm-order { flex: 0 0 90px !important; }
+.pm-new { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.pm-new input { flex: 1 1 180px; }
+.pm-new select, .pm-editor select, .pm-folder-edit select { font: inherit; font-size: 16px; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+.pm-search { margin-bottom: 8px; }
+.pm-albums { list-style: none; margin: 0; padding: 0; }
+.pm-album { border-bottom: 1px solid var(--line); }
+.pm-album-row { display: flex; gap: 12px; align-items: center; width: 100%; padding: 10px 0; background: none; border: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.pm-thumb { flex: none; width: 56px; height: 56px; border-radius: 8px; overflow: hidden; background: var(--panel); }
+.pm-thumb.lg { width: 84px; height: 84px; }
+.pm-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pm-album-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pm-album-title { font-weight: 600; overflow-wrap: anywhere; }
+.pm-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.pm-tag { font-size: 12px; border: 1px solid var(--line); border-radius: 20px; padding: 0 8px; color: var(--mute); }
+.pm-tag.on { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+.pm-tag.warn { border-color: var(--red); color: var(--red); }
+.pm-editor { padding: 0 0 14px; }
+.pm-path { margin: 0; overflow-wrap: anywhere; }
+.pm-proms { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 6px; }
+.pm-prom { font-weight: 600; }
+.pm-other { display: inline-flex; gap: 6px; align-items: center; }
+.pm-other input { width: 72px; }
+.pm-proms p { flex-basis: 100%; margin: 2px 0 0; }
+.pm-removals-head { display: flex; justify-content: space-between; align-items: baseline; }
+.pm-removals h2 { margin-top: 0; }
+.pm-rr { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.pm-rr > li { display: flex; gap: 12px; align-items: flex-start; }
+.pm-rr-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.pm-done { margin-top: 10px; }
+.pm-grid > li { position: relative; }
+.pm-grid > li.is-hidden .ph-cell img { opacity: 0.35; filter: grayscale(1); }
+.pm-badge { position: absolute; top: 4px; left: 4px; font-size: 11px; background: rgba(0, 0, 0, 0.7); color: #fff; border-radius: 6px; padding: 1px 6px; pointer-events: none; }
+.pm-tools { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; gap: 2px; padding: 3px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.6)); }
+.pm-tools button { font: 600 12px inherit; font-family: inherit; color: #fff; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 6px; padding: 3px 7px; cursor: pointer; min-height: 28px; }
+.pm-tools button.on { background: #fff; color: #000; }
 
 /* « Publier pour » (audiences d'une info) */
 .aud-box legend { font-weight: 600; font-size: 14px; padding: 0 4px; }

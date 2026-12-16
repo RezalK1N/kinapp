@@ -314,14 +314,44 @@ export type RechargeConfig = {
   recent: RechargeItem[];
 };
 
-export type PhotoAlbum = { id: number; title: string; date: string | null; count: number; cover: string | null };
-export type PhotoAlbums = { available: boolean; albums: PhotoAlbum[]; originals: boolean };
+export type PhotoAlbum = {
+  id: number; title: string; date: string | null; count: number; cover: string | null;
+  /** Dossier Kinapp où l'album est rangé (null = à la racine). */
+  folder: number | null;
+  /** Prom's qui le voient (gestionnaires seulement ; vide = tout le monde). */
+  proms?: string[];
+};
+/** Dossier montré à ce PG (il contient au moins un album qu'il peut voir). */
+export type PhotoFolder = { id: number; title: string; parent: number | null; albums: number };
+export type PhotoAlbums = {
+  available: boolean; albums: PhotoAlbum[]; folders: PhotoFolder[]; originals: boolean;
+  /** Phot'ss ou admin : bouton « Gérer ». */
+  can_manage: boolean;
+};
 export type PhotoItem = { id: number; w: number; h: number; name: string; taken_at: string | null; thumb: string; large: string };
 export type PhotoAlbumPage = {
-  album: { id: number; title: string; date: string | null };
+  album: { id: number; title: string; date: string | null; folder: number | null };
   total: number;
   photos: PhotoItem[];
   next: number | null;
+};
+
+/** Gestion de l'onglet Photos (phot'ss, admins) : `GET /api/photos/gestion`. */
+export type ManageFolder = { id: number; title: string; parent: number | null; order: number };
+export type ManageAlbum = {
+  id: number; title: string; path: string; date: string | null; visible: boolean; folder: number | null;
+  proms: string[]; count: number; total: number | null; hidden: number; missing: boolean; error: string;
+  cover: string | null; cover_id: number | null;
+};
+export type PhotosOverview = {
+  folders: ManageFolder[]; albums: ManageAlbum[]; removals: number; last_run: string | null;
+  refresh_requested: boolean; nas: boolean; proms_choices: string[];
+};
+export type ManagePhoto = PhotoItem & { hidden: boolean; removal: boolean };
+export type ManageAlbumPage = { album: ManageAlbum; total: number; photos: ManagePhoto[]; next: number | null; waiting: number };
+export type RemovalItem = {
+  id: number; photo: number; thumb: string | null; album: string; album_id: number; reason: string;
+  status: "pending" | "accepted" | "refused"; created_at: string; handled_at: string | null;
 };
 
 /** Arbre de la fam's du PG connecté (`GET /api/fams/arbre`). */
