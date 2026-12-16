@@ -565,3 +565,10 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 .photo-grid img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; display: block; }
 .photo-grid button { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; border: 0;
   background: rgba(0, 0, 0, 0.65); color: #fff; font-size: 15px; line-height: 1; padding: 0; cursor: pointer; }
+
+.wk-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.wk-titlebar h1 { margin: 0; }
+.wk-col.adding { cursor: crosshair; }
+.wk-draft { position: absolute; left: 2px; right: 2px; border: 2px dashed var(--ink); border-radius: 6px; background: color-mix(in srgb, var(--ink) 8%, transparent); pointer-events: none; z-index: 2; }
+.wk-add { margin-top: 12px; }
+.wk-add .form.card { box-shadow: none; border: 0; padding: 0; }
