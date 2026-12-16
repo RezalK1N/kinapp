@@ -14,7 +14,7 @@ from accounts.models import Profile
 from accounts.providers.base import Identity
 
 from . import images, index, nas
-from .models import Album, Photo, QuotaAlert, RemovalRequest
+from .models import Album, Folder, Photo, QuotaAlert, RemovalRequest
 
 
 def jpeg(w=3000, h=2000, gps=True) -> bytes:
@@ -234,6 +234,143 @@ class ApiTests(Base):
         self.assertEqual((a.user, a.kind), (self.user, "large"))
         # Les miniatures ont leur propre compteur.
         self.assertEqual(self.c.get(f"/api/photos/{p.pk}/thumb").status_code, 200)
+
+
+@override_settings(KINAPP_LEGAL={**settings.KINAPP_LEGAL, "TERMS_VERSION": "1"})
+@mock.patch("content.audiences.ldap_groups", return_value={"phot_ss": {"photographe"}, "team_kfet": {"pg"}})
+class GestionTests(Base):
+    """Les phot'ss gèrent l'onglet : dossiers, publication, prom's, masquage, retraits."""
+
+    def setUp(self):
+        super().setUp()
+        index.run()
+        Album.objects.update(visible=True)
+        index.run()
+        self.album = Album.objects.get()
+
+        def client(name, proms=""):
+            u = sync_user(Identity(username=name, first_name=name))
+            Profile.objects.update_or_create(user=u, defaults={"terms_version": "1", "custom_proms": proms})
+            u = type(u).objects.get(pk=u.pk)  # profil relu (sync_user l'a mis en cache)
+            c = APIClient()
+            c.force_authenticate(u)
+            return u, c
+
+        self.phot_user, self.phot = client("photographe", "225")
+        self.pg_user, self.pg = client("pg", "226")
+        _, self.vieux = client("vieux", "224")
+        _, self.sans = client("sansproms")
+
+    def test_reserve_aux_phot_ss(self, _g):
+        self.assertEqual(self.pg.get("/api/photos/gestion").status_code, 403)
+        self.assertEqual(self.pg.patch(f"/api/photos/gestion/albums/{self.album.pk}", {"visible": False},
+                                       format="json").status_code, 403)
+        self.assertEqual(self.pg.post("/api/photos/gestion/dossiers", {"title": "x"}, format="json").status_code, 403)
+        r = self.phot.get("/api/photos/gestion")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual([a["title"] for a in r.json()["albums"]], ["GUAI 2025"])
+        self.assertTrue(self.phot.get("/api/photos/albums").json()["can_manage"])
+        self.assertFalse(self.pg.get("/api/photos/albums").json()["can_manage"])
+        # Groupe réglable dans le .env.
+        with override_settings(PHOTOS={**settings.PHOTOS, "MANAGER_GROUPS": ["team_kfet"]}):
+            self.assertEqual(self.pg.get("/api/photos/gestion").status_code, 200)
+            self.assertEqual(self.phot.get("/api/photos/gestion").status_code, 403)
+
+    def test_visible_par_prom_s(self, _g):
+        aid = self.album.pk
+        p = Photo.objects.filter(album=self.album).first()
+        r = self.phot.patch(f"/api/photos/gestion/albums/{aid}", {"proms": ["225", "224"]}, format="json")
+        self.assertEqual(r.json()["proms"], ["225", "224"])
+        self.assertEqual(Album.objects.get().proms, "225,224")
+        # Les 226 ne voient ni l'album, ni ses photos, ni l'original, ni le retrait.
+        self.assertEqual(self.pg.get("/api/photos/albums").json()["albums"], [])
+        self.assertEqual(self.pg.get(f"/api/photos/albums/{aid}").status_code, 404)
+        self.assertEqual(self.pg.get(f"/api/photos/{p.pk}/thumb").status_code, 404)
+        self.assertEqual(self.pg.post(f"/api/photos/{p.pk}/retrait", {}, format="json").status_code, 404)
+        # Prom's vide : seulement les albums ouverts à tous.
+        self.assertEqual(self.sans.get("/api/photos/albums").json()["albums"], [])
+        # Les 224 le voient.
+        self.assertEqual(len(self.vieux.get("/api/photos/albums").json()["albums"]), 1)
+        self.assertEqual(self.vieux.get(f"/api/photos/{p.pk}/thumb").status_code, 200)
+        # « Bo225 » et biprom's comptent, comme dans l'annuaire.
+        Profile.objects.filter(user=self.pg_user).update(custom_proms="", proms="Bo225")
+        self.pg.force_authenticate(type(self.pg_user).objects.get(pk=self.pg_user.pk))
+        self.assertEqual(len(self.pg.get("/api/photos/albums").json()["albums"]), 1)
+        # Rien de coché = tout le monde.
+        self.phot.patch(f"/api/photos/gestion/albums/{aid}", {"proms": []}, format="json")
+        self.assertEqual(len(self.sans.get("/api/photos/albums").json()["albums"]), 1)
+        # Prom's illisible refusée.
+        r = self.phot.patch(f"/api/photos/gestion/albums/{aid}", {"proms": ["22a"]}, format="json")
+        self.assertEqual(r.status_code, 400)
+
+    def test_dossiers(self, _g):
+        aid = self.album.pk
+        soirees = self.phot.post("/api/photos/gestion/dossiers", {"title": "Soirées"}, format="json").json()
+        p2 = self.phot.post("/api/photos/gestion/dossiers", {"title": "P2", "parent": soirees["id"]},
+                            format="json").json()
+        vide = self.phot.post("/api/photos/gestion/dossiers", {"title": "Vide"}, format="json").json()
+        self.phot.patch(f"/api/photos/gestion/albums/{aid}", {"folder": p2["id"]}, format="json")
+        r = self.pg.get("/api/photos/albums").json()
+        self.assertEqual(r["albums"][0]["folder"], p2["id"])
+        # Le dossier vide n'est pas montré ; les parents comptent les albums de leurs enfants.
+        self.assertEqual({(f["title"], f["parent"], f["albums"]) for f in r["folders"]},
+                         {("Soirées", None, 1), ("P2", soirees["id"], 1)})
+        self.assertNotIn(vide["id"], [f["id"] for f in r["folders"]])
+        # Pas de dossier rangé dans lui-même (ou dans son enfant).
+        r = self.phot.patch(f"/api/photos/gestion/dossiers/{soirees['id']}", {"parent": p2["id"]}, format="json")
+        self.assertEqual(r.status_code, 400)
+        # Album caché aux 226 : le dossier aussi.
+        self.phot.patch(f"/api/photos/gestion/albums/{aid}", {"proms": ["225"]}, format="json")
+        self.assertEqual(self.pg.get("/api/photos/albums").json()["folders"], [])
+        # Supprimer un dossier : son contenu remonte d'un cran.
+        self.assertEqual(self.phot.delete(f"/api/photos/gestion/dossiers/{p2['id']}").status_code, 204)
+        self.assertEqual(Album.objects.get().folder_id, soirees["id"])
+        self.assertFalse(Folder.objects.filter(pk=p2["id"]).exists())
+
+    def test_publier_demande_une_actualisation(self, _g):
+        aid = self.album.pk
+        self.phot.patch(f"/api/photos/gestion/albums/{aid}", {"visible": False}, format="json")
+        self.assertEqual(self.pg.get("/api/photos/albums").json()["albums"], [])
+        # Le phot'ss voit toujours les photos d'un album non publié (pour le préparer).
+        p = Photo.objects.filter(album=self.album).first()
+        self.assertEqual(self.phot.get(f"/api/photos/{p.pk}/thumb").status_code, 200)
+        self.assertEqual(self.pg.get(f"/api/photos/{p.pk}/thumb").status_code, 404)
+        self.assertFalse(index.refresh_requested())
+        r = self.phot.patch(f"/api/photos/gestion/albums/{aid}", {"visible": True, "title": "GUAI", "date": "2025-11-11"},
+                            format="json").json()
+        self.assertEqual((r["visible"], r["title"], r["date"]), (True, "GUAI", "2025-11-11"))
+        self.assertTrue(index.refresh_requested())
+
+    def test_masquer_couverture_et_retraits(self, _g):
+        aid = self.album.pk
+        a, b = Photo.objects.filter(album=self.album)[:2]
+        r = self.phot.patch(f"/api/photos/gestion/albums/{aid}", {"cover": b.pk}, format="json").json()
+        self.assertEqual(r["cover_id"], b.pk)
+        self.phot.patch(f"/api/photos/gestion/photos/{b.pk}", {"hidden": True}, format="json")
+        self.assertIsNone(Album.objects.get().cover_id)  # couverture masquée = retirée
+        self.assertEqual(self.pg.get(f"/api/photos/albums/{aid}").json()["total"], 2)
+        page = self.phot.get(f"/api/photos/gestion/albums/{aid}").json()
+        self.assertEqual((page["total"], page["album"]["hidden"]), (3, 1))
+        # Demande de retrait d'un PG, refusée en remettant la photo.
+        self.pg.post(f"/api/photos/{a.pk}/retrait", {"reason": "flou"}, format="json")
+        rr = self.phot.get("/api/photos/gestion/retraits").json()
+        self.assertEqual([x["reason"] for x in rr["pending"]], ["flou"])
+        self.assertNotIn("user", rr["pending"][0])  # pas le nom de qui demande
+        self.phot.patch(f"/api/photos/gestion/photos/{a.pk}", {"hidden": False}, format="json")
+        req = RemovalRequest.objects.get()
+        self.assertEqual((req.status, req.handled_by), (RemovalRequest.REFUSED, self.phot_user))
+        # Nouvelle demande, confirmée.
+        self.pg.post(f"/api/photos/{a.pk}/retrait", {}, format="json")
+        req = RemovalRequest.objects.get(status=RemovalRequest.PENDING)
+        r = self.phot.post(f"/api/photos/gestion/retraits/{req.pk}", {"action": "accept"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(Photo.objects.get(pk=a.pk).hidden)
+        self.assertEqual(RemovalRequest.objects.get(pk=req.pk).status, RemovalRequest.ACCEPTED)
+        self.assertEqual(self.pg.get("/api/photos/gestion/retraits").status_code, 403)
+
+    def test_actualiser(self, _g):
+        self.assertEqual(self.phot.post("/api/photos/gestion/actualiser").status_code, 200)
+        self.assertTrue(index.refresh_requested())
 
 
 class ClientTests(TestCase):

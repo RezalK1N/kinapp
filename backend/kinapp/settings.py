@@ -262,6 +262,10 @@ PHOTOS = {
     # Nombre max de nouvelles photos traitées par passe horaire (0 = sans limite). La
     # première passe d'un gros album se lance plutôt à la main, la nuit (docs/photos.md).
     "MAX_PER_RUN": env.int("PHOTOS_MAX_PER_RUN", default=1500),
+    # Groupes LDAP qui gèrent l'onglet depuis Kinapp (page Photos → Gérer) : dossiers,
+    # publication, prom's qui voient chaque album, photos masquées, demandes de retrait.
+    # Lus en direct dans le LDAP (pas besoin de se reconnecter). Les admins Kinapp aussi.
+    "MANAGER_GROUPS": [g.lower() for g in env.list("PHOTOS_MANAGER_GROUPS", default=["phot_ss"])],
 }
 
 # --- EDT de l'école : flux iCal public de Lise (ENSAM), lu en GET -----------------
