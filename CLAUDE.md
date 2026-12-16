@@ -945,3 +945,12 @@ onglet (Promoam, Imprimante = zachine, Plex, Drive = drive.rezal.fr, Wifi = niki
 après les pages internes. Un lien de l'admin avec la même adresse est masqué (pas de doublon).
 Icônes `school` et `printer` ajoutées dans `Icon.tsx`. Reste à faire : l'onglet Drive intégré
 (thread à part), le reste du message de Rézal du 2026-12-16 (arbre, rôles de publication, agenda, photos).
+
+### « Moi seul » dans Publier pour (2026-12-16, suite de la #38)
+
+Constat de Rézal : un PG qui peut publier pour tout le monde (admin, Com int) ne pouvait pas faire un
+événement perso, car rien de coché = tout le monde. Case **« Moi seul »** (`AudienceBox`, clé `moi`) ajoutée
+pour qui a un droit de publier ailleurs : `audiences: ["moi"]` met `only_author` sans validation ni notif,
+refusée combinée à d'autres canaux (`content/serializers.py`). Un PG sans aucun droit n'a pas la case
+(rien de coché = déjà lui seul). Test `test_publisher_can_keep_event_for_self_only`.
+

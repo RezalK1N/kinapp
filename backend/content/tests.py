@@ -152,6 +152,16 @@ class EventTests(TestCase):
         pub = Event.objects.create(title="Public", start=timezone.now() + timedelta(days=1), author=sync_user(MOCK_USERS["pg"]))
         self.assertEqual(pg.patch(f"/api/events/{pub.id}", {"title": "y"}, format="json").status_code, 403)
 
+    def test_publisher_can_keep_event_for_self_only(self):
+        start = (timezone.now() + timedelta(days=1)).isoformat()
+        admin, pg = client_for("admin"), client_for("pg")
+        r = admin.post("/api/events", {"title": "Perso admin", "start": start, "audiences": ["moi"]}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertTrue(r.json()["only_author"])
+        self.assertEqual(pg.get("/api/events").json(), [])
+        r = admin.post("/api/events", {"title": "x", "start": start, "audiences": ["moi", "tous"]}, format="json")
+        self.assertEqual(r.status_code, 400)
+
     def test_imported_events_are_read_only(self):
         ev = Event.objects.create(title="Cours", start=timezone.now() + timedelta(days=1), source="ecole", external_id="c-2")
         c = client_for("admin")
