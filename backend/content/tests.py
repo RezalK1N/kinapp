@@ -137,6 +137,21 @@ class EventTests(TestCase):
         c = client_for("pg")
         self.assertEqual([e["title"] for e in c.get("/api/events?source=ecole").json()], ["Cours de méca"])
 
+    def test_resident_can_add_private_event_only(self):
+        start = (timezone.now() + timedelta(days=1)).isoformat()
+        pg, other = client_for("pg"), client_for("admin")
+        r = pg.post("/api/events", {"title": "Rdv perso", "start": start}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertTrue(r.json()["only_author"])
+        self.assertEqual(r.json()["status"], "published")
+        eid = r.json()["id"]
+        self.assertEqual([e["title"] for e in pg.get("/api/events").json()], ["Rdv perso"])
+        self.assertEqual(other.get("/api/events").json(), [])
+        self.assertEqual(pg.post("/api/events", {"title": "x", "start": start, "audiences": ["tous"]}, format="json").status_code, 400)
+        self.assertEqual(pg.delete(f"/api/events/{eid}").status_code, 204)
+        pub = Event.objects.create(title="Public", start=timezone.now() + timedelta(days=1), author=sync_user(MOCK_USERS["pg"]))
+        self.assertEqual(pg.patch(f"/api/events/{pub.id}", {"title": "y"}, format="json").status_code, 403)
+
     def test_imported_events_are_read_only(self):
         ev = Event.objects.create(title="Cours", start=timezone.now() + timedelta(days=1), source="ecole", external_id="c-2")
         c = client_for("admin")
