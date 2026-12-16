@@ -5,6 +5,7 @@ import { BLOCK, DAY_END, DAY_START, eventEnd, layoutDay } from "../agenda";
 import { useMe } from "../auth";
 import { useSwipe } from "../swipe";
 import EventRow from "../components/EventRow";
+import { EventForm } from "./Publish";
 import { addDays, fmtTime, isoDate, mondayOf } from "../format";
 import { useApi } from "../hooks";
 
@@ -51,7 +52,7 @@ export default function Agenda() {
   const sunday = addDays(monday, 6);
   const isThisWeek = isoDate(monday) === isoDate(mondayOf(now));
   const range = `from=${isoDate(monday)}&to=${isoDate(sunday)}`;
-  const { data: rez, error, loading: rezLoading } = useApi<EventItem[]>(`events?${range}`);
+  const { data: rez, error, loading: rezLoading, reload } = useApi<EventItem[]>(`events?${range}`);
   // Cours Lise : seulement si le PG a saisi son identifiant (une fois, dans son profil).
   const me = useMe();
   const edt = useApi<Edt>(me.lise_id ? `edt?${range}` : null);
@@ -62,6 +63,20 @@ export default function Agenda() {
     setSelected(null);
   };
   const loading = rezLoading || (!!me.lise_id && showCourses && edt.loading);
+  // Ajout d'un événement : le mode affiche samedi et dimanche, un toucher sur la grille fixe le début.
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState<string | undefined>();
+  const form = useRef<HTMLDivElement>(null);
+  const closeAdd = () => { setAdding(false); setDraft(undefined); };
+  const pick = (e: React.MouseEvent<HTMLDivElement>, day: Date) => {
+    if (e.target !== e.currentTarget) return; // un toucher sur un événement l'ouvre, comme avant
+    const r = e.currentTarget.getBoundingClientRect();
+    const frac = Math.min(Math.max((e.clientY - r.top) / r.height, 0), 0.999);
+    const min = Math.floor((DAY_START + frac * (DAY_END - DAY_START)) / 30) * 30;
+    setDraft(`${isoDate(day)}T${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`);
+    setSelected(null);
+    form.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
   const data = useMemo(
     () => [...(rez ?? []), ...(me.lise_id && showCourses ? edt.data?.events ?? [] : [])],
     [rez, edt.data, me.lise_id, showCourses],
@@ -76,8 +91,8 @@ export default function Agenda() {
         return { day, key: isoDate(day), label: DAYS[i], slots: layoutDay(evs, day) };
       })
         // Samedi et dimanche seulement s'il s'y passe quelque chose : plus de place pour la semaine.
-        .filter((d, i) => i < 5 || d.slots.length > 0),
-    [data, monday],
+        .filter((d, i) => i < 5 || d.slots.length > 0 || adding),
+    [data, monday, adding],
   );
   const shown = new Set<string>(data.map(legendKey));
   const today = isoDate(now);
@@ -97,7 +112,14 @@ export default function Agenda() {
 
   return (
     <div className="page agenda" ref={pageRef}>
-      <h1>Agenda</h1>
+      <div className="wk-titlebar">
+        <h1>Agenda</h1>
+        {me.can_publish && !adding && (
+          <button className="btn sm" onClick={() => { setAdding(true); setDraft(`${isoDate(now > monday && now < addDays(monday, 7) ? now : monday)}T${String(Math.min(Math.max(now.getHours() + 1, 8), 22)).padStart(2, "0")}:00`); }}>
+            + Ajouter un événement
+          </button>
+        )}
+      </div>
       <div className="week-head" data-swipe="local">
         <button className="btn ghost sm" onClick={() => move(-1)} aria-label="Semaine précédente">‹</button>
         <div className="week-title">
@@ -125,8 +147,12 @@ export default function Agenda() {
             <span key={m} style={{ top: pct(m - DAY_START) }}>{m / 60}h</span>
           ))}
         </div>
-        {days.map(({ key, slots }) => (
-          <div key={key} className={`wk-col${key === today ? " today" : ""}`}>
+        {days.map(({ key, slots, day }) => (
+          <div key={key} className={`wk-col${key === today ? " today" : ""}${adding ? " adding" : ""}`} onClick={adding ? (e) => pick(e, day) : undefined}>
+            {adding && draft?.startsWith(key) && (() => {
+              const m = Number(draft.slice(11, 13)) * 60 + Number(draft.slice(14, 16));
+              return <div className="wk-draft" style={{ top: pct(m - DAY_START), height: pct(60) }} aria-hidden />;
+            })()}
             {slots.map((s) => {
               const end = eventEnd(s.e);
               const past = end < now;
@@ -158,6 +184,14 @@ export default function Agenda() {
           </div>
         ))}
       </div>
+
+      {adding && (
+        <div className="card wk-add" ref={form}>
+          <p className="small muted">Touche la grille à l'endroit voulu pour fixer le début, puis complète.</p>
+          <EventForm initial={null} defaultStart={draft} everyone={me.can_publish_everyone} audiences={me.info_audiences ?? []}
+            onDone={() => { closeAdd(); reload(); }} onCancel={closeAdd} />
+        </div>
+      )}
 
       {shown.size > 1 && (
         <p className="wk-legend small muted">

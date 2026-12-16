@@ -573,3 +573,11 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 .ft-card .ft-form-row { margin-top: 8px; }
 .ft-card .linkish { border: 0; background: none; color: var(--ink); padding: 0; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .ft-card .linkish.danger { color: var(--red); }
+
+
+.wk-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.wk-titlebar h1 { margin: 0; }
+.wk-col.adding { cursor: crosshair; }
+.wk-draft { position: absolute; left: 2px; right: 2px; border: 2px dashed var(--ink); border-radius: 6px; background: color-mix(in srgb, var(--ink) 8%, transparent); pointer-events: none; z-index: 2; }
+.wk-add { margin-top: 12px; }
+.wk-add .form.card { box-shadow: none; border: 0; padding: 0; }
