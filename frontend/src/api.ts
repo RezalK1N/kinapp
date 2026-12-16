@@ -337,6 +337,8 @@ export type FamsNode = {
   me: boolean;
   /** Ne fait que microter la fam's (pas de la fam's) : dessiné petit et transparent. */
   micro: boolean;
+  /** Ajouté dans Kinapp (archi) : peut être retiré par la fam's. */
+  added?: boolean;
 };
 export type FamsEdge = { from: number; to: number; micro: boolean };
 export type FamsTree = {

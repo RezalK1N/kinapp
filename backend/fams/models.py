@@ -23,6 +23,9 @@ class FamsMember(models.Model):
     sheet_ref = models.CharField("cellule du tableau", max_length=60, blank=True)
     locked = models.BooleanField("corrigé à la main", default=False,
                                  help_text="Gardé tel quel par les imports suivants.")
+    added_by = models.CharField("ajouté dans Kinapp par", max_length=150, blank=True,
+                                help_text="Login niki du PG qui a ajouté cette fiche (archi) depuis l'arbre. "
+                                          "Vide = venu du tableau.")
 
     class Meta:
         verbose_name = "PG de l'arbre des fam's"

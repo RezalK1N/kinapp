@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FamsNode, FamsTree } from "../api";
+import { api } from "../api";
 import { useApi } from "../hooks";
 import { bounds, GAP, layout, ROW, type Layout, type Placed } from "../famtree";
 
@@ -334,7 +335,54 @@ function TreeCanvas({ tree, selected, onSelect }: { tree: Layout; selected: numb
   );
 }
 
-function Card({ n, onClose }: { n: FamsNode; onClose: () => void }) {
+type Draft = { id: number | null; proms: string; fams: string; bucque: string; first_name: string; last_name: string };
+
+// Ajout d'un archi ou correction d'une fiche : seulement dans l'arbre de sa propre fam's
+// (le serveur refuse le reste et une fam's qui ne se rattache pas).
+function MemberForm({ draft, onDone, onCancel }: { draft: Draft; onDone: (t: FamsTree) => void; onCancel: () => void }) {
+  const [d, setD] = useState(draft);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement>) => setD({ ...d, [k]: e.target.value });
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr(null);
+    try {
+      const body = { proms: Number(d.proms), fams: d.fams, bucque: d.bucque, first_name: d.first_name, last_name: d.last_name };
+      const r = d.id == null
+        ? await api<{ tree: FamsTree }>("fams/membres", { method: "POST", json: body }).then((x) => x.tree)
+        : await api<FamsTree>(`fams/membres/${d.id}`, { method: "PATCH", json: body });
+      onDone(r);
+    } catch (x) {
+      setErr((x as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="ft-form" onSubmit={submit}>
+      <h2 className="h-small">{d.id == null ? "Ajouter un archi" : "Corriger la fiche"}</h2>
+      <label>Bucque<input value={d.bucque} onChange={set("bucque")} maxLength={100} /></label>
+      <div className="ft-form-row">
+        <label>Prénom<input value={d.first_name} onChange={set("first_name")} maxLength={100} /></label>
+        <label>Nom<input value={d.last_name} onChange={set("last_name")} maxLength={100} /></label>
+      </div>
+      <div className="ft-form-row">
+        <label>Prom's<input value={d.proms} onChange={set("proms")} inputMode="numeric" maxLength={3} required /></label>
+        <label>Fam's<input value={d.fams} onChange={set("fams")} maxLength={120} placeholder="46-77" required /></label>
+      </div>
+      <p className="muted small">Fam's comme dans le tableau : « 46-77 », « 127µ20 » (µ = microte). Elle doit se rattacher à ton arbre.</p>
+      {err && <p className="error">{err}</p>}
+      <div className="ft-form-row">
+        <button type="submit" className="btn" disabled={busy}>{busy ? "…" : "Enregistrer"}</button>
+        <button type="button" className="btn ghost" onClick={onCancel}>Annuler</button>
+      </div>
+    </form>
+  );
+}
+
+function Card({ n, onClose, onEdit, onDelete }: { n: FamsNode; onClose: () => void; onEdit: () => void; onDelete: () => void }) {
   return (
     <div className="ft-card" role="dialog" aria-label={`Fiche de ${n.bucque || fullName(n)}`}>
       <button type="button" className="ft-close" onClick={onClose} aria-label="Fermer">×</button>
@@ -355,6 +403,10 @@ function Card({ n, onClose }: { n: FamsNode; onClose: () => void }) {
       ) : (
         <p className="muted small">Numéro inconnu ou masqué.</p>
       )}
+      <div className="ft-form-row">
+        <button type="button" className="linkish" onClick={onEdit}>Corriger</button>
+        {n.added && <button type="button" className="linkish danger" onClick={onDelete}>Retirer</button>}
+      </div>
     </div>
   );
 }
@@ -362,36 +414,67 @@ function Card({ n, onClose }: { n: FamsNode; onClose: () => void }) {
 export default function ArbreFams() {
   const { data, error, loading } = useApi<FamsTree>("fams/arbre");
   const [selected, setSelected] = useState<number | null>(null);
-  const tree = useMemo(() => (data?.available ? layout(data.nodes, data.edges) : null), [data]);
+  const [fresh, setFresh] = useState<FamsTree | null>(null);
+  const [form, setForm] = useState<Draft | null>(null);
+  const cur = fresh ?? data;
+  const tree = useMemo(() => (cur?.available ? layout(cur.nodes, cur.edges) : null), [cur]);
+  const done = (t: FamsTree) => (setFresh(t), setForm(null));
+  const remove = async (n: FamsNode) => {
+    if (!window.confirm(`Retirer ${n.bucque || fullName(n)} de l'arbre ?`)) return;
+    try {
+      done(await api<FamsTree>(`fams/membres/${n.id}`, { method: "DELETE" }));
+      setSelected(null);
+    } catch (e) {
+      window.alert((e as Error).message);
+    }
+  };
   const sel = selected != null ? tree?.byId.get(selected) : null;
   const years = tree ? `${tree.years[tree.years.length - 1].proms} à ${tree.years[0].proms}` : "";
 
   return (
     <div className="page ft-page">
       <h1>Arbre de fam's</h1>
-      {loading && !data && <p className="muted">Chargement…</p>}
+      {loading && !cur && <p className="muted">Chargement…</p>}
       {error && <p className="error">{error}</p>}
-      {data && !data.available && (
+      {cur && !cur.available && (
         <p className="muted">
-          {data.reason === "not_imported"
+          {cur.reason === "not_imported"
             ? "L'arbre des fam's n'est pas encore chargé dans Kinapp."
             : "Ta fam's et ta prom's ne sont pas connues (niki, Kfet) : impossible de retrouver ton arbre. Rapproche-toi du Rézal."}
         </p>
       )}
-      {data?.available && tree && (
+      {cur?.available && tree && (
         <>
           <p className="muted small ft-sub">
-            Fam's <b>{data.fams}</b> · {tree.nodes.length} PG de {years}. Touche un PG pour voir sa fiche. Les noms et
+            Fam's <b>{cur!.fams}</b> · {tree.nodes.length} PG de {years}. Touche un PG pour voir sa fiche. Les noms et
             numéros ne sont montrés qu'à ta fam's.
           </p>
           <div className="ft-stage">
             <TreeCanvas tree={tree} selected={selected} onSelect={setSelected} />
-            {sel && <Card n={sel} onClose={() => setSelected(null)} />}
+            {sel && !form && (
+              <Card
+                n={sel}
+                onClose={() => setSelected(null)}
+                onEdit={() => setForm({ id: sel.id, proms: String(sel.proms), fams: sel.fams, bucque: sel.bucque, first_name: sel.first_name, last_name: sel.last_name })}
+                onDelete={() => remove(sel)}
+              />
+            )}
           </div>
           <p className="muted small ft-legend">
             <span className="ft-lg full" /> même fam's <span className="ft-lg dash" /> micro (pas de la fam's){" "}
             <span className="ft-lg dot me" /> toi
           </p>
+          {form ? (
+            <MemberForm draft={form} onDone={done} onCancel={() => setForm(null)} />
+          ) : (
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => setForm({ id: null, proms: String(tree.years[tree.years.length - 1].proms - 1), fams: cur!.fams ?? "", bucque: "", first_name: "", last_name: "" })}
+            >
+              + Ajouter un archi
+            </button>
+          )}
           <details className="ft-list">
             <summary>Voir en liste</summary>
             {tree.years.map((y) => (
