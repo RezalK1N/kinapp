@@ -20,7 +20,11 @@ export function layout(nodes: FamsNode[], edges: FamsEdge[]): Layout {
     (children.get(e.to) ?? children.set(e.to, []).get(e.to)!).push(e.from);
   }
   const rows: FamsNode[][] = years.map((p) => nodes.filter((n) => n.proms === p));
-  rows[0]?.sort((a, b) => a.fams.localeCompare(b.fams, "fr", { numeric: true }));
+  // Une même fam's reste côte à côte, rangée par numéro de fam's puis par bucque (Rézal,
+  // 2026-12-16 : plus de simple ordre alphabétique des bucques).
+  const byFams = (a: FamsNode, b: FamsNode) =>
+    a.fams.localeCompare(b.fams, "fr", { numeric: true }) || (a.bucque || a.last_name).localeCompare(b.bucque || b.last_name, "fr");
+  rows.forEach((r) => r.sort(byFams));
 
   // Ordre dans chaque rangée : barycentre des voisins déjà placés (quelques allers-retours).
   const order = new Map<number, number>();
@@ -31,7 +35,11 @@ export function layout(nodes: FamsNode[], edges: FamsEdge[]): Layout {
       const ns = (near.get(n.id) ?? []).filter((id) => order.has(id));
       return ns.length ? mean(ns.map((id) => order.get(id)!)) : order.get(n.id)!;
     };
-    row.sort((a, b) => key(a) - key(b));
+    // Barycentre par fam's (groupe de PG qui l'écrivent pareil), pas par PG : ils ne se séparent pas.
+    const groups = new Map<string, number[]>();
+    for (const n of row) (groups.get(n.fams) ?? groups.set(n.fams, []).get(n.fams)!).push(key(n));
+    const gkey = new Map([...groups].map(([f, ks]) => [f, mean(ks)]));
+    row.sort((a, b) => gkey.get(a.fams)! - gkey.get(b.fams)! || byFams(a, b));
     setOrder(row);
   };
   for (let pass = 0; pass < 4; pass++) {

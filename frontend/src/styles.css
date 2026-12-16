@@ -625,6 +625,15 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 .photo-grid img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; display: block; }
 .photo-grid button { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; border: 0;
   background: rgba(0, 0, 0, 0.65); color: #fff; font-size: 15px; line-height: 1; padding: 0; cursor: pointer; }
+.ft-form { display: grid; gap: 8px; margin: 12px 0; max-width: 460px; }
+.ft-form label { display: grid; gap: 2px; font-size: 13px; color: var(--mute); }
+.ft-form input { font-size: 16px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); }
+.ft-form-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+.ft-form-row > label { flex: 1 1 120px; }
+.ft-card .ft-form-row { margin-top: 8px; }
+.ft-card .linkish { border: 0; background: none; color: var(--ink); padding: 0; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.ft-card .linkish.danger { color: var(--red); }
+
 
 .wk-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .wk-titlebar h1 { margin: 0; }

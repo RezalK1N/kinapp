@@ -259,6 +259,20 @@ Vérifié : 14 tests `fams` (169 au total), `tsc`, build, captures mobile clair/
 (API simulée dans Playwright avec les vrais arbres, numéros remplacés).
 En prod le 2026-12-11 : `fams_import --apply` sur la VM avec l'export xlsx du Sheet (même résultat
 qu'en local : 2296 PG, 661 rapprochés de niki, 2 comptes trouvés deux fois laissés sans lien).
+### Rangement par fam's et modification de l'arbre (2026-12-16)
+
+Demande de Rézal. Dans une même an'ss, `famtree.ts` ne trie plus par bucque : les PG de même
+fam's restent côte à côte (groupe placé au barycentre de ses liens, sinon numéro de fam's puis bucque).
+Chaque PG de l'arbre peut le corriger : `POST /api/fams/membres` (ajouter un archi : prom's,
+fam's au format du tableau, bucque/nom), `PATCH|DELETE /api/fams/membres/<id>`. Seules les fiches
+**de son propre arbre** (`service.tree_ids`) : 404 sinon ; une fiche ajoutée ou modifiée qui ne se
+rattache pas à l'arbre est refusée (400, annulée). Fiches modifiées = `locked` (gardées par
+`fams_import`) ; `FamsMember.added_by` (migration `fams/0002`) = ajoutée dans Kinapp, seule
+suppressible par la fam's (celles du tableau : /admin). Pas de blairal modifiable. Front : bouton
+« + Ajouter un archi » et « Corriger / Retirer » dans la fiche (`MemberForm`). Pas d'historique des
+modifications ni de validation par le bureau : à voir si des abus. Vérifié : 25 tests `fams`, tsc, build ;
+pas de capture d'écran faite.
+
 Reste à faire : réimporter quand le tableau change (226 à compléter chaque année) : exporter le
 Sheet en xlsx (connecteur Drive), le copier dans `~/kinapp-donnees/` sur la VM (600), `docker cp`
 dans le conteneur `api`, essai à blanc puis `--apply`.
