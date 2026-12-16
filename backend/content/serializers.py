@@ -78,6 +78,8 @@ class AudiencesMixin:
         from .models import Audience, Level, Status
         from .rights import EVERYONE_KEY, can_moderate, rights_for
 
+        ME_KEY = "moi"  # « moi seul » : visible par l'auteur uniquement, même pour qui peut publier pour tous
+
         user = self.context["request"].user
         rights = rights_for(user)
         inst = self.instance
@@ -89,8 +91,12 @@ class AudiencesMixin:
                 needs = False
         else:
             keys = {k.strip() for k in attrs["audiences"] if k and k.strip()}
+            me_only = ME_KEY in keys
+            keys.discard(ME_KEY)
             everyone = EVERYONE_KEY in keys
             keys.discard(EVERYONE_KEY)
+            if me_only and (everyone or keys):
+                raise serializers.ValidationError({"audiences": "« Moi seul » ne se combine pas avec d'autres canaux."})
             if everyone and keys:
                 raise serializers.ValidationError({"audiences": "Tout le monde ou des canaux précis, pas les deux."})
             found = {a.key: a for a in Audience.objects.filter(key__in=keys)}
@@ -100,7 +106,10 @@ class AudiencesMixin:
             current = set(inst.audiences.values_list("key", flat=True)) if inst else set()
             was_public = inst is not None and not current and not inst.only_author
             recheck_all = inst is not None and is_author and inst.status != Status.PUBLISHED
-            if everyone:
+            if me_only:
+                attrs["only_author"] = True
+                needs = False
+            elif everyone:
                 level = rights.everyone_level()
                 if level < Level.PROPOSE and not was_public:
                     raise serializers.ValidationError({"audiences": "Tu ne peux pas publier pour tout le monde."})

@@ -287,23 +287,26 @@ export function EventForm({ initial, onDone, everyone, audiences, defaultStart, 
 type Targets = ReturnType<typeof useTargets>;
 
 const ALL = "tous";
+const ME = "moi"; // « moi seul » : visible par son auteur uniquement
 
 /** Canaux cochés (« tous » = tout le monde) ; proposés : ceux du rôle, plus ceux déjà sur la
  *  publication modifiée. `proposing` : au moins un canal coché demande une validation. */
 function useTargets(initial: { audiences?: Audience[]; only_author?: boolean } | null, audiences: Audience[], everyone: Everyone) {
   const wasPublic = !!initial && !initial.audiences?.length && !initial.only_author;
   const [targets, setTargets] = useState<string[]>(
-    initial?.audiences?.length ? initial.audiences.map((a) => a.key) : wasPublic ? [ALL] : [],
+    initial?.audiences?.length ? initial.audiences.map((a) => a.key) : wasPublic ? [ALL] : initial?.only_author && everyone ? [ME] : [],
   );
   const offered = [...audiences, ...(initial?.audiences ?? []).filter((a) => !audiences.some((b) => b.key === a.key))];
   const kept = new Set(initial?.audiences?.map((a) => a.key) ?? []);
   const allChecked = targets.includes(ALL) || (everyone === "publish" && targets.length === 0);
+  const meChecked = targets.includes(ME);
   const toggle = (key: string) =>
-    setTargets((t) => (t.includes(key) ? t.filter((k) => k !== key) : [...t.filter((k) => k !== ALL), key]));
+    setTargets((t) => (t.includes(key) ? t.filter((k) => k !== key) : [...t.filter((k) => k !== ALL && k !== ME), key]));
   const toggleAll = () => setTargets(allChecked ? [] : [ALL]);
+  const toggleMe = () => setTargets(meChecked ? [] : [ME]);
   const modeOf = (key: string) => (key === ALL ? everyone : offered.find((a) => a.key === key)?.mode);
   const proposing = targets.some((k) => !(k === ALL ? wasPublic : kept.has(k)) && modeOf(k) === "propose");
-  return { targets, setTargets, offered, toggle, toggleAll, allChecked, everyone, proposing, modeOf };
+  return { targets, setTargets, offered, toggle, toggleAll, allChecked, everyone, proposing, modeOf, meChecked, toggleMe };
 }
 
 /** Case « Publier pour ». Rien de coché : tout le monde si le rôle le permet, sinon l'auteur seul
@@ -312,6 +315,8 @@ function useTargets(initial: { audiences?: Audience[]; only_author?: boolean } |
 function AudienceBox({ aud, what }: { aud: Targets; what: "info" | "événement" }) {
   if (!aud.offered.length && !aud.everyone) return null;
   const none = aud.targets.length === 0;
+  // Qui peut publier pour d'autres a besoin d'une case explicite pour garder pour soi (sinon « rien » = tout le monde).
+  const canKeep = !!aud.everyone || aud.offered.length > 0;
   const tag = (mode?: string | null) => mode === "propose" && <span className="aud-tag">proposition</span>;
   return (
     <fieldset className="pin-box aud-box">
@@ -322,13 +327,20 @@ function AudienceBox({ aud, what }: { aud: Targets; what: "info" | "événement"
             onChange={() => (aud.everyone === "publish" && none ? undefined : aud.toggleAll())} /> Tout le monde {tag(aud.everyone)}
         </label>
       )}
+      {canKeep && (
+        <label className="check">
+          <input type="checkbox" checked={aud.meChecked} onChange={aud.toggleMe} /> Moi seul
+        </label>
+      )}
       {aud.offered.map((a) => (
         <label key={a.key} className="check">
           <input type="checkbox" checked={aud.targets.includes(a.key)} onChange={() => aud.toggle(a.key)} /> {a.label} {tag(a.mode)}
         </label>
       ))}
       <p className="muted small">
-        {aud.allChecked
+        {aud.meChecked
+          ? `${what === "info" ? "Cette info" : "Cet événement"} ne sera visible que par toi.`
+          : aud.allChecked
           ? "Visible par tous les PG."
           : none
             ? `Rien de coché : ${what === "info" ? "cette info" : "cet événement"} ne sera visible que par toi.`
