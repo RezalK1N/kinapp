@@ -60,8 +60,11 @@ def _base_url(request) -> str:
 
 def _payer(user) -> dict:
     """Ce que HelloAsso recevra pour préremplir sa page (rien d'autre)."""
+    c = conf()
     p = {"firstName": (user.first_name or "").strip(), "lastName": (user.last_name or "").strip(),
-         "email": (user.email or "").strip()}
+         "email": (user.email or "").strip(),
+         "address": (c.get("PAYER_ADDRESS") or "").strip(), "zipCode": (c.get("PAYER_ZIP_CODE") or "").strip(),
+         "city": (c.get("PAYER_CITY") or "").strip(), "country": (c.get("PAYER_COUNTRY") or "").strip()}
     return {k: v[:255] for k, v in p.items() if v}
 
 

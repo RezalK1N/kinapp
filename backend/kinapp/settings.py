@@ -300,6 +300,12 @@ HELLOASSO_RECHARGE = {
     # Le PG n'est jamais renvoyé ailleurs que chez HelloAsso.
     "REDIRECT_HOSTS": env.list("HELLOASSO_REDIRECT_HOSTS", default=["helloasso.com", "helloasso-sandbox.com"]),
     "FALLBACK_URL": env("HELLOASSO_FALLBACK_URL", default="https://hello.rezal.fr"),
+    # Adresse préremplie sur la page HelloAsso (tout le monde habite à la même adresse).
+    # Vide = rien d'envoyé. Dans le .env, pas dans le dépôt.
+    "PAYER_ADDRESS": env("HELLOASSO_PAYER_ADDRESS", default=""),
+    "PAYER_ZIP_CODE": env("HELLOASSO_PAYER_ZIP_CODE", default=""),
+    "PAYER_CITY": env("HELLOASSO_PAYER_CITY", default=""),
+    "PAYER_COUNTRY": env("HELLOASSO_PAYER_COUNTRY", default="FRA"),
 }
 
 LDAP = {

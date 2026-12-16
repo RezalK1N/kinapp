@@ -22,7 +22,10 @@ CONF = {
     "URL": "http://vm.test/kinapp/recharge.php", "SECRET": SECRET, "TIMEOUT": 5, "PUBLIC_URL": "https://kinapp.test",
     "MIN_CENTS": 100, "MAX_CENTS": 20000, "PRESETS": ["10", "20"], "MAX_PER_10_MIN": 5, "KFET_PRODUCT_IDS": ["3"],
     "REDIRECT_HOSTS": ["helloasso.com", "helloasso-sandbox.com"], "FALLBACK_URL": "https://hello.example",
+    "PAYER_ADDRESS": "1 rue du Test", "PAYER_ZIP_CODE": "00000", "PAYER_CITY": "Testville", "PAYER_COUNTRY": "FRA",
 }
+PAYER_FULL = {"firstName": "Jean", "lastName": "Dupont", "email": "j@x.fr",
+              "address": "1 rue du Test", "zipCode": "00000", "city": "Testville", "country": "FRA"}
 
 
 def vm_answer(status=200, **data):
@@ -69,7 +72,7 @@ class RechargeTests(TestCase):
         self.assertTrue(r["enabled"])
         self.assertEqual(r["me"]["id"], 10)
         self.assertEqual(r["me"]["balance"], "12.50")
-        self.assertEqual(r["payer"], {"firstName": "Jean", "lastName": "Dupont", "email": "j@x.fr"})
+        self.assertEqual(r["payer"], PAYER_FULL)
         self.assertNotIn("blairal", json.dumps(r))
 
     @override_settings(HELLOASSO_RECHARGE=CONF | {"URL": ""})
@@ -95,7 +98,7 @@ class RechargeTests(TestCase):
         self.assertEqual(sent["amount_cents"], 2050)
         self.assertEqual(sent["kfet_user_id"], 10)
         self.assertNotIn("tel", sent)  # la VM retrouve le PG par son id, plus par téléphone
-        self.assertEqual(sent["payer"], {"firstName": "Jean", "lastName": "Dupont", "email": "j@x.fr"})
+        self.assertEqual(sent["payer"], PAYER_FULL)
         self.assertEqual(sent["return_url"], f"https://kinapp.test/recharger/retour/{rid}")
         self.assertEqual(sent["back_url"], f"https://kinapp.test/recharger/annule/{rid}")
         req = RechargeRequest.objects.get(pk=rid)
