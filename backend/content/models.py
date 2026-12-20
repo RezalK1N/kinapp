@@ -11,20 +11,21 @@ class NewsQuerySet(models.QuerySet):
 
 
 class Audience(models.Model):
-    """À qui s'adresse une information (case « Publier pour » de la page Publication).
+    """Un canal de publication (case « Publier pour » de la page Publication), à la fois
+    l'audience qui voit la publication et l'endroit où on a, ou pas, le droit de publier.
 
     Deux sortes : une prom's (« 225 » : les PG dont la prom's lue contient 225) ou un
-    groupe LDAP (« team_cercle » : les membres de la boquette, groupes créés via niki).
-    Qui peut y publier : les membres d'un des groupes LDAP de `publisher_groups`, les
-    identifiants de `publisher_users` (Zidents de la boquette, remplis depuis le Kifekoi par
-    `manage.py zt_boquettes`), plus les membres du groupe lui-même si `members_can_publish`.
-    Sert aux informations comme aux événements de l'agenda.
-    Sans audience : tout le monde (droits KINAPP_INFO_PUBLISHER_ROLES / PUBLISHER_ROLES),
-    ou l'auteur seul (`only_author`) pour qui n'a pas le droit « tout le monde »."""
+    groupe LDAP (« team_cercle » : les membres de l'association, groupes créés via niki).
+    Qui peut y publier, y proposer ou y valider : les rôles de publication (`PublishRole`,
+    réglés dans /admin, voir `content/rights.py`). `publisher_users` = les Zidents de
+    l'association (Zt, Zte, Vzt), remplis depuis le Kifekoi par `manage.py zt_boquettes` :
+    ils servent au rôle « Zidents » (cible « son association »).
+    Sert aux informations comme aux événements de l'agenda. Sans canal coché : tout le
+    monde (droit sur « Tout le monde »), ou l'auteur seul (`only_author`)."""
 
     class Kind(models.TextChoices):
         PROMS = "proms", "prom's"
-        GROUP = "group", "groupe LDAP (boquette)"
+        GROUP = "group", "groupe LDAP (association)"
 
     key = models.SlugField("clé", max_length=46, unique=True)
     label = models.CharField("libellé", max_length=77)
@@ -32,34 +33,19 @@ class Audience(models.Model):
     value = models.CharField(
         "valeur", max_length=77, help_text="Numéro de prom's (225) ou nom du groupe LDAP (team_cercle)."
     )
-    publisher_groups = models.CharField(
-        "groupes LDAP qui y publient", max_length=377, blank=True,
-        help_text="Séparés par des virgules, sans tenir compte de la casse (zt_cercle, ViziO, MT, Com_int).",
-    )
     publisher_users = models.TextField(
-        "identifiants qui y publient", blank=True,
-        help_text="Logins niki séparés par des virgules (Zt, Zte, Vzt de la boquette). "
-        "Rempli par « manage.py zt_boquettes » depuis le Kifekoi, corrigeable ici.",
+        "Zidents (identifiants niki)", blank=True,
+        help_text="Logins niki séparés par des virgules (Zt, Zte, Vzt de l'association). "
+        "Rempli par « manage.py zt_boquettes » depuis le Kifekoi, corrigeable ici. "
+        "Leurs droits viennent du rôle de publication « Zidents » (cible « son association »).",
     )
-    open_to_publishers = models.BooleanField(
-        "ouverte à tous les publieurs", default=False,
-        help_text="Tout PG qui publie déjà quelque chose (comm, ZiKfet, ZiO, MT, Rézal, un Zt…) "
-        "peut publier pour elle. Cochée pour les prom's.",
-    )
-    members_can_publish = models.BooleanField(
-        "les membres du groupe y publient", default=False,
-        help_text="Groupe LDAP seulement : chaque membre de la boquette peut publier pour elle.",
-    )
-    active = models.BooleanField("proposée", default=True, help_text="Décochée : plus proposée à la publication.")
+    active = models.BooleanField("proposé", default=True, help_text="Décoché : plus proposé à la publication.")
     order = models.PositiveSmallIntegerField("ordre", default=0)
 
     class Meta:
         ordering = ["order", "label"]
-        verbose_name = "audience des informations"
-        verbose_name_plural = "audiences des informations"
-
-    def publisher_group_set(self) -> set[str]:
-        return {g.strip().lower() for g in self.publisher_groups.split(",") if g.strip()}
+        verbose_name = "canal de publication"
+        verbose_name_plural = "canaux de publication"
 
     def publisher_user_set(self) -> set[str]:
         return {u.strip().lower() for u in self.publisher_users.replace("\n", ",").split(",") if u.strip()}
@@ -68,7 +54,131 @@ class Audience(models.Model):
         return self.label
 
 
-class News(models.Model):
+def _split(text: str) -> set[str]:
+    return {x.strip().lower() for x in (text or "").replace("\n", ",").split(",") if x.strip()}
+
+
+class Level(models.IntegerChoices):
+    """Droit d'un rôle sur un canal, du plus faible au plus fort (chacun inclut les précédents)."""
+
+    NONE = 0, "aucun droit"
+    PROPOSE = 1, "proposer (soumis à validation)"
+    PUBLISH = 2, "publier"
+    REVIEW = 3, "publier, valider les propositions et modérer"
+
+
+class PublishRole(models.Model):
+    """Rôle de publication, façon Discord : des membres (groupes LDAP, identifiants, rôles
+    Kinapp, Zidents…) et, pour chaque canal, un droit (aucun, proposer, publier, valider).
+    Un PG cumule ses rôles : on garde le droit le plus fort. Dans un même rôle, un droit sur
+    un canal précis remplace les droits généraux (« Toutes les prom's : publier » puis
+    « 226 : aucun droit »). Rien n'est écrit dans niki ni dans le LDAP."""
+
+    name = models.CharField("nom", max_length=77, unique=True)
+    description = models.TextField("description", blank=True)
+    ldap_groups = models.TextField(
+        "membres : groupes LDAP", blank=True,
+        help_text="Séparés par des virgules, casse ignorée (Com_int, zt_cercle, team_rezal). Groupes gérés dans niki.",
+    )
+    users = models.TextField(
+        "membres : identifiants niki", blank=True, help_text="Logins séparés par des virgules.",
+    )
+    kinapp_roles = models.CharField(
+        "membres : rôles Kinapp", max_length=177, blank=True,
+        help_text="admin, comm, zikfet, zio, rezal (rôles tirés du LDAP à la connexion, LDAP_GROUP_ROLE_MAP).",
+    )
+    zidents = models.BooleanField(
+        "membres : tous les Zidents", default=False,
+        help_text="Tous les PG listés comme Zidents d'un canal d'association (Kifekoi).",
+    )
+    everyone = models.BooleanField("membres : tous les PG connectés", default=False)
+    can_pin = models.BooleanField("épingle les infos à l'accueil", default=False)
+    active = models.BooleanField("actif", default=True)
+    order = models.PositiveSmallIntegerField("ordre", default=0)
+
+    class Meta:
+        ordering = ["order", "name"]
+        verbose_name = "rôle de publication"
+        verbose_name_plural = "rôles de publication"
+
+    def ldap_group_set(self) -> set[str]:
+        return _split(self.ldap_groups)
+
+    def user_set(self) -> set[str]:
+        return _split(self.users)
+
+    def kinapp_role_set(self) -> set[str]:
+        return _split(self.kinapp_roles)
+
+    def __str__(self):
+        return self.name
+
+
+class RoleRight(models.Model):
+    """Un droit d'un rôle : sur quel(s) canal(aux), à quel niveau."""
+
+    class Target(models.TextChoices):
+        ALL = "all", "Tout le monde (sans canal)"
+        PROMS = "proms", "Toutes les prom's"
+        ZIDENT = "zident", "Son association (là où il est Zident)"
+        MEMBER = "member", "Ses associations (là où il est membre)"
+        AUDIENCE = "audience", "Un canal précis"
+
+    role = models.ForeignKey(PublishRole, on_delete=models.CASCADE, related_name="rights", verbose_name="rôle")
+    target = models.CharField("où", max_length=8, choices=Target.choices, default=Target.AUDIENCE)
+    audience = models.ForeignKey(
+        Audience, on_delete=models.CASCADE, null=True, blank=True, related_name="rights",
+        verbose_name="canal", help_text="Seulement pour « Un canal précis ».",
+    )
+    level = models.PositiveSmallIntegerField("droit", choices=Level.choices, default=Level.PUBLISH)
+
+    class Meta:
+        ordering = ["role", "target", "audience"]
+        verbose_name = "droit"
+        verbose_name_plural = "droits"
+        constraints = [
+            models.UniqueConstraint(fields=["role", "target", "audience"], name="roleright_unique"),
+            models.UniqueConstraint(
+                fields=["role", "target"], condition=models.Q(audience__isnull=True), name="roleright_unique_general"
+            ),
+        ]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.target == self.Target.AUDIENCE and not self.audience_id:
+            raise ValidationError({"audience": "Choisis le canal."})
+        if self.target != self.Target.AUDIENCE:
+            self.audience = None
+
+    def __str__(self):
+        where = self.audience.label if self.audience_id else self.get_target_display()
+        return f"{self.role} · {where} : {self.get_level_display()}"
+
+
+class Status(models.TextChoices):
+    """Une publication proposée (droit « proposer ») attend la validation d'un PG qui a le
+    droit « valider » sur ses canaux ; elle n'est visible que de son auteur et des valideurs."""
+
+    PUBLISHED = "published", "publiée"
+    PENDING = "pending", "en attente de validation"
+    REFUSED = "refused", "refusée"
+
+
+class ReviewFields(models.Model):
+    status = models.CharField("état", max_length=9, choices=Status.choices, default=Status.PUBLISHED, db_index=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+        verbose_name="validée ou refusée par",
+    )
+    reviewed_at = models.DateTimeField("validée ou refusée le", null=True, blank=True)
+    review_note = models.CharField("motif du refus", max_length=377, blank=True)
+
+    class Meta:
+        abstract = True
+
+
+class News(ReviewFields):
     """Une information (page Infos, anciennement « actus »).
 
     Épinglée = affichée sur l'accueil, jusqu'à `pinned_until` (7 jours au plus, voir
@@ -132,7 +242,7 @@ def _delete_news_image_file(sender, instance, **kwargs):
         instance.image.delete(save=False)
 
 
-class Event(models.Model):
+class Event(ReviewFields):
     """Un créneau de l'agenda. Assez général pour accueillir plusieurs sources :
     les événements publiés dans Kinapp (`kinapp`) et, plus tard, le planning de
     l'école importé par une synchro (`ecole`), repérés par `external_id`."""

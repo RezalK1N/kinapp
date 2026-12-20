@@ -171,3 +171,44 @@ class ApiTests(TestCase):
     def test_sans_tableau(self):
         FamsMember.objects.all().delete()
         self.assertEqual(self.c.get("/api/fams/arbre").json()["reason"], "not_imported")
+
+
+class EditTests(ApiTests):
+    def test_ajouter_un_archi(self):
+        r = self.c.post("/api/fams/membres", {"proms": 221, "fams": "46-77", "bucque": "Vieux"}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        m = FamsMember.objects.get(bucque="Vieux")
+        self.assertTrue(m.locked)
+        self.assertEqual((m.added_by, m.main, m.fams), ("pg", ["46", "77"], "46-77"))
+        self.assertIn("Vieux", {n["bucque"] for n in r.json()["tree"]["nodes"]})
+
+    def test_archi_hors_de_l_arbre_refuse(self):
+        r = self.c.post("/api/fams/membres", {"proms": 221, "fams": "99", "bucque": "Intrus"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertFalse(FamsMember.objects.filter(bucque="Intrus").exists())
+
+    def test_champs_invalides(self):
+        for body in ({"proms": 5, "fams": "46", "bucque": "x"}, {"proms": 221, "fams": "??", "bucque": "x"},
+                     {"proms": 221, "fams": "46", "bucque": ""}):
+            self.assertEqual(self.c.post("/api/fams/membres", body, format="json").status_code, 400, body)
+
+    def test_modifier_sa_fams_seulement(self):
+        r = self.c.patch(f"/api/fams/membres/{self.old.id}", {"bucque": "Vénérable"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.old.refresh_from_db()
+        self.assertEqual((self.old.bucque, self.old.locked), ("Vénérable", True))
+        self.assertEqual(self.c.patch(f"/api/fams/membres/{self.other.id}", {"bucque": "Pirate"}, format="json").status_code, 404)
+        self.other.refresh_from_db()
+        self.assertEqual(self.other.bucque, "Autre")
+
+    def test_modif_qui_sort_de_l_arbre_annulee(self):
+        r = self.c.patch(f"/api/fams/membres/{self.old.id}", {"fams": "99"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.old.refresh_from_db()
+        self.assertEqual(self.old.main, ["46", "77"])
+
+    def test_supprimer_seulement_les_ajouts(self):
+        self.assertEqual(self.c.delete(f"/api/fams/membres/{self.old.id}").status_code, 400)
+        r = self.c.post("/api/fams/membres", {"proms": 221, "fams": "46", "bucque": "Vieux"}, format="json")
+        self.assertEqual(self.c.delete(f"/api/fams/membres/{r.json()['id']}").status_code, 200)
+        self.assertFalse(FamsMember.objects.filter(bucque="Vieux").exists())

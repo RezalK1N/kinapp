@@ -125,7 +125,7 @@ input, textarea {
   font: inherit; color: var(--ink); background: var(--bg);
   border: 1px solid var(--line); border-radius: 8px; padding: 10px; width: 100%;
 }
-input[type="checkbox"] { width: auto; }
+input[type="checkbox"], input[type="radio"] { width: auto; }
 textarea { resize: vertical; }
 .dt-input { display: flex; gap: 8px; }
 .dt-input input[type="date"] { flex: 1 1 auto; min-width: 0; }
@@ -483,6 +483,66 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 .ph-actions .btn:not(.ghost) { background: #fff; color: #000; border-color: #fff; }
 .ph-ask { max-width: 520px; margin: 0 auto; }
 .ph-ask textarea { width: 100%; font: inherit; border-radius: 8px; padding: 8px; margin: 6px 0; }
+/* Dossiers de l'onglet Photos et page « Gérer » (phot'ss) */
+.ph-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ph-head .btn { text-decoration: none; }
+.ph-trail { margin: -4px 0 8px; color: var(--mute); }
+.ph-trail a { color: var(--ink); }
+.ph-folders { list-style: none; margin: 12px 0 4px; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 560px) { .ph-folders { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .ph-folders { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.ph-folder { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); text-decoration: none; }
+.ph-folder-ico { grid-row: span 2; width: 30px; height: 24px; border-radius: 3px 5px 5px 5px; background: var(--ink); opacity: 0.85; position: relative; }
+.ph-folder-ico::before { content: ""; position: absolute; left: 0; top: -4px; width: 13px; height: 6px; border-radius: 3px 3px 0 0; background: inherit; }
+.ph-folder-ico.sm { width: 18px; height: 14px; grid-row: auto; flex: none; }
+.ph-folder-ico.sm::before { width: 8px; height: 4px; top: -3px; }
+.ph-folder-title { font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.ph-proms { color: var(--slate); }
+.pm h2 { font-size: 17px; margin: 18px 0 6px; }
+.pm-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.pm-msg { flex-basis: 100%; margin: 0; }
+.pm-alert { display: block; width: 100%; text-align: left; font: inherit; color: var(--ink); cursor: pointer; border-color: var(--ink); }
+.pm-folder-list { list-style: none; margin: 6px 0; padding: 0; }
+.pm-folder-list > li { border-bottom: 1px solid var(--line); padding-top: 6px; padding-bottom: 6px; }
+.pm-folder-row { display: flex; align-items: center; gap: 10px; }
+.pm-folder-name { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+.pm-folder-edit { padding: 6px 0; }
+.pm-order { flex: 0 0 90px !important; }
+.pm-new { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.pm-new input { flex: 1 1 180px; }
+.pm-new select, .pm-editor select, .pm-folder-edit select { font: inherit; font-size: 16px; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+.pm-search { margin-bottom: 8px; }
+.pm-albums { list-style: none; margin: 0; padding: 0; }
+.pm-album { border-bottom: 1px solid var(--line); }
+.pm-album-row { display: flex; gap: 12px; align-items: center; width: 100%; padding: 10px 0; background: none; border: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.pm-thumb { flex: none; width: 56px; height: 56px; border-radius: 8px; overflow: hidden; background: var(--panel); }
+.pm-thumb.lg { width: 84px; height: 84px; }
+.pm-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pm-album-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pm-album-title { font-weight: 600; overflow-wrap: anywhere; }
+.pm-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.pm-tag { font-size: 12px; border: 1px solid var(--line); border-radius: 20px; padding: 0 8px; color: var(--mute); }
+.pm-tag.on { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+.pm-tag.warn { border-color: var(--red); color: var(--red); }
+.pm-editor { padding: 0 0 14px; }
+.pm-path { margin: 0; overflow-wrap: anywhere; }
+.pm-proms { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 6px; }
+.pm-prom { font-weight: 600; }
+.pm-other { display: inline-flex; gap: 6px; align-items: center; }
+.pm-other input { width: 72px; }
+.pm-proms p { flex-basis: 100%; margin: 2px 0 0; }
+.pm-removals-head { display: flex; justify-content: space-between; align-items: baseline; }
+.pm-removals h2 { margin-top: 0; }
+.pm-rr { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.pm-rr > li { display: flex; gap: 12px; align-items: flex-start; }
+.pm-rr-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.pm-done { margin-top: 10px; }
+.pm-grid > li { position: relative; }
+.pm-grid > li.is-hidden .ph-cell img { opacity: 0.35; filter: grayscale(1); }
+.pm-badge { position: absolute; top: 4px; left: 4px; font-size: 11px; background: rgba(0, 0, 0, 0.7); color: #fff; border-radius: 6px; padding: 1px 6px; pointer-events: none; }
+.pm-tools { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; gap: 2px; padding: 3px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.6)); }
+.pm-tools button { font: 600 12px inherit; font-family: inherit; color: #fff; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 6px; padding: 3px 7px; cursor: pointer; min-height: 28px; }
+.pm-tools button.on { background: #fff; color: #000; }
 
 /* « Publier pour » (audiences d'une info) */
 .aud-box legend { font-weight: 600; font-size: 14px; padding: 0 4px; }
@@ -565,3 +625,41 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 .photo-grid img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; display: block; }
 .photo-grid button { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; border: 0;
   background: rgba(0, 0, 0, 0.65); color: #fff; font-size: 15px; line-height: 1; padding: 0; cursor: pointer; }
+.ft-form { display: grid; gap: 8px; margin: 12px 0; max-width: 460px; }
+.ft-form label { display: grid; gap: 2px; font-size: 13px; color: var(--mute); }
+.ft-form input { font-size: 16px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); }
+.ft-form-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+.ft-form-row > label { flex: 1 1 120px; }
+.ft-card .ft-form-row { margin-top: 8px; }
+.ft-card .linkish { border: 0; background: none; color: var(--ink); padding: 0; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.ft-card .linkish.danger { color: var(--red); }
+
+
+/* Droits de publication : propositions, validation, « Mes droits » (2026-12-16) */
+.aud-tag { font-size: 11px; border: 1px solid var(--slate); color: var(--slate); border-radius: 20px; padding: 0 7px; margin-left: 4px; }
+.aud-propose { margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--soft, rgba(127,127,127,.12)); }
+.pub-notice { margin: 8px 0 0; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); font-size: 14px; }
+.pub-status { font-size: 13px; }
+.pub-status.pending { color: var(--slate); font-style: italic; }
+.pub-status.refused { color: var(--red); }
+.review-queue h2 .count { display: inline-block; min-width: 20px; text-align: center; font-size: 12px; background: var(--ink); color: var(--bg); border-radius: 10px; padding: 0 6px; margin-left: 4px; }
+.review-item { border-top: 1px solid var(--line); padding: 10px 0 4px; display: flex; flex-direction: column; gap: 6px; }
+.review-item:first-of-type { border-top: 0; }
+.review-item p, .review-item h3 { margin: 0; }
+.review-item .review-text { white-space: pre-wrap; font-size: 14px; max-height: 9em; overflow: auto; }
+.review-item .row { gap: 8px; }
+.info-mod { margin-top: 6px; align-self: flex-start; }
+.rights-h { font-size: 13px; font-weight: 600; margin: 12px 0 4px; color: var(--slate); }
+.rights-list { list-style: none; margin: 0; padding: 0; }
+.rights-list li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.rights-list li:last-child { border-bottom: 0; }
+.rights-role { font-weight: 600; }
+.rights-level { color: var(--slate); text-align: right; }
+.rights-level.lv-review, .rights-level.lv-publish { color: var(--ink); }
+.chip.strong { border-color: var(--ink); color: var(--ink); }
+.wk-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.wk-titlebar h1 { margin: 0; }
+.wk-col.adding { cursor: crosshair; }
+.wk-draft { position: absolute; left: 2px; right: 2px; border: 2px dashed var(--ink); border-radius: 6px; background: color-mix(in srgb, var(--ink) 8%, transparent); pointer-events: none; z-index: 2; }
+.wk-add { margin-top: 12px; }
+.wk-add .form.card { box-shadow: none; border: 0; padding: 0; }

@@ -124,6 +124,7 @@ export default function Recharger() {
             <p className="small">
               Le payeur, c'est toi. Préremplis sur la page HelloAsso : <strong>{payerText || "nom inconnu"}</strong>
               {cfg.payer.email ? <> · {cfg.payer.email}</> : <span className="muted"> · pas de mail connu, HelloAsso te le demandera</span>}
+              {cfg.payer.address ? <> · {[cfg.payer.address, [cfg.payer.zipCode, cfg.payer.city].filter(Boolean).join(" ")].filter(Boolean).join(", ")}</> : null}
             </p>
           </section>
 

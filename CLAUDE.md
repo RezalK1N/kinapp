@@ -66,6 +66,16 @@ chevauchements côte à côte.
 
 Cours Lise du PG ajoutés par-dessus, voir plus bas.
 
+Ajout d'événement depuis l'agenda (2026-12-16, demande de Rézal) : bouton « + Ajouter un événement »
+en haut de l'Agenda (si `can_publish`). Le mode ajout affiche samedi et dimanche, ouvre sous la grille
+`EventForm` (exporté de `Publish.tsx`, `defaultStart`, `onCancel`) ; un toucher sur la grille fixe le
+début (créneau de 30 min, repère pointillé `.wk-draft`). Visibilité = « Publier pour » du formulaire
+(tout le monde / audiences / moi seul). L'onglet Publier reste.
+Événements perso (2026-12-16, Rézal) : tout PG connecté peut ajouter un événement visible par lui
+seul (`EventPermission`, `content/permissions.py` ; le sérialiseur force `only_author` s'il n'a aucun
+droit de canal, refuse les autres canaux). Il ne touche qu'à ses événements perso ; bouton « Supprimer »
+dans le détail de l'Agenda. Les infos restent réservées aux publieurs. Pas testé en navigateur (build + tsc seulement).
+
 Couleurs (Rézal, 2026-12-06) : activités de la rez en **vert** (`--ev-rez: #17834a`),
 contrôles en **rouge** (`kind-exam` : types TEST/TEST_OH/EXAMEN, ou mot « test » dans le
 module, le titre ou la description Lise), TP bleu franc, ED violet, CM jaune orangé.
@@ -253,6 +263,20 @@ Vérifié : 14 tests `fams` (169 au total), `tsc`, build, captures mobile clair/
 (API simulée dans Playwright avec les vrais arbres, numéros remplacés).
 En prod le 2026-12-11 : `fams_import --apply` sur la VM avec l'export xlsx du Sheet (même résultat
 qu'en local : 2296 PG, 661 rapprochés de niki, 2 comptes trouvés deux fois laissés sans lien).
+### Rangement par fam's et modification de l'arbre (2026-12-16)
+
+Demande de Rézal. Dans une même an'ss, `famtree.ts` ne trie plus par bucque : les PG de même
+fam's restent côte à côte (groupe placé au barycentre de ses liens, sinon numéro de fam's puis bucque).
+Chaque PG de l'arbre peut le corriger : `POST /api/fams/membres` (ajouter un archi : prom's,
+fam's au format du tableau, bucque/nom), `PATCH|DELETE /api/fams/membres/<id>`. Seules les fiches
+**de son propre arbre** (`service.tree_ids`) : 404 sinon ; une fiche ajoutée ou modifiée qui ne se
+rattache pas à l'arbre est refusée (400, annulée). Fiches modifiées = `locked` (gardées par
+`fams_import`) ; `FamsMember.added_by` (migration `fams/0002`) = ajoutée dans Kinapp, seule
+suppressible par la fam's (celles du tableau : /admin). Pas de blairal modifiable. Front : bouton
+« + Ajouter un archi » et « Corriger / Retirer » dans la fiche (`MemberForm`). Pas d'historique des
+modifications ni de validation par le bureau : à voir si des abus. Vérifié : 25 tests `fams`, tsc, build ;
+pas de capture d'écran faite.
+
 Reste à faire : réimporter quand le tableau change (226 à compléter chaque année) : exporter le
 Sheet en xlsx (connecteur Drive), le copier dans `~/kinapp-donnees/` sur la VM (600), `docker cp`
 dans le conteneur `api`, essai à blanc puis `--apply`.
@@ -367,6 +391,16 @@ Détail, contrat, déploiement pas à pas et doublons de l'historique : `docs/re
   (l'`order_ref` dont le webhook a besoin, on la garde) : Kinapp ne la lit plus du tout.
   Rechargement affiché = conso de montant < 0 (produit 8309, avant 3222), seule source
   qui crédite. `dry_run => false` en prod, crédits HelloAsso vérifiés par Rézal.
+
+### Adresse préremplie (2026-12-16, branche `claude/project-thread-h1d9qc`)
+
+Demande de Rézal : tout le monde habite à la même adresse, donc le payeur HelloAsso reçoit
+`address`, `zipCode`, `city`, `country` (FRA) en plus du nom et du mail. Réglages `.env`
+`HELLOASSO_PAYER_ADDRESS`, `HELLOASSO_PAYER_ZIP_CODE`, `HELLOASSO_PAYER_CITY`,
+`HELLOASSO_PAYER_COUNTRY` (vide = rien envoyé ; adresse hors dépôt). `_payer` (views.py) les
+envoie, `recharge.php` (`build_payer`) les garde dans le bloc `payer`, la page Recharger les
+affiche. **Reste à faire** : régler les 3 variables dans le `.env` de la VM et redéployer
+`recharge.php` sur la VM HelloAsso (sinon l'adresse n'est pas préremplie).
 
 ## Confidentialité, mentions légales, règles d'usage (2026-12-04)
 
@@ -580,6 +614,10 @@ Reste à faire : générer les clés VAPID sur la VM, liste des rôles publiants
 
 ### Audiences « Publier pour » (2026-12-11, branche `claude/infos-audiences`)
 
+**Remplacé le 2026-12-16 par les rôles de publication** (section suivante) : les champs
+`publisher_groups`, `open_to_publishers`, `members_can_publish` et les réglages
+`KINAPP_INFO_PUBLISHER_ROLES` / `KINAPP_INFO_PINNER_ROLES` ne décident plus rien.
+
 Demande de Rézal : un entonnoir, plus le rôle est élevé, plus on diffuse large. Étape 1 faite.
 - Modèle `content.Audience` (/admin, « audiences des informations ») : `key`, `label`, `kind`
   (`proms` = prom's lue dans `Profile.effective_proms` via `directory.proms_numbers`, « Bo225 »
@@ -652,6 +690,59 @@ Reste à faire (Rézal) : compléter dans /admin les Zidents non reconnus (ou un
 `--corrections`, hors dépôt) ; trancher les sous-rôles (« Zt Muscu », « Zte Sound »…) qui ne doivent
 pas publier ; relancer la commande à chaque nouveau Kifekoi (copie dans `~/kinapp-donnees/` sur la VM).
 
+### Rôles de publication, propositions et validation (2026-12-16, branche `claude/project-thread-mtwdqt`)
+
+Demande de Rézal : gérer dans /admin qui publie dans quel canal, rôles personnalisables façon
+Discord (publier, accepter des propositions, rien) ; Com int publie et retire pour tout le monde ;
+un Zt publie pour son association et **propose** aux prom's (validé par Com int) ; « Mes droits »
+affiche les associations du PG et son rôle dans chacune.
+- Modèles (`content/models.py`, migration `content/0010`) : `Audience` = « canal de publication »
+  (garde `publisher_users` = Zidents du Kifekoi) ; `PublishRole` (membres : groupes LDAP, logins,
+  rôles Kinapp, « tous les Zidents », « tous les PG » ; `can_pin` = épingle à l'accueil) ;
+  `RoleRight` (cible : Tout le monde, Toutes les prom's, Son association = là où il est Zident,
+  Ses associations = là où il est membre, ou un canal précis ; niveau `Level` : aucun < proposer <
+  publier < valider). Un PG garde le plus fort de ses rôles ; dans un rôle, un droit sur un canal
+  précis **remplace** les droits généraux (ex. « Toutes les prom's : publier » + « 226 : aucun »).
+  Mêmes droits pour infos et événements. Rien n'est écrit dans niki/LDAP ; groupes lus en direct.
+- Calcul : `content/rights.py` (`rights_for(user)`, gardé le temps d'une requête, remis à zéro
+  par `request_started`) ; `accounts.roles.can_publish/can_post_info/can_pin_info` en dépendent.
+- Migration 0010 reprend l'existant : « Bureau et admins » (rôles Kinapp des anciens réglages :
+  tout le monde + prom's = publier, épingle), « Com int » (groupe Com_int : tout le monde + prom's
+  = valider), « Groupe <g> » pour chaque ancien groupe publieur (zt_cercle, ViziO, MT → Cercle +
+  224-226 ; team_rezal → 224-226), « Zidents » (son association = publier, prom's et tout le monde
+  = proposer), « Membres <canal> » si `members_can_publish` était coché. Retour arrière possible.
+  **Changement voulu** : un Zt ne publie plus directement pour une prom's, il propose.
+- Propositions : `News`/`Event` ont `status` (published / pending / refused), `reviewed_by`,
+  `reviewed_at`, `review_note`. Un canal coché où l'auteur n'a que « proposer » met **toute** la
+  publication en attente. En attente ou refusée = visible de l'auteur (`?mine=1`, détail) et des
+  valideurs seulement, absente du fil, de l'agenda et de `events/next`. Valideur = droit
+  « valider » sur **chacun** des canaux qui attendent (`rights.can_review`). API : `?review=1`
+  (file d'attente), `POST news|events/<id>/review {"decision": "accept"|"refuse", "note"}`.
+  Un auteur qui modifie une proposition refusée la repropose ; s'il retire le canal à valider,
+  elle est publiée. `audiences: ["tous"]` = tout le monde explicitement (proposition possible).
+- Modération : droit « valider » sur un canal de la publication = modifier/retirer celle des
+  autres (Com int retire les infos pour tous ; ne voit toujours pas celles du Cercle).
+- Notifs : info publiée seulement à l'acceptation (`push.recipients` ignore les non publiées) ;
+  « 📝 … à valider » aux valideurs (`push.schedule_review`) ; ✅/❌ à l'auteur (`schedule_decision`).
+- `/api/me` : `info_audiences` avec `mode` (publish/propose), `everyone_mode`, `can_review`,
+  `publish_roles`, `associations` ([{label, role: Zident|Membre, level}]), `channel_rights`,
+  `other_groups` (groupes LDAP sans canal : Com_int…).
+- /admin « Infos et agenda » : Rôles de publication (droits en ligne, colonne résumé, bouton
+  « Vérifier les droits d'un PG » = `/admin/content/publishrole/verifier/?login=`), Canaux (droits
+  précis des rôles en ligne). Le rôle Kinapp `rezal` reçoit le groupe Django « Droits de
+  publication » (`roles.ADMIN_GROUPS`, désormais une liste, specs « appli » ou « appli.modèle ») :
+  team_rezal peut donc modifier tous les rôles, y compris se donner le Cercle (même porte qu'avant).
+- Front : `Publish.tsx` (cases « proposition », bouton « Proposer », bloc « À valider » en tête
+  `#a-valider` avec Accepter / Refuser + motif, état dans Mes publications), `Profile.tsx`
+  (`MyRights` : rôles, associations, où je peux publier), `InfoCard` (« Retirer » pour un valideur
+  sur l'info d'un autre, page Infos). Styles en fin de `styles.css`.
+Vérifié : 185 tests (13 nouveaux dans `ProposalTests`), migration aller/retour sur SQLite avec des
+anciens champs remplis, `tsc`, build, captures mobile (API réelle, groupes LDAP simulés) et /admin.
+Reste à faire : `migrate` en prod (à la mise à jour) puis relire les rôles dans /admin avec Rézal ;
+le rôle exact dans l'association (Trez, Vzt…) n'est pas stocké (seulement Zident / Membre :
+`zt_boquettes` ne garde que les logins des Zt) ; notifications des propositions pas testées en
+vrai (push headless impossible).
+
 ## Fam's libre dans le profil (2026-12-05)
 
 Le champ Fam's du Profil accepte tout texte imprimable de 20 caractères max (« XLVI-77 »,
@@ -696,6 +787,33 @@ test : 365 photos, ~180 Ko par photo, ~0,5 s par photo). Droits /admin : rôle `
 (toutes les permissions de l'app photos), ajouté ou retiré à chaque connexion
 (`accounts/backends.sync_admin_groups`, `roles.ADMIN_GROUPS`). Reste à faire : choix des albums par Rézal,
 bureau : relire le volet droit à l'image.
+
+### Les phot'ss gèrent l'onglet (2026-12-16, branche `claude/project-thread-ufgi40`)
+
+Demande de Rézal : phot'ss modifie l'onglet, fait des dossiers et choisit quelle prom's voit quoi.
+Détail dans `docs/photos.md` (« Gestion par les phot'ss »).
+- Qui : groupe LDAP `phot_ss` (`PHOTOS_MANAGER_GROUPS`, lu en direct via `content.audiences.user_groups`,
+  pas de reconnexion), plus rôles admin/rezal et superutilisateurs (`photos/access.can_manage`).
+- `photos.Folder` (titre, `parent`, `order`) : dossiers **Kinapp** pour ranger les albums, rien sur le
+  NAS. `Album.folder`, `Album.proms` (« 225,224 », vide = tout le monde, futures prom's comprises),
+  `RemovalRequest.handled_by` (migration `photos/0003`). Albums toujours = dossiers du NAS.
+- Visibilité (`access.album_visible`) : publié + prom's du profil (`audiences.user_proms`) dans la
+  liste ; appliquée à la liste, l'album, les images, l'original et le retrait (404). Dossier montré
+  s'il contient un album visible (compté dans chaque parent). Les gestionnaires voient tout,
+  y compris les photos masquées et les albums non publiés.
+- API `photos/gestion…` (`photos/manage.py`) : vue d'ensemble, dossiers (POST/PATCH/DELETE : le
+  contenu remonte d'un cran, pas de dossier dans lui-même), album (PATCH titre/date/dossier/publié/
+  prom's/couverture ; publier demande une actualisation), photos de l'album par 120, photo (masquer ;
+  remettre = refus du retrait en cours), retraits (sans le nom du demandeur), actualiser.
+  `/api/photos/albums` renvoie aussi `folders` et `can_manage` (et `proms` des albums aux gestionnaires).
+- Front : `Photos.tsx` (dossiers en tuiles, fil d'Ariane, route `/photos/dossier/:fid`, bouton
+  « Gérer »), `PhotosManage.tsx` (`/photos/gestion`, `/photos/gestion/:id`), styles `.ph-folder*`, `.pm-*`.
+- Repris au passage : le verrou « une seule passe d'indexation à la fois » (469f122, resté sur la
+  branche heg5n4, jamais fusionné).
+Vérifié : 7 tests `GestionTests` (181 au total), `tsc`, build, captures iPhone (données fictives).
+Reste à faire : `migrate` en prod ; vérifier que les bonnes personnes sont dans `phot_ss` (anciens
+membres ?) ; régler la visibilité des albums cachés le 2026-12-06 (avant septembre) au lieu de tout cacher.
+Plus tard si demandé : envoyer des photos depuis Kinapp (il faudrait un compte NAS en écriture).
 
 ## Onglet Drive (étude, 2026-12-16, rien de codé)
 
@@ -842,3 +960,20 @@ remis à jour depuis : `Com_int` existe maintenant et le filtre gadz/conscrits e
 - Les admins LDAP ont `is_staff` sans permission Django : droits donnés à la main, sauf
   « Gestion des photos » (rôle `rezal`, ajouté à la connexion).
 - Pas encore codés : rôle photos (originaux réservés ?), rôles de débucquage.
+
+## Services : liens externes (2026-12-16)
+
+`frontend/src/pages/Services.tsx` : `EXTERNAL_PAGES` = tuiles qui ouvrent un site dans un nouvel
+onglet (Promoam, Imprimante = zachine, Plex, Drive = drive.rezal.fr, Wifi = niki.rezal.fr), placées
+après les pages internes. Un lien de l'admin avec la même adresse est masqué (pas de doublon).
+Icônes `school` et `printer` ajoutées dans `Icon.tsx`. Reste à faire : l'onglet Drive intégré
+(thread à part), le reste du message de Rézal du 2026-12-16 (arbre, rôles de publication, agenda, photos).
+
+### « Moi seul » dans Publier pour (2026-12-16, suite de la #38)
+
+Constat de Rézal : un PG qui peut publier pour tout le monde (admin, Com int) ne pouvait pas faire un
+événement perso, car rien de coché = tout le monde. Case **« Moi seul »** (`AudienceBox`, clé `moi`) ajoutée
+pour qui a un droit de publier ailleurs : `audiences: ["moi"]` met `only_author` sans validation ni notif,
+refusée combinée à d'autres canaux (`content/serializers.py`). Un PG sans aucun droit n'a pas la case
+(rien de coché = déjà lui seul). Test `test_publisher_can_keep_event_for_self_only`.
+

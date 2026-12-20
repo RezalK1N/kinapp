@@ -1,26 +1,63 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, type PhotoAlbumPage, type PhotoAlbums, type PhotoItem } from "../api";
+import { api, type PhotoAlbumPage, type PhotoAlbums, type PhotoFolder, type PhotoItem } from "../api";
 import { useApi } from "../hooks";
 
-const fmtDate = (d: string | null) =>
+export const fmtDate = (d: string | null) =>
   d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
 
-/** Liste des albums publiés. */
+/** Albums publiés que le PG peut voir, rangés dans les dossiers des phot'ss.
+ * `/photos` = racine, `/photos/dossier/:fid` = un dossier. */
 export default function Photos() {
+  const { fid } = useParams();
+  const folderId = fid ? Number(fid) : null;
   const { data, error } = useApi<PhotoAlbums>("photos/albums");
+  const folders = data?.folders ?? [];
+  const here = folders.find((f) => f.id === folderId) ?? null;
+  const trail: PhotoFolder[] = [];
+  for (let f = here; f && !trail.includes(f); f = folders.find((x) => x.id === f!.parent) ?? null) trail.unshift(f);
+  const subs = folders.filter((f) => f.parent === folderId);
+  const albums = (data?.albums ?? []).filter((a) => (folderId === null ? a.folder === null || !folders.some((f) => f.id === a.folder) : a.folder === folderId));
+  const lost = data && folderId !== null && !here;
   return (
     <div className="page">
-      <h1>Photos</h1>
-      <p className="muted small">Les albums des phot'ss, réservés aux PG connectés. Ne les republie pas ailleurs sans l'accord des personnes.</p>
+      <div className="ph-head">
+        <h1>{here ? here.title : "Photos"}</h1>
+        {data?.can_manage && <Link to="/photos/gestion" className="btn ghost sm">Gérer</Link>}
+      </div>
+      {folderId !== null && (
+        <nav className="ph-trail small" aria-label="Dossiers">
+          <Link to="/photos">Photos</Link>
+          {trail.slice(0, -1).map((f) => (
+            <span key={f.id}> › <Link to={`/photos/dossier/${f.id}`}>{f.title}</Link></span>
+          ))}
+        </nav>
+      )}
+      {folderId === null && (
+        <p className="muted small">Les albums des phot'ss, réservés aux PG connectés. Ne les republie pas ailleurs sans l'accord des personnes.</p>
+      )}
       {error && <p className="error">{error}</p>}
       {data && !data.available && <p className="cv-note small">L'onglet Photos n'est pas encore branché.</p>}
-      {data && data.available && data.albums.length === 0 && (
+      {lost && <p className="cv-note small">Ce dossier n'existe plus ou ne contient rien pour toi. <Link to="/photos">Retour aux photos</Link></p>}
+      {data && data.available && !lost && subs.length === 0 && albums.length === 0 && (
         <p className="cv-note small">Aucun album publié pour l'instant.</p>
       )}
-      {data && data.albums.length > 0 && (
+      {subs.length > 0 && (
+        <ul className="ph-folders">
+          {subs.map((f) => (
+            <li key={f.id}>
+              <Link to={`/photos/dossier/${f.id}`} className="ph-folder">
+                <span className="ph-folder-ico" aria-hidden="true" />
+                <span className="ph-folder-title">{f.title}</span>
+                <span className="muted small">{f.albums} album{f.albums > 1 ? "s" : ""}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {albums.length > 0 && (
         <ul className="ph-albums">
-          {data.albums.map((a) => (
+          {albums.map((a) => (
             <li key={a.id}>
               <Link to={`/photos/${a.id}`} className="ph-album">
                 <div className="ph-cover">{a.cover && <img src={a.cover} alt="" loading="lazy" />}</div>
@@ -28,6 +65,7 @@ export default function Photos() {
                 <div className="muted small">
                   {[fmtDate(a.date), `${a.count} photo${a.count > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}
                 </div>
+                {a.proms && a.proms.length > 0 && <div className="ph-proms small">Visible par {a.proms.join(", ")}</div>}
               </Link>
             </li>
           ))}
@@ -41,6 +79,7 @@ export default function Photos() {
 export function PhotoAlbum() {
   const { id } = useParams();
   const [title, setTitle] = useState("");
+  const [folder, setFolder] = useState<number | null>(null);
   const [total, setTotal] = useState<number | null>(null);
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
   const [next, setNext] = useState<number | null>(0);
@@ -56,6 +95,7 @@ export function PhotoAlbum() {
     api<PhotoAlbumPage>(`photos/albums/${id}?offset=${next}`)
       .then((d) => {
         setTitle(d.album.title);
+        setFolder(d.album.folder);
         setTotal(d.total);
         setPhotos((p) => [...p, ...d.photos.filter((x) => !p.some((y) => y.id === x.id))]);
         setNext(d.next);
@@ -84,7 +124,7 @@ export function PhotoAlbum() {
 
   return (
     <div className="page">
-      <Link to="/photos" className="muted small ph-back">← Albums</Link>
+      <Link to={folder ? `/photos/dossier/${folder}` : "/photos"} className="muted small ph-back">← Albums</Link>
       <h1>{title || "Album"}</h1>
       {total !== null && <p className="muted small">{total} photo{total > 1 ? "s" : ""}</p>}
       {error && <p className="error">{error}</p>}
@@ -185,7 +225,7 @@ function Viewer({ photos, index, originals, onIndex, onClose, onRemoved }: {
       <div className="ph-actions">
         {asking ? (
           <div className="ph-ask">
-            <p className="small">La photo sera masquée tout de suite pour tout le monde, puis vérifiée par un admin. Le motif est facultatif.</p>
+            <p className="small">La photo sera masquée tout de suite pour tout le monde, puis vérifiée par les phot'ss. Le motif est facultatif.</p>
             <textarea value={reason} maxLength={500} rows={2} placeholder="Motif (facultatif)" onChange={(e) => setReason(e.target.value)} />
             {err && <p className="error small">{err}</p>}
             <div className="ph-row">

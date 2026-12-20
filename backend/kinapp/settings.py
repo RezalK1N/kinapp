@@ -262,6 +262,10 @@ PHOTOS = {
     # Nombre max de nouvelles photos traitées par passe horaire (0 = sans limite). La
     # première passe d'un gros album se lance plutôt à la main, la nuit (docs/photos.md).
     "MAX_PER_RUN": env.int("PHOTOS_MAX_PER_RUN", default=1500),
+    # Groupes LDAP qui gèrent l'onglet depuis Kinapp (page Photos → Gérer) : dossiers,
+    # publication, prom's qui voient chaque album, photos masquées, demandes de retrait.
+    # Lus en direct dans le LDAP (pas besoin de se reconnecter). Les admins Kinapp aussi.
+    "MANAGER_GROUPS": [g.lower() for g in env.list("PHOTOS_MANAGER_GROUPS", default=["phot_ss"])],
 }
 
 # --- EDT de l'école : flux iCal public de Lise (ENSAM), lu en GET -----------------
@@ -300,6 +304,12 @@ HELLOASSO_RECHARGE = {
     # Le PG n'est jamais renvoyé ailleurs que chez HelloAsso.
     "REDIRECT_HOSTS": env.list("HELLOASSO_REDIRECT_HOSTS", default=["helloasso.com", "helloasso-sandbox.com"]),
     "FALLBACK_URL": env("HELLOASSO_FALLBACK_URL", default="https://hello.rezal.fr"),
+    # Adresse préremplie sur la page HelloAsso (tout le monde habite à la même adresse).
+    # Vide = rien d'envoyé. Dans le .env, pas dans le dépôt.
+    "PAYER_ADDRESS": env("HELLOASSO_PAYER_ADDRESS", default=""),
+    "PAYER_ZIP_CODE": env("HELLOASSO_PAYER_ZIP_CODE", default=""),
+    "PAYER_CITY": env("HELLOASSO_PAYER_CITY", default=""),
+    "PAYER_COUNTRY": env("HELLOASSO_PAYER_COUNTRY", default="FRA"),
 }
 
 LDAP = {

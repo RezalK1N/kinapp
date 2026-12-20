@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { api, type NotifLevel } from "../api";
+import { api, type NotifLevel, type RightLevel } from "../api";
 import { useAuth, useMe } from "../auth";
 import { useApi } from "../hooks";
 import {
@@ -48,11 +48,7 @@ export default function Profile() {
         <div><dt>Identifiant niki</dt><dd>{me.username}</dd></div>
       </dl>
 
-      <section className="card">
-        <h2 className="h-small">Mes droits</h2>
-        <div>{me.role_labels.map((r) => <span key={r} className="chip">{r}</span>)}</div>
-        <p className="muted small">Tes droits viennent du LDAP, ils ne se modifient pas ici.</p>
-      </section>
+      <MyRights />
 
       <NotifSettings />
 
@@ -343,6 +339,55 @@ function NotifSettings() {
       </div>
       {device}
       {msg && <p className="muted small">{msg}</p>}
+    </section>
+  );
+}
+
+
+const LEVEL_LABEL: Record<RightLevel, string> = {
+  propose: "proposer (validé par Com int)",
+  publish: "publier",
+  review: "publier et valider",
+};
+
+/** « Mes droits » : rôles Kinapp, associations (rôle dans chacune), où je peux publier. */
+function MyRights() {
+  const me = useMe();
+  const assoc = me.associations ?? [];
+  const rights = me.channel_rights ?? [];
+  return (
+    <section className="card rights">
+      <h2 className="h-small">Mes droits</h2>
+      <div>
+        {me.role_labels.map((r) => <span key={r} className="chip">{r}</span>)}
+        {(me.publish_roles ?? []).map((r) => <span key={`p-${r}`} className="chip strong">{r}</span>)}
+      </div>
+      <h3 className="rights-h">Mes associations</h3>
+      {assoc.length ? (
+        <ul className="rights-list">
+          {assoc.map((a) => (
+            <li key={a.key}>
+              <span>{a.label}</span>
+              <span className={`rights-role${a.role === "Membre" ? " muted" : ""}`}>{a.role}</span>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="muted small">Aucune association trouvée dans le LDAP.</p>}
+      {(me.other_groups ?? []).length > 0 && (
+        <p className="small">Autres groupes : {me.other_groups.map((g) => <span key={g} className="chip">{g}</span>)}</p>
+      )}
+      <h3 className="rights-h">Où je peux publier</h3>
+      {rights.length ? (
+        <ul className="rights-list">
+          {rights.map((r) => (
+            <li key={r.key}><span>{r.label}</span><span className={`rights-level lv-${r.level}`}>{LEVEL_LABEL[r.level]}</span></li>
+          ))}
+        </ul>
+      ) : <p className="muted small">Nulle part pour l'instant.</p>}
+      <p className="muted small">
+        Associations et rôles viennent du LDAP (groupes gérés dans niki) ; les droits de publication se règlent
+        dans l'administration de Kinapp. Rien ne se modifie ici : demande au Rézal ou à ton Zident.
+      </p>
     </section>
   );
 }

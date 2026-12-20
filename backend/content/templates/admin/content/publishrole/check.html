@@ -1,0 +1,27 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Accueil</a> ›
+  <a href="{% url 'admin:content_publishrole_changelist' %}">Rôles de publication</a> › Droits d'un PG
+</div>
+{% endblock %}
+{% block content %}
+<form method="get" style="margin-bottom:1.5em">
+  <label for="login">Identifiant niki :</label>
+  <input id="login" name="login" value="{{ login }}" autofocus>
+  <input type="submit" value="Voir ses droits">
+</form>
+{% if error %}<p class="errornote">{{ error }}</p>{% endif %}
+{% if found %}
+  <h2>{{ found.get_full_name|default:found.username }} ({{ found.username }})</h2>
+  <p><strong>Rôles de publication :</strong>
+    {% for r in roles %}<a href="{% url 'admin:content_publishrole_change' r.pk %}">{{ r.name }}</a>{% if not forloop.last %}, {% endif %}{% empty %}aucun{% endfor %}
+    {% if can_pin %} · épingle à l'accueil{% endif %}
+  </p>
+  <table>
+    <thead><tr><th>Canal</th><th>Droit</th></tr></thead>
+    <tbody>{% for label, level in rows %}<tr><td>{{ label }}</td><td>{{ level }}</td></tr>{% endfor %}</tbody>
+  </table>
+  <p style="margin-top:1em"><strong>Groupes LDAP :</strong> {{ groups|join:", "|default:"aucun" }}</p>
+{% endif %}
+{% endblock %}

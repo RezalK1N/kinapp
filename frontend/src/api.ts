@@ -18,8 +18,18 @@ export type Me = {
   can_post_info: boolean;
   /** Publier une information pour tout le monde (sans audience). */
   can_post_info_everyone: boolean;
-  /** Audiences cochables dans « Publier pour » (prom's, boquettes). */
+  /** Canaux cochables dans « Publier pour » ; mode « propose » = soumis à validation. */
   info_audiences: Audience[];
+  /** Droit sur « Tout le monde » : publier, proposer, ou rien. */
+  everyone_mode: "publish" | "propose" | null;
+  /** Valide les propositions d'au moins un canal (Com int). */
+  can_review: boolean;
+  /** « Mes droits » : rôles de publication (/admin), associations, droits par canal. */
+  publish_roles: string[];
+  associations: { key: string; label: string; role: string; level: RightLevel | null }[];
+  channel_rights: { key: string; label: string; level: RightLevel }[];
+  /** Groupes LDAP qui ne sont pas des canaux (Com_int, zt_cercle…). */
+  other_groups: string[];
   /** Épingler une information à l'accueil. */
   can_pin_info: boolean;
   /** Notifications reçues : toutes, seulement les épinglées, aucune. */
@@ -62,14 +72,31 @@ export type Author = {
   line: string;
 } | null;
 
-/** À qui s'adresse une information : une prom's (« 225 ») ou une boquette (« cercle »). */
-export type Audience = { key: string; label: string };
+/** À qui s'adresse une information : une prom's (« 225 ») ou une boquette (« cercle »).
+ *  `mode` (dans /api/me seulement) : « propose » = la publication attendra une validation. */
+export type Audience = { key: string; label: string; mode?: "publish" | "propose" };
+
+export type RightLevel = "propose" | "publish" | "review";
+
+/** État d'une publication : une proposition attend la validation (Com int…). */
+export type PubStatus = "published" | "pending" | "refused";
+
+/** Champs communs aux infos et événements publiés dans Kinapp (validation). */
+export type Reviewable = {
+  status?: PubStatus;
+  /** Motif d'un refus (seulement si refusée). */
+  review_note?: string;
+  /** Canaux qui attendent une validation (« Prom's 225 », « Tout le monde »). */
+  pending_for?: string[];
+  /** Je peux accepter ou refuser cette proposition. */
+  can_review?: boolean;
+};
 
 /** Une photo d'une info, déjà compressée (WebP) par le serveur. */
 export type NewsPhoto = { id: number; url: string; width: number; height: number };
 
 /** Une information (page Infos). `title` = objet, `body` = message. */
-export type News = {
+export type News = Reviewable & {
   id: number;
   title: string;
   body: string;
@@ -89,7 +116,7 @@ export type News = {
   only_author: boolean;
 };
 
-export type EventItem = {
+export type EventItem = Reviewable & {
   /** Nombre pour un événement Kinapp, « lise-… » pour un cours de l'école. */
   id: number | string;
   /** « kinapp » (publié ici) ou « ecole » (cours lu sur Lise). */
@@ -310,18 +337,48 @@ export type RechargeConfig = {
   presets: string[];
   fallback_url: string;
   me: (RechargeAccount & { balance: string }) | null;
-  payer: { firstName?: string; lastName?: string; email?: string };
+  payer: { firstName?: string; lastName?: string; email?: string; address?: string; zipCode?: string; city?: string; country?: string };
   recent: RechargeItem[];
 };
 
-export type PhotoAlbum = { id: number; title: string; date: string | null; count: number; cover: string | null };
-export type PhotoAlbums = { available: boolean; albums: PhotoAlbum[]; originals: boolean };
+export type PhotoAlbum = {
+  id: number; title: string; date: string | null; count: number; cover: string | null;
+  /** Dossier Kinapp où l'album est rangé (null = à la racine). */
+  folder: number | null;
+  /** Prom's qui le voient (gestionnaires seulement ; vide = tout le monde). */
+  proms?: string[];
+};
+/** Dossier montré à ce PG (il contient au moins un album qu'il peut voir). */
+export type PhotoFolder = { id: number; title: string; parent: number | null; albums: number };
+export type PhotoAlbums = {
+  available: boolean; albums: PhotoAlbum[]; folders: PhotoFolder[]; originals: boolean;
+  /** Phot'ss ou admin : bouton « Gérer ». */
+  can_manage: boolean;
+};
 export type PhotoItem = { id: number; w: number; h: number; name: string; taken_at: string | null; thumb: string; large: string };
 export type PhotoAlbumPage = {
-  album: { id: number; title: string; date: string | null };
+  album: { id: number; title: string; date: string | null; folder: number | null };
   total: number;
   photos: PhotoItem[];
   next: number | null;
+};
+
+/** Gestion de l'onglet Photos (phot'ss, admins) : `GET /api/photos/gestion`. */
+export type ManageFolder = { id: number; title: string; parent: number | null; order: number };
+export type ManageAlbum = {
+  id: number; title: string; path: string; date: string | null; visible: boolean; folder: number | null;
+  proms: string[]; count: number; total: number | null; hidden: number; missing: boolean; error: string;
+  cover: string | null; cover_id: number | null;
+};
+export type PhotosOverview = {
+  folders: ManageFolder[]; albums: ManageAlbum[]; removals: number; last_run: string | null;
+  refresh_requested: boolean; nas: boolean; proms_choices: string[];
+};
+export type ManagePhoto = PhotoItem & { hidden: boolean; removal: boolean };
+export type ManageAlbumPage = { album: ManageAlbum; total: number; photos: ManagePhoto[]; next: number | null; waiting: number };
+export type RemovalItem = {
+  id: number; photo: number; thumb: string | null; album: string; album_id: number; reason: string;
+  status: "pending" | "accepted" | "refused"; created_at: string; handled_at: string | null;
 };
 
 /** Arbre de la fam's du PG connecté (`GET /api/fams/arbre`). */
@@ -337,6 +394,8 @@ export type FamsNode = {
   me: boolean;
   /** Ne fait que microter la fam's (pas de la fam's) : dessiné petit et transparent. */
   micro: boolean;
+  /** Ajouté dans Kinapp (archi) : peut être retiré par la fam's. */
+  added?: boolean;
 };
 export type FamsEdge = { from: number; to: number; micro: boolean };
 export type FamsTree = {

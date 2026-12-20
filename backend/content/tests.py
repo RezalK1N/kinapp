@@ -50,9 +50,14 @@ class NewsPermissionTests(TestCase):
         self.assertEqual([n["title"] for n in pinned], ["vieille épinglée"])
 
 
-@override_settings(KINAPP_INFOS={"PUBLISHER_ROLES": {"admin", "zio", "zikfet", "comm"},
-                                 "PINNER_ROLES": {"admin", "comm"}, "PIN_MAX_DAYS": 7})
 class InfoPinTests(TestCase):
+    def setUp(self):
+        from .models import PublishRole
+
+        # Épinglage réservé à admin et comm (zikfet publie sans épingler).
+        PublishRole.objects.filter(name="Bureau et admins").update(can_pin=False)
+        PublishRole.objects.create(name="Épinglage", kinapp_roles="admin, comm", can_pin=True)
+
     def test_pin_defaults_to_max_days_and_can_renew(self):
         c = client_for("comm")
         r = c.post("/api/news", {"title": "Coupure d'eau", "body": "mardi", "pinned": True}, format="json")
@@ -132,6 +137,31 @@ class EventTests(TestCase):
         c = client_for("pg")
         self.assertEqual([e["title"] for e in c.get("/api/events?source=ecole").json()], ["Cours de méca"])
 
+    def test_resident_can_add_private_event_only(self):
+        start = (timezone.now() + timedelta(days=1)).isoformat()
+        pg, other = client_for("pg"), client_for("admin")
+        r = pg.post("/api/events", {"title": "Rdv perso", "start": start}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertTrue(r.json()["only_author"])
+        self.assertEqual(r.json()["status"], "published")
+        eid = r.json()["id"]
+        self.assertEqual([e["title"] for e in pg.get("/api/events").json()], ["Rdv perso"])
+        self.assertEqual(other.get("/api/events").json(), [])
+        self.assertEqual(pg.post("/api/events", {"title": "x", "start": start, "audiences": ["tous"]}, format="json").status_code, 400)
+        self.assertEqual(pg.delete(f"/api/events/{eid}").status_code, 204)
+        pub = Event.objects.create(title="Public", start=timezone.now() + timedelta(days=1), author=sync_user(MOCK_USERS["pg"]))
+        self.assertEqual(pg.patch(f"/api/events/{pub.id}", {"title": "y"}, format="json").status_code, 403)
+
+    def test_publisher_can_keep_event_for_self_only(self):
+        start = (timezone.now() + timedelta(days=1)).isoformat()
+        admin, pg = client_for("admin"), client_for("pg")
+        r = admin.post("/api/events", {"title": "Perso admin", "start": start, "audiences": ["moi"]}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertTrue(r.json()["only_author"])
+        self.assertEqual(pg.get("/api/events").json(), [])
+        r = admin.post("/api/events", {"title": "x", "start": start, "audiences": ["moi", "tous"]}, format="json")
+        self.assertEqual(r.status_code, 400)
+
     def test_imported_events_are_read_only(self):
         ev = Event.objects.create(title="Cours", start=timezone.now() + timedelta(days=1), source="ecole", external_id="c-2")
         c = client_for("admin")
@@ -140,14 +170,14 @@ class EventTests(TestCase):
         self.assertEqual(c.delete(f"/api/events/{ev.id}").status_code, 403)
 
 
-# --- Audiences (« Publier pour » : prom's 225, 226, Cercle) -------------------------
+# --- Audiences (« Publier pour » : prom's 224, 225, 226, Cercle) ------------------
 
 from unittest import mock  # noqa: E402
 
-from .models import Audience  # noqa: E402
+from .models import Audience, Level, PublishRole, RoleRight  # noqa: E402
 
-# Groupes LDAP simulés : pg est à Com_int, zikfet au Cercle.
-GROUPS = {"com_int": {"pg"}, "team_cercle": {"zikfet"}, "zt_cercle": set()}
+# Groupes LDAP simulés : pg est ZiO (zt_cercle), zikfet est au Cercle.
+GROUPS = {"zt_cercle": {"pg"}, "team_cercle": {"zikfet"}, "com_int": set()}
 
 
 def set_proms(username, proms):
@@ -159,29 +189,37 @@ def set_proms(username, proms):
 
 @mock.patch("content.audiences.ldap_groups", return_value=GROUPS)
 class AudienceTests(TestCase):
-    def test_start_audiences_exist(self, _):
+    def test_start_audiences_and_roles_exist(self, _):
         self.assertEqual(
             list(Audience.objects.values_list("key", "kind", "value")),
             [("224", "proms", "224"), ("225", "proms", "225"), ("226", "proms", "226"),
              ("cercle", "group", "team_cercle")],
         )
-        self.assertEqual(set(Audience.objects.filter(open_to_publishers=True).values_list("key", flat=True)),
-                         {"224", "225", "226"})
+        self.assertEqual(
+            set(PublishRole.objects.values_list("name", flat=True)),
+            {"Bureau et admins", "Com int", "Zidents", "Groupe zt_cercle", "Groupe ViziO", "Groupe MT",
+             "Groupe team_rezal"},
+        )
+        comint = PublishRole.objects.get(name="Com int")
+        self.assertEqual({(r.target, r.level) for r in comint.rights.all()},
+                         {("all", Level.REVIEW), ("proms", Level.REVIEW), ("audience", Level.PUBLISH)})
 
     def test_rezal_publishes_for_proms_only(self, _):
-        self.assertEqual(
-            {a.key for a in Audience.objects.all() if "team_rezal" in a.publisher_group_set()}, {"224", "225", "226"}
-        )
+        role = PublishRole.objects.get(name="Groupe team_rezal")
+        self.assertEqual({r.audience.key for r in role.rights.all()}, {"224", "225", "226"})
 
     def test_me_lists_allowed_audiences(self, _):
         me = client_for("pg").get("/api/me").json()
-        self.assertEqual([a["key"] for a in me["info_audiences"]], ["224", "225", "226", "cercle"])
+        self.assertEqual([(a["key"], a["mode"]) for a in me["info_audiences"]],
+                         [("224", "publish"), ("225", "publish"), ("226", "publish"), ("cercle", "publish")])
         self.assertTrue(me["can_post_info"])
         self.assertFalse(me["can_post_info_everyone"])
-        # zikfet publie pour tout le monde : les prom's lui sont ouvertes, pas le Cercle.
+        self.assertIsNone(me["everyone_mode"])
+        # zikfet (bureau) publie pour tout le monde et les prom's, pas pour le Cercle.
         me = client_for("zikfet").get("/api/me").json()
         self.assertEqual([a["key"] for a in me["info_audiences"]], ["224", "225", "226"])
         self.assertTrue(me["can_post_info_everyone"])
+        self.assertEqual(me["everyone_mode"], "publish")
 
     def test_audience_publisher_without_choice_is_private(self, _):
         c = client_for("pg")
@@ -193,13 +231,15 @@ class AudienceTests(TestCase):
         r = c.post("/api/news", {"title": "Bi-prom's", "audiences": ["225", "226"]}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual([a["key"] for a in r.json()["audiences"]], ["225", "226"])
+        self.assertEqual(r.json()["status"], "published")
 
     def test_others_cannot_target(self, _):
-        # zikfet cible une prom's (ouverte à tous les publieurs) mais pas le Cercle.
         c = client_for("zikfet")
         self.assertEqual(c.post("/api/news", {"title": "x", "audiences": ["225"]}, format="json").status_code, 201)
         self.assertEqual(c.post("/api/news", {"title": "x", "audiences": ["cercle"]}, format="json").status_code, 400)
         self.assertEqual(client_for("pg").post("/api/news", {"title": "x", "audiences": ["nope"]}, format="json").status_code, 400)
+        r = c.post("/api/news", {"title": "x", "audiences": ["tous", "225"]}, format="json")
+        self.assertEqual(r.status_code, 400)
 
     def test_resident_without_rights_is_refused(self, _):
         with mock.patch("content.audiences.ldap_groups", return_value={}):
@@ -224,14 +264,11 @@ class AudienceTests(TestCase):
         self.assertEqual([n["title"] for n in client_for("zikfet").get("/api/news").json()], ["Cercle"])
         self.assertEqual(client_for("comm").get("/api/news").json(), [])
 
-    def test_members_can_publish_to_their_group(self, _):
-        a = Audience.objects.get(key="cercle")
-        a.publisher_groups = ""
-        a.save()
+    def test_members_role_publishes_to_their_group(self, _):
         c = client_for("zikfet")
         self.assertEqual(c.post("/api/news", {"title": "x", "audiences": ["cercle"]}, format="json").status_code, 400)
-        a.members_can_publish = True
-        a.save()
+        role = PublishRole.objects.create(name="Membres", ldap_groups="team_cercle")
+        RoleRight.objects.create(role=role, target="member", level=Level.PUBLISH)
         self.assertEqual(c.post("/api/news", {"title": "x", "audiences": ["cercle"]}, format="json").status_code, 201)
 
     def test_multipart_blank_means_everyone(self, _):
@@ -239,6 +276,7 @@ class AudienceTests(TestCase):
         r = c.post("/api/news", {"title": "Tous", "audiences": ""}, format="multipart")
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual(r.json()["audiences"], [])
+        self.assertFalse(r.json()["only_author"])
         r = client_for("pg").post("/api/news", {"title": "x", "audiences": ["225", "cercle"]}, format="multipart")
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual([a["key"] for a in r.json()["audiences"]], ["225", "cercle"])
@@ -441,3 +479,153 @@ class InfoPhotosTests(TestCase):
         c.delete(f"/api/news/{nid}")
         self.assertFalse(__import__("os").path.exists(path))
         self.assertFalse(NewsImage.objects.exists())
+
+
+# --- Rôles de publication, propositions et validation (Rézal, 2026-12-16) ------------
+
+ROLE_GROUPS = {"team_elec": {"pg", "zikfet"}, "com_int": {"comm"}, "team_cercle": set(), "zt_cercle": set()}
+
+
+@mock.patch("content.audiences.ldap_groups", return_value=ROLE_GROUPS)
+class ProposalTests(TestCase):
+    """pg est Zt Elec (propose aux prom's et à tout le monde), comm est à Com int (valide),
+    zikfet est membre de l'Elec et du bureau (publie pour tout le monde, ne valide pas)."""
+
+    def setUp(self):
+        self.elec = Audience.objects.create(key="elec", label="Elec", kind="group", value="team_elec",
+                                            publisher_users="pg", order=40)
+        set_proms("admin", "225")
+
+    def titles(self, user, url="/api/news"):
+        return [n["title"] for n in client_for(user).get(url).json()]
+
+    def test_zt_publishes_for_his_association_directly(self, _):
+        r = client_for("pg").post("/api/news", {"title": "Réu", "audiences": ["elec"]}, format="json")
+        self.assertEqual(r.json()["status"], "published")
+        self.assertEqual(self.titles("zikfet"), ["Réu"])
+
+    def test_zt_proposes_to_a_proms_and_com_int_accepts(self, _):
+        pg = client_for("pg")
+        r = pg.post("/api/news", {"title": "Soirée Elec", "audiences": ["225"]}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        nid = r.json()["id"]
+        self.assertEqual(r.json()["status"], "pending")
+        self.assertEqual(r.json()["pending_for"], ["Prom's 225"])
+        self.assertEqual(self.titles("admin"), [])  # 225, mais pas encore validée
+        self.assertEqual(self.titles("pg"), [])  # pas dans le fil de l'auteur non plus…
+        self.assertEqual(self.titles("pg", "/api/news?mine=1"), ["Soirée Elec"])  # … mais dans ses publications
+        self.assertEqual(self.titles("zikfet", "/api/news?review=1"), [])  # bureau : ne valide pas
+        self.assertEqual(client_for("zikfet").post(f"/api/news/{nid}/review", {"decision": "accept"},
+                                                   format="json").status_code, 404)
+        comm = client_for("comm")
+        queue = comm.get("/api/news?review=1").json()
+        self.assertEqual([n["title"] for n in queue], ["Soirée Elec"])
+        self.assertTrue(queue[0]["can_review"])
+        self.assertEqual(client_for("comm").get("/api/me").json()["can_review"], True)
+        self.assertEqual(pg.post(f"/api/news/{nid}/review", {"decision": "accept"}, format="json").status_code, 403)
+        r = comm.post(f"/api/news/{nid}/review", {"decision": "accept"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["status"], "published")
+        self.assertEqual(self.titles("admin"), ["Soirée Elec"])
+        set_proms("comm", "225")  # déjà validée : plus rien à décider
+        self.assertEqual(client_for("comm").post(f"/api/news/{nid}/review", {"decision": "accept"}, format="json").status_code, 400)
+
+    def test_refused_then_resubmitted(self, _):
+        pg = client_for("pg")
+        nid = pg.post("/api/news", {"title": "Pub", "audiences": ["tous"]}, format="json").json()["id"]
+        r = client_for("comm").post(f"/api/news/{nid}/review", {"decision": "refuse", "note": "Trop long"}, format="json")
+        self.assertEqual(r.json()["status"], "refused")
+        mine = pg.get("/api/news?mine=1").json()[0]
+        self.assertEqual((mine["status"], mine["review_note"]), ("refused", "Trop long"))
+        self.assertEqual(self.titles("comm", "/api/news?review=1"), [])
+        r = pg.patch(f"/api/news/{nid}", {"body": "plus court"}, format="json")
+        self.assertEqual(r.json()["status"], "pending")
+        self.assertEqual(self.titles("comm", "/api/news?review=1"), ["Pub"])
+        # retirer le canal à faire valider : publiée tout de suite, pour l'Elec seulement
+        r = pg.patch(f"/api/news/{nid}", {"audiences": ["elec"]}, format="json")
+        self.assertEqual(r.json()["status"], "published")
+
+    def test_mixed_channels_wait_for_the_proposed_one(self, _):
+        r = client_for("pg").post("/api/news", {"title": "Mix", "audiences": ["elec", "226"]}, format="json")
+        self.assertEqual((r.json()["status"], r.json()["pending_for"]), ("pending", ["Prom's 226"]))
+        self.assertEqual(self.titles("zikfet"), [])  # même l'Elec attend
+
+    def test_everyone_publisher_and_reviewer_publish_directly(self, _):
+        for u in ("zikfet", "comm"):
+            r = client_for(u).post("/api/news", {"title": u, "audiences": ["tous"]}, format="json")
+            self.assertEqual((r.status_code, r.json()["status"], r.json()["only_author"]), (201, "published", False))
+
+    def test_resident_cannot_target_everyone(self, _):
+        with mock.patch("content.audiences.ldap_groups", return_value={}):
+            self.assertEqual(client_for("admin").post("/api/news", {"title": "x", "audiences": ["tous"]},
+                                                      format="json").status_code, 201)  # bureau
+        self.elec.publisher_users = ""
+        self.elec.save()
+        self.assertEqual(client_for("pg").post("/api/news", {"title": "x"}, format="json").status_code, 403)
+
+    def test_com_int_moderates_public_infos_only(self, _):
+        admin = sync_user(MOCK_USERS["admin"])
+        public = News.objects.create(title="Pour tous", author=admin)
+        elec = client_for("pg").post("/api/news", {"title": "Elec", "audiences": ["elec"]}, format="json").json()["id"]
+        comm = client_for("comm")
+        self.assertTrue(comm.get(f"/api/news/{public.id}").json()["can_edit"])
+        self.assertEqual(client_for("zikfet").delete(f"/api/news/{public.id}").status_code, 403)
+        self.assertEqual(comm.delete(f"/api/news/{public.id}").status_code, 204)
+        self.assertEqual(comm.delete(f"/api/news/{elec}").status_code, 404)  # pas de l'Elec : ne la voit pas
+
+    def test_precise_right_overrides_general_ones(self, _):
+        bureau = PublishRole.objects.get(name="Bureau et admins")
+        RoleRight.objects.create(role=bureau, target="audience", audience=Audience.objects.get(key="226"), level=Level.NONE)
+        me = client_for("admin").get("/api/me").json()
+        self.assertEqual([a["key"] for a in me["info_audiences"]], ["224", "225"])
+        self.assertEqual(client_for("admin").post("/api/news", {"title": "x", "audiences": ["226"]},
+                                                  format="json").status_code, 400)
+
+    def test_event_proposal_hidden_from_agenda_until_accepted(self, _):
+        start = (timezone.now() + timedelta(days=1)).isoformat()
+        r = client_for("pg").post("/api/events", {"title": "Tournoi", "start": start, "audiences": ["225"]}, format="json")
+        self.assertEqual(r.json()["status"], "pending")
+        eid = r.json()["id"]
+        self.assertEqual(self.titles("admin", "/api/events"), [])
+        self.assertIn(client_for("admin").get("/api/events/next").content, (b"", b"null"))
+        self.assertEqual(self.titles("comm", "/api/events?review=1"), ["Tournoi"])
+        client_for("comm").post(f"/api/events/{eid}/review", {"decision": "accept"}, format="json")
+        self.assertEqual(self.titles("admin", "/api/events"), ["Tournoi"])
+
+    def test_reviewers_for_notification(self, _):
+        from accounts.backends import sync_user as su
+
+        from .rights import reviewers
+
+        pg = su(MOCK_USERS["pg"])
+        n = News.objects.create(title="x", author=pg, status="pending")
+        n.audiences.set([Audience.objects.get(key="225")])
+        users = [su(MOCK_USERS[u]) for u in ("pg", "comm", "zikfet", "admin")]
+        self.assertEqual([u.username for u in reviewers(n, users)], ["comm"])
+
+    def test_my_rights_in_profile(self, _):
+        me = client_for("pg").get("/api/me").json()
+        self.assertEqual(me["publish_roles"], ["Zidents"])
+        self.assertEqual(me["associations"], [{"key": "elec", "label": "Elec", "role": "Zident", "level": "publish"}])
+        self.assertEqual(me["everyone_mode"], "propose")
+        self.assertEqual(me["channel_rights"][0], {"key": "tous", "label": "Tout le monde", "level": "propose"})
+        self.assertIn({"key": "225", "label": "Prom's 225", "mode": "propose"}, me["info_audiences"])
+        self.assertEqual(client_for("comm").get("/api/me").json()["other_groups"], ["com_int"])
+        member = client_for("zikfet").get("/api/me").json()["associations"]
+        self.assertEqual(member, [{"key": "elec", "label": "Elec", "role": "Membre", "level": None}])
+
+    def test_admin_check_page(self, _):
+        from django.contrib.auth import get_user_model
+        from django.test import Client
+
+        sync_user(MOCK_USERS["pg"])
+        boss = get_user_model().objects.create_superuser("boss", "", "x")
+        c = Client()
+        c.force_login(boss)
+        r = c.get("/admin/content/publishrole/verifier/?login=pg")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Zidents")
+        self.assertContains(r, "Prom&#x27;s 225")
+        self.assertEqual(c.get("/admin/content/publishrole/").status_code, 200)
+        self.assertEqual(c.get(f"/admin/content/publishrole/{PublishRole.objects.first().pk}/change/").status_code, 200)
+        self.assertEqual(c.get(f"/admin/content/audience/{self.elec.pk}/change/").status_code, 200)

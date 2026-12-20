@@ -20,13 +20,21 @@ ROLE_LABELS = {
 }
 
 # Groupes Django (permissions dans /admin) donnés selon le rôle, recalculés à chaque
-# connexion : rôle -> (nom du groupe, applis dont il a toutes les permissions).
-ADMIN_GROUPS = {REZAL: ("Gestion des photos", ["photos"])}
+# connexion : (rôle, nom du groupe, permissions). Une permission = « appli » (toutes celles
+# de l'appli) ou « appli.modèle » (toutes celles du modèle).
+ADMIN_GROUPS = [
+    (REZAL, "Gestion des photos", ["photos"]),
+    # Rôles de publication, leurs droits et les canaux (Zidents compris).
+    (REZAL, "Droits de publication", ["content.publishrole", "content.roleright", "content.audience"]),
+]
 
 # Rôles qui en donnent d'autres : le ZiO (zt_cercle) a aussi les droits admin.
 IMPLIED_ROLES = {ZIO: {ADMIN}}
 
-# Qui peut publier des événements dans l'agenda (Rézal, 2026-12-05).
+# Qui publie quoi et où (infos, événements) : rôles de publication réglés dans /admin
+# (content.PublishRole, voir content/rights.py). Les anciens réglages
+# KINAPP_INFO_PUBLISHER_ROLES / KINAPP_INFO_PINNER_ROLES et la liste des rôles qui
+# publiaient des événements n'ont servi qu'à créer le rôle « Bureau » (migration content 0010).
 PUBLISHER_ROLES = {COMM, ADMIN, ZIKFET, ZIO}
 
 
@@ -48,22 +56,23 @@ def has_any_role(user, roles) -> bool:
 
 
 def can_publish(user) -> bool:
-    return has_any_role(user, PUBLISHER_ROLES)
+    """Publier un événement pour tout le monde (droit « publier » sur « Tout le monde »)."""
+    from content.models import Level
+    from content.rights import rights_for
+
+    return rights_for(user).everyone_level() >= Level.PUBLISH
 
 
 def can_post_info(user) -> bool:
-    """Publier une information (page Infos). Liste de rôles réglable dans le .env
-    (KINAPP_INFO_PUBLISHER_ROLES) pour ajouter les futurs groupes LDAP sans toucher au code."""
-    from django.conf import settings
-
-    return has_any_role(user, settings.KINAPP_INFOS["PUBLISHER_ROLES"])
+    """Publier une information pour tout le monde. Mêmes droits que les événements."""
+    return can_publish(user)
 
 
 def can_pin_info(user) -> bool:
-    """Épingler une information à l'accueil (KINAPP_INFO_PINNER_ROLES)."""
-    from django.conf import settings
+    """Épingler une information à l'accueil (rôle de publication coché « épingle »)."""
+    from content.rights import rights_for
 
-    return has_any_role(user, settings.KINAPP_INFOS["PINNER_ROLES"])
+    return rights_for(user).can_pin
 
 
 def is_admin(user) -> bool:

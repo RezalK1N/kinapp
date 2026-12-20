@@ -48,9 +48,10 @@ def serialize_me(user):
 
     profile = Profile.objects.filter(user=user).first()  # toujours frais (saisies, fiche Kfet)
     roles = R.user_roles(user)
-    from content.audiences import allowed_audiences
+    from content.rights import my_rights, rights_for
 
-    info_audiences = allowed_audiences(user)
+    rights = rights_for(user)
+    mine = my_rights(user)
     return {
         "username": user.get_username(),
         "first_name": user.first_name,
@@ -66,14 +67,23 @@ def serialize_me(user):
         "proms_choices": proms_choices(),
         "roles": sorted(roles),
         "role_labels": [R.ROLE_LABELS.get(r, r) for r in sorted(roles)],
-        # can_publish : publier un événement, pour tout le monde ou pour une audience (Zt).
-        "can_publish": R.can_publish(user) or bool(info_audiences),
+        # Droits de publication (rôles de /admin, content.rights), mêmes pour infos et événements.
+        # can_publish / can_post_info : publier ou proposer quelque chose ; *_everyone : publier
+        # pour tout le monde sans validation ; everyone_mode : « publish », « propose » ou null.
+        "can_publish": rights.can_post(),
         "can_publish_everyone": R.can_publish(user),
-        # can_post_info : publier une info, pour tout le monde ou pour une audience.
-        "can_post_info": R.can_post_info(user) or bool(info_audiences),
+        "can_post_info": rights.can_post(),
         "can_post_info_everyone": R.can_post_info(user),
-        "info_audiences": [{"key": a.key, "label": a.label} for a in info_audiences],
+        "everyone_mode": mine["everyone_mode"],
+        # Canaux de « Publier pour » ; mode « propose » = soumis à validation.
+        "info_audiences": mine["channels"],
         "can_pin_info": R.can_pin_info(user),
+        "can_review": rights.can_review(),
+        # Profil, « Mes droits » : rôles de publication, associations (rôle dans chacune), droits.
+        "publish_roles": mine["roles"],
+        "associations": mine["associations"],
+        "channel_rights": mine["rights"],
+        "other_groups": mine["groups"],
         "notif_level": profile.notif_level if profile else Profile.NOTIF_ALL,
         "is_admin": R.is_admin(user),
         "can_access_admin": user.is_staff,

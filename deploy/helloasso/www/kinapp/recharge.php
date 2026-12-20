@@ -89,9 +89,16 @@ function build_payer(array $p): array
         'firstName' => clean_text($p['firstName'] ?? ''),
         'lastName' => clean_text($p['lastName'] ?? ''),
         'email' => clean_text($p['email'] ?? ''),
+        'address' => clean_text($p['address'] ?? '', 255),
+        'zipCode' => clean_text($p['zipCode'] ?? '', 20),
+        'city' => clean_text($p['city'] ?? '', 255),
+        'country' => strtoupper(clean_text($p['country'] ?? '', 3)),
     ];
     if ($out['email'] !== '' && filter_var($out['email'], FILTER_VALIDATE_EMAIL) === false) {
         $out['email'] = '';
+    }
+    if (!preg_match('/^[A-Z]{3}$/', $out['country'])) {
+        $out['country'] = ''; // HelloAsso attend un code pays sur 3 lettres (FRA)
     }
     return array_filter($out, fn($v) => $v !== '');
 }

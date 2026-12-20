@@ -33,6 +33,29 @@ Kinapp ne crée, ne déplace et n'efface rien sur le NAS.
   *Demandes de retrait* : « Confirmer » (reste masquée) ou « Refuser » (remise). Le
   fichier reste sur le NAS : l'effacer là-bas est une action à part, du bureau.
 
+## Gestion par les phot'ss (Photos → Gérer)
+
+Les membres du groupe LDAP `phot_ss` (réglage `PHOTOS_MANAGER_GROUPS`, lu en direct dans le
+LDAP, sans reconnexion) et les admins Kinapp (rôles admin et rezal) ont un bouton **Gérer**
+en haut de l'onglet Photos (`/photos/gestion`). Ils y font, sans passer par /admin :
+
+- **Dossiers** : créer, renommer, ranger les uns dans les autres, ordonner, supprimer
+  (le contenu remonte d'un cran). Ce sont des dossiers **Kinapp** pour ranger les albums :
+  rien n'est créé sur le NAS. Un PG ne voit un dossier que s'il contient un album visible pour lui.
+- **Albums** : titre, date, dossier, publié ou non (publier demande une actualisation : les
+  miniatures arrivent dans la minute), **visible par** : tout le monde (y compris les prom's à
+  venir) ou certaines prom's. La prom's du PG est celle de son profil (`effective_proms`), lue
+  comme l'annuaire (« Bo225 », « 225/226 ») ; prom's vide = seulement les albums ouverts à tous.
+  Un album réservé est caché partout pour les autres : liste, album, miniatures, original, retrait (404).
+- **Photos d'un album** (même non publié) : masquer / remettre, choisir la couverture.
+  Remettre une photo dont le retrait était demandé vaut refus de la demande.
+- **Demandes de retrait** : retirer (reste masquée) ou remettre. Le nom de qui a demandé
+  n'est pas montré aux phot'ss (seulement dans /admin) ; qui a traité est gardé (`handled_by`).
+- **Actualiser** : même effet que le bouton de l'admin.
+
+Ajouter des photos ou un album = les déposer dans le dossier du Drive des phot'ss, comme
+avant : Kinapp reste en lecture seule sur le NAS.
+
 ## Mise en place
 
 1. **Compte NAS** (DSM → Panneau de configuration → Utilisateur et groupe → Créer) :

@@ -8,14 +8,48 @@ from django.conf import settings
 from django.db import models
 
 
+class Folder(models.Model):
+    """Dossier de l'onglet Photos, créé dans Kinapp par les phot'ss pour ranger les albums
+    (« Soirées 2026 », « Manips »…). Rien n'est créé sur le NAS. Peut contenir des
+    sous-dossiers. Un PG ne voit un dossier que s'il contient un album qu'il peut voir."""
+
+    title = models.CharField("titre", max_length=200)
+    parent = models.ForeignKey("self", verbose_name="dans le dossier", null=True, blank=True,
+                               on_delete=models.SET_NULL, related_name="children")
+    order = models.IntegerField("ordre", default=0, help_text="Plus petit = plus haut ; à égalité, par titre.")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["order", "title"]
+        verbose_name = "dossier"
+
+    def __str__(self):
+        return self.title
+
+    def ancestors(self) -> list["Folder"]:
+        """Du dossier racine jusqu'à celui-ci (inclus)."""
+        out, seen, f = [], set(), self
+        while f is not None and f.pk not in seen:
+            seen.add(f.pk)
+            out.append(f)
+            f = f.parent
+        return out[::-1]
+
+
 class Album(models.Model):
-    """Un dossier du NAS. Créé caché par l'indexation : un admin choisit de le publier."""
+    """Un dossier du NAS. Créé caché par l'indexation : un phot'ss ou un admin le publie."""
 
     path = models.CharField("dossier sur le NAS", max_length=1000, unique=True)
     title = models.CharField("titre", max_length=200)
     date = models.DateField("date", null=True, blank=True, help_text="Sert au tri (plus récent en haut).")
     visible = models.BooleanField("publié", default=False,
                                   help_text="Visible par les PG connectés. Rien n'est montré tant que ce n'est pas coché.")
+    folder = models.ForeignKey(Folder, verbose_name="dossier", null=True, blank=True,
+                               on_delete=models.SET_NULL, related_name="albums")
+    proms = models.CharField(
+        "visible par les prom's", max_length=200, blank=True,
+        help_text="Numéros séparés par des virgules (224,225). Vide = tous les PG connectés, "
+        "y compris les prom's à venir.")
     cover = models.ForeignKey("Photo", verbose_name="couverture", null=True, blank=True,
                               on_delete=models.SET_NULL, related_name="+")
     photo_count = models.PositiveIntegerField("photos prêtes", default=0, editable=False)
@@ -30,6 +64,9 @@ class Album(models.Model):
 
     def __str__(self):
         return self.title
+
+    def proms_set(self) -> set[str]:
+        return {p.strip() for p in self.proms.split(",") if p.strip()}
 
 
 class Photo(models.Model):
@@ -74,6 +111,8 @@ class RemovalRequest(models.Model):
     status = models.CharField("état", max_length=10, choices=STATUSES, default=PENDING)
     created_at = models.DateTimeField("demandé le", auto_now_add=True)
     handled_at = models.DateTimeField("traité le", null=True, blank=True)
+    handled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   verbose_name="traité par", related_name="+")
 
     class Meta:
         ordering = ["-created_at"]
