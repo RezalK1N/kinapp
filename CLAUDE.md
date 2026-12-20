@@ -852,6 +852,12 @@ réenregistrée sur le NAS).
 Reste à faire (Rézal) : fusionner, +4 Go de RAM à la VM, `.env` (`COMPOSE_PROFILES`,
 `ONLYOFFICE_INTERNAL_URL`, `ONLYOFFICE_JWT_SECRET`), WebSockets et `client_max_body_size 100m` sur
 le nginx de la rez, essai réel. V2 si demandé : renommer/déplacer/supprimer, double authentification.
+Correctif après le 1er essai réel (2026-12-20) : chaque dépôt déconnectait le PG du Drive. DSM lit le
+`_sid` d'un `SYNO.FileStation.Upload` dans l'adresse, pas dans le formulaire multipart (sinon 119) ;
+`nas.upload` le met dans l'URL (le faux NAS des tests fait pareil). Les enregistrements de l'éditeur
+passaient par le même envoi. `with_nas` ne déconnecte plus sur un 119 si une lecture légère
+(`list_share`) prouve que le jeton marche (502 à la place). Fichiers à macros et modèles (xlsm, xlsb,
+xltx, docm, pptm, ppsx…) ouverts en lecture dans l'éditeur.
 
 ## Groupes LDAP des clubs (Kifekoi KIN225, 2026-12-11)
 

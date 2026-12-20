@@ -1,6 +1,7 @@
 import io
 import json
 from unittest import mock
+from urllib.parse import parse_qs, urlsplit
 
 from django.conf import settings
 from django.core.cache import caches
@@ -83,6 +84,8 @@ class FakeNas:
             q = {k: v.decode(errors="replace") for k, v in fields.items() if k != "file"}
             fname = raw.split(b'filename="')[1].split(b'"')[0].decode()
             q.update(api="SYNO.FileStation.Upload", method="upload", _file=fields["file"], _name=fname)
+            # Comme DSM : le jeton d'un envoi se lit dans l'adresse, pas dans le formulaire.
+            q["_sid"] = parse_qs(urlsplit(url).query).get("_sid", [None])[0]
         else:
             q = dict(data or {})
         self.calls.append(q)
@@ -241,6 +244,22 @@ class DriveTests(TestCase):
         self.assertEqual(r.json()["item"]["name"], "compte-rendu (2).docx")
         self.assertEqual(self.nas.files["/drive rezal/compte-rendu.docx"], b"DOCX")
         self.assertEqual(self.nas.files["/drive rezal/compte-rendu (2).docx"], b"NOUVEAU")
+
+    def test_refus_119_avec_session_valide_ne_deconnecte_pas(self):
+        self.connect()
+        real = self.nas.post
+
+        def upload_119(url, data=None, **kw):
+            if hasattr(data, "read"):
+                return err(119)
+            return real(url, data=data, **kw)
+
+        self.nas.post = upload_119
+        r = self.c.post("/api/drive/upload", {"path": "/drive rezal", "file": SimpleUploadedFile("a.txt", b"x")},
+                        format="multipart")
+        self.nas.post = real
+        self.assertEqual(r.status_code, 502, r.content)
+        self.assertTrue(DriveSession.objects.filter(user=self.user).exists())
 
     def test_envoi_refuse_par_le_nas(self):
         self.connect()

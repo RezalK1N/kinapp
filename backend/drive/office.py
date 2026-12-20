@@ -36,6 +36,11 @@ TYPES = {
     "txt": ("word", False), "xlsx": ("cell", True), "xls": ("cell", False), "ods": ("cell", False),
     "csv": ("cell", False), "pptx": ("slide", True), "ppt": ("slide", False), "odp": ("slide", False),
     "pdf": ("pdf", False),
+    # Fichiers à macros et modèles : ouverts en lecture (l'enregistrement par l'éditeur pourrait
+    # perdre les macros VBA).
+    "xlsm": ("cell", False), "xlsb": ("cell", False), "xltx": ("cell", False), "xltm": ("cell", False),
+    "docm": ("word", False), "dotx": ("word", False), "pptm": ("slide", False), "ppsx": ("slide", False),
+    "potx": ("slide", False),
 }
 MAX_SAVE_BYTES = 300 * 1024 * 1024
 

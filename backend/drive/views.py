@@ -57,6 +57,17 @@ def _gate(request):
     return None
 
 
+def _session_alive(client) -> bool:
+    """Le jeton est-il encore bon ? (lecture légère ; NAS injoignable = on ne conclut rien)"""
+    try:
+        client.call("SYNO.FileStation.List", 2, "list_share", offset=0, limit=1)
+    except nas.SessionExpired:
+        return False
+    except nas.NasError:
+        return True
+    return True
+
+
 def with_nas(view):
     """Vue qui parle au NAS avec le jeton du PG ; 401 « drive_login » s'il n'en a pas."""
 
@@ -77,6 +88,12 @@ def with_nas(view):
             return Response({"detail": str(e).capitalize() + "."}, status=400)
         except nas.NasError as e:
             if isinstance(e, nas.SessionExpired):
+                if _session_alive(client):
+                    # Le jeton marche encore : c'est l'opération que le NAS refuse, pas la
+                    # session. On ne déconnecte pas le PG pour autant.
+                    log.warning("drive : le NAS refuse %s avec le code %s alors que la session est valide",
+                                view.__name__, e.code)
+                    return Response({"detail": f"Le NAS a refusé l'opération (code {e.code})."}, status=502)
                 session.drop(request.user)
             return _nas_error(e)
         finally:
