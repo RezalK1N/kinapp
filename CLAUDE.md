@@ -821,6 +821,38 @@ Reste à faire : `migrate` en prod ; vérifier que les bonnes personnes sont dan
 membres ?) ; régler la visibilité des albums cachés le 2026-12-06 (avant septembre) au lieu de tout cacher.
 Plus tard si demandé : envoyer des photos depuis Kinapp (il faudrait un compte NAS en écriture).
 
+## Onglet Drive et éditeur de documents (2026-12-20, branche `claude/project-thread-6wegj2`)
+
+Demande de Rézal (2026-12-16) : drive.rezal.fr (DSM) est délaissé ; onglet Drive dans Kinapp où
+chacun accède, avec son compte LDAP, aux dossiers d'équipe que le NAS lui ouvre, et modifie les
+documents en ligne façon Google Docs. Détail, sécurité et mise en place : `docs/drive.md`.
+- **Session NAS du PG**, aucun compte NAS à pouvoirs : le mot de passe est redemandé dans l'onglet,
+  vérifié d'abord contre niki (un faux ne part jamais au NAS : le blocage d'IP de DSM couperait
+  Drive et Photos pour tous ; disjoncteur 30 min sur un 407), puis session File Station ouverte avec
+  le login niki tel quel ; seul le `sid` est gardé, chiffré (`DriveSession`, 7 j). Droits = ceux du NAS.
+  Essai du 2026-12-20 sur la VM : login + mot de passe niki OK, pas d'OTP, File Station autorisé.
+- V1 (choix de Rézal, 2026-12-20) : parcourir, miniatures, télécharger (pièce jointe, CSP sandbox),
+  chercher, déposer (jamais d'écrasement, « nom (2).ext », 95 Mo), nouveau dossier. Renommer,
+  déplacer, supprimer : sur drive.rezal.fr (gardé tel quel). Aucun changement sur le NAS.
+- `backend/drive/` (nas, session, secret, quota, paths, views, office, signals), migration `drive/0001`.
+  Front `pages/Drive.tsx` (`/drive`), `pages/DriveDoc.tsx` (`/drive/doc?p=`), tuile « Drive » en tête
+  de Services, l'ancienne tuile drive.rezal.fr renommée « Drive Synology ».
+- Éditeur : **ONLYOFFICE Docs 10.0** (Community), service compose `office` sous le profil `office`
+  (`COMPOSE_PROFILES=office`, réseau interne seulement, +4 Go de RAM), servi par Caddy sous `/office`
+  (`X-Forwarded-Host {hostport}/office`, `X-Frame-Options SAMEORIGIN` là seulement ; le SW de la PWA
+  exclut `/office/`). Config signée JWT (`ONLYOFFICE_JWT_SECRET`) ; le fichier est lu et réenregistré
+  avec la session NAS de l'éditeur ; callback téléchargé à l'adresse interne seulement ; fichier
+  changé sur le NAS entre-temps = version éditée enregistrée à côté. docx/xlsx/pptx modifiables,
+  le reste en lecture. L'éditeur « mobile » d'ONLYOFFICE est en lecture seule en Community :
+  Kinapp envoie toujours le type « desktop » (marche au doigt, petit sur téléphone).
+- RGPD : registre et page Confidentialité complétés (Drive, jeton chiffré, éditeur local).
+Vérifié : 26 tests `drive` (232 au total), `tsc`, build, essai complet en local (faux NAS, vrai
+conteneur ONLYOFFICE, Caddy du dépôt, Playwright ordi et iPhone : dépôt, édition d'un docx
+réenregistrée sur le NAS).
+Reste à faire (Rézal) : fusionner, +4 Go de RAM à la VM, `.env` (`COMPOSE_PROFILES`,
+`ONLYOFFICE_INTERNAL_URL`, `ONLYOFFICE_JWT_SECRET`), WebSockets et `client_max_body_size 100m` sur
+le nginx de la rez, essai réel. V2 si demandé : renommer/déplacer/supprimer, double authentification.
+
 ## Groupes LDAP des clubs (Kifekoi KIN225, 2026-12-11)
 
 **Les groupes LDAP sont gérés par niki**, pas à la main : `appuser/models.py` de niki a un
@@ -949,7 +981,7 @@ remis à jour depuis : `Com_int` existe maintenant et le filtre gadz/conscrits e
 `frontend/src/pages/Services.tsx` : `EXTERNAL_PAGES` = tuiles qui ouvrent un site dans un nouvel
 onglet (Promoam, Imprimante = zachine, Plex, Drive = drive.rezal.fr, Wifi = niki.rezal.fr), placées
 après les pages internes. Un lien de l'admin avec la même adresse est masqué (pas de doublon).
-Icônes `school` et `printer` ajoutées dans `Icon.tsx`. Reste à faire : l'onglet Drive intégré
+Icônes `school` et `printer` ajoutées dans `Icon.tsx`. Onglet Drive intégré : voir « Onglet Drive et éditeur de documents ». Reste à faire :
 (thread à part), le reste du message de Rézal du 2026-12-16 (arbre, rôles de publication, agenda, photos).
 
 ### Propositions signées et Mes publications filtrées (2026-12-20)

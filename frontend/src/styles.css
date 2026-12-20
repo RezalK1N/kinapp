@@ -684,3 +684,68 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 .wk-draft { position: absolute; left: 2px; right: 2px; border: 2px dashed var(--ink); border-radius: 6px; background: color-mix(in srgb, var(--ink) 8%, transparent); pointer-events: none; z-index: 2; }
 .wk-add { margin-top: 12px; }
 .wk-add .form.card { box-shadow: none; border: 0; padding: 0; }
+
+/* --- Drive (dossiers d'équipe du NAS) --- */
+.linklike { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+.dv-login { max-width: 440px; display: flex; flex-direction: column; gap: 10px; }
+.dv-login h2 { margin: 0; font-size: 20px; }
+.dv-login p { margin: 0; }
+.dv-login label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 14px; }
+.dv-spaces { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+@media (min-width: 900px) { .dv-spaces { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.dv-space { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0; color: var(--ink);
+  text-decoration: none; min-height: 96px; }
+.dv-space:hover { border-color: var(--ink); }
+.dv-space-name { font-weight: 700; text-transform: capitalize; word-break: break-word; }
+.dv-folder { position: relative; }
+.dv-trail { margin: -4px 0 10px; color: var(--mute); overflow-wrap: anywhere; }
+.dv-trail a { color: var(--mute); }
+.dv-trail strong { color: var(--ink); }
+.dv-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.dv-bar .btn { display: inline-flex; align-items: center; gap: 6px; }
+.dv-search { flex: 1 1 220px; display: flex; align-items: center; gap: 6px; border: 1px solid var(--line);
+  border-radius: 10px; padding: 0 10px; background: var(--card); color: var(--mute); }
+.dv-search input { border: 0; background: transparent; padding: 9px 0; font-size: 16px; outline: none; }
+.dv-newdir { display: flex; gap: 8px; margin-bottom: 10px; }
+.dv-newdir input { flex: 1; font-size: 16px; }
+.dv-uploads { list-style: none; padding: 10px 12px; margin: 0 0 10px; background: var(--panel); border-radius: var(--radius);
+  display: grid; gap: 6px; }
+.dv-uploads li { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.dv-uploads progress { width: 120px; accent-color: var(--ink); }
+.dv-up-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.dv-uploads li.ok span:last-child { color: var(--me, #17834a); }
+.dv-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
+.dv-row { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.dv-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 4px; background: none;
+  border: 0; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+.dv-open:hover .dv-title { text-decoration: underline; }
+.dv-ico, .dv-thumb { flex: none; width: 40px; height: 40px; border-radius: 8px; display: grid; place-items: center;
+  background: var(--panel); color: var(--mute); object-fit: cover; }
+.dv-ico.folder { color: var(--slate); }
+.dv-ico.doc { color: #2b63c6; }
+.dv-ico.sheet { color: #17834a; }
+.dv-ico.slides { color: #c4601b; }
+.dv-name { display: flex; flex-direction: column; min-width: 0; }
+.dv-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-dl { flex: none; padding: 10px; color: var(--mute); border-radius: 8px; }
+.dv-dl:hover { color: var(--ink); background: var(--panel); }
+.dv-empty { padding: 24px 0; text-align: center; }
+.dv-folder.drag { outline: 2px dashed var(--ink); outline-offset: 6px; border-radius: var(--radius); }
+.dv-drop { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 80%, transparent);
+  font-weight: 700; pointer-events: none; border-radius: var(--radius); }
+.dv-viewer { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.92); display: flex; flex-direction: column; }
+.dv-viewer-bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; color: #fff; }
+.dv-viewer-bar .dv-title { flex: 1; }
+.dv-viewer-bar .btn.ghost { color: #fff; border-color: rgba(255, 255, 255, 0.4); }
+.dv-viewer img { flex: 1; min-height: 0; object-fit: contain; width: 100%; }
+.dv-foot { margin-top: 20px; line-height: 1.6; }
+/* Éditeur de documents : prend toute la place sous l'en-tête. */
+.page.dd { max-width: none; display: flex; flex-direction: column; gap: 8px; }
+.dd-head { display: flex; align-items: center; gap: 8px; padding-right: 48px; }
+@media (min-width: 900px) { .dd-head { padding-right: 0; } }
+.dd-title { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-note { margin: 0; }
+.dd-frame { height: calc(100dvh - var(--nav-h) - 150px); min-height: 420px; border: 1px solid var(--line);
+  border-radius: var(--radius); overflow: hidden; background: #fff; }
+.dd-frame > div, .dd-frame iframe { width: 100%; height: 100%; display: block; border: 0; }
+@media (min-width: 900px) { .dd-frame { height: calc(100dvh - 150px); } }

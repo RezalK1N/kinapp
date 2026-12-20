@@ -18,6 +18,7 @@ urlpatterns = [
     path("api/", include("notifs.urls")),
     path("api/", include("photos.urls")),
     path("api/", include("fams.urls")),
+    path("api/", include("drive.urls")),
 ]
 
 if settings.DEBUG:

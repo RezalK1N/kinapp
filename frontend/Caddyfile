@@ -31,6 +31,15 @@
 			}
 		}
 	}
+	# Éditeur de documents du Drive (conteneur « office », facultatif) : l'éditeur se charge
+	# dans un cadre de la page, d'où SAMEORIGIN au lieu de DENY. ONLYOFFICE construit ses
+	# adresses à partir de X-Forwarded-Host, chemin compris.
+	handle_path /office/* {
+		reverse_proxy office:80 {
+			header_up X-Forwarded-Host {hostport}/office
+		}
+		header >X-Frame-Options SAMEORIGIN
+	}
 	handle /admin* {
 		reverse_proxy api:7746
 	}
@@ -53,9 +62,10 @@
 		file_server
 	}
 
+	@not_office not path /office/*
+	header @not_office X-Frame-Options DENY
 	header {
 		X-Content-Type-Options nosniff
-		X-Frame-Options DENY
 		Referrer-Policy strict-origin-when-cross-origin
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		-Server

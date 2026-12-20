@@ -23,6 +23,14 @@ const PATHS: Record<string, string> = {
   info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h.01",
   school: "M4 7h16v12H4zM9 7V5h6v2M4 12h16M10 12v2h4v-2",
   printer: "M6 9V3h12v6M6 17H4v-6h16v6h-2M7 14h10v7H7z",
+  folder: "M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z",
+  file: "M6 3h8l5 5v13H6zM14 3v5h5",
+  doc: "M6 3h8l5 5v13H6zM14 3v5h5M9 12h7M9 15h7M9 18h4",
+  sheet: "M6 3h8l5 5v13H6zM14 3v5h5M9 12h7v6H9zM12.5 12v6M9 15h7",
+  slides: "M6 3h8l5 5v13H6zM14 3v5h5M9 12h7v5H9z",
+  download: "M12 4v11M7 10l5 5 5-5M5 20h14",
+  upload: "M12 20V9M7 14l5-5 5 5M5 4h14",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.5 4.5",
 };
 
 export default function Icon({ name, size = 22 }: { name: string; size?: number }) {

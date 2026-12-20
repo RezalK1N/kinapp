@@ -408,3 +408,44 @@ export type FamsTree = {
   nodes: FamsNode[];
   edges: FamsEdge[];
 };
+
+// --- Drive (dossiers d'équipe du NAS, avec le compte du PG) ---
+export type DriveStatus = {
+  available: boolean;
+  connected?: boolean;
+  account?: string | null;
+  expires?: string | null;
+  office?: boolean;
+  upload_max_mb?: number;
+  blocked?: boolean;
+};
+export type DriveItem = { name: string; path: string; dir: boolean; size: number; mtime: number; writable?: boolean };
+export type DriveListing = { path: string; name: string; writable: boolean; items: DriveItem[]; next: number | null };
+export type OfficeOpen = { config: Record<string, unknown>; api_js: string; can_edit: boolean; readonly_reason: string | null };
+
+/** Envoi d'un fichier au Drive avec suivi de progression (fetch ne la donne pas). */
+export function driveUpload(folder: string, file: File, onProgress: (ratio: number) => void): Promise<DriveItem> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/drive/upload");
+    xhr.withCredentials = true;
+    xhr.setRequestHeader("X-CSRFToken", csrfToken());
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    xhr.onload = () => {
+      let data: unknown = null;
+      try {
+        data = JSON.parse(xhr.responseText);
+      } catch {
+        /* réponse non JSON (proxy) */
+      }
+      if (xhr.status >= 200 && xhr.status < 300) resolve((data as { item: DriveItem }).item);
+      else if (xhr.status === 413) reject(new ApiError(413, "Fichier trop lourd pour l'envoi.", data));
+      else reject(new ApiError(xhr.status, errorMessage(data), data));
+    };
+    xhr.onerror = () => reject(new ApiError(0, "Envoi interrompu (connexion ?).", null));
+    const form = new FormData();
+    form.append("path", folder);
+    form.append("file", file, file.name);
+    xhr.send(form);
+  });
+}
