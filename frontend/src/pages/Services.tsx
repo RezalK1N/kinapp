@@ -7,6 +7,7 @@ import { useApi } from "../hooks";
 // Pages de Kinapp qui étaient dans la barre du bas avant le 2026-12-11 (Rézal).
 // Elles comptent comme l'onglet Services pour la barre et le balayage.
 export const SERVICE_PAGES = [
+  { to: "/drive", label: "Drive", icon: "drive", sub: "Dossiers de tes boquettes" },
   { to: "/photos", label: "Photos", icon: "photo", sub: "Albums de la rez" },
   { to: "/cvis", label: "C'vis", icon: "cvis", sub: "Carte et stock" },
   { to: "/recharger", label: "Recharger", icon: "card", sub: "Compte Kfet, HelloAsso" },
@@ -25,7 +26,7 @@ export const EXTERNAL_PAGES = [
     icon: "plex",
     sub: "Films et séries",
   },
-  { href: "https://drive.rezal.fr", label: "Drive", icon: "drive", sub: "drive.rezal.fr" },
+  { href: "https://drive.rezal.fr", label: "Drive Synology", icon: "drive", sub: "Interface complète du NAS" },
   { href: "https://niki.rezal.fr", label: "Wifi", icon: "wifi", sub: "niki.rezal.fr" },
 ];
 

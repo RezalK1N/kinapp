@@ -34,7 +34,7 @@ export default defineConfig({
         // Réception et clic des notifications push (public/push-sw.js).
         importScripts: ["push-sw.js"],
         // L'API, l'admin et les médias ne passent jamais par le cache de l'appli.
-        navigateFallbackDenylist: [/^\/api\//, /^\/admin/, /^\/media\//, /^\/static\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/admin/, /^\/media\//, /^\/static\//, /^\/office\//],
       },
     }),
   ],

@@ -815,28 +815,37 @@ Reste à faire : `migrate` en prod ; vérifier que les bonnes personnes sont dan
 membres ?) ; régler la visibilité des albums cachés le 2026-12-06 (avant septembre) au lieu de tout cacher.
 Plus tard si demandé : envoyer des photos depuis Kinapp (il faudrait un compte NAS en écriture).
 
-## Onglet Drive (étude, 2026-12-16, rien de codé)
+## Onglet Drive et éditeur de documents (2026-12-20, branche `claude/project-thread-6wegj2`)
 
-Demande de Rézal : drive.rezal.fr (page DSM « Drive Boquettes », publique via le reverse proxy)
-est délaissé, jugé moins pratique que Google Drive. Onglet Drive dans Kinapp où chacun accède,
-avec son compte LDAP, aux dossiers d'équipe qui lui sont attribués. Étude : Claude Doc « Onglet
-Drive dans Kinapp : étude et plan ».
-- Voie retenue (proposée) : **session NAS du PG**. Kinapp vérifie le mot de passe contre niki
-  (un faux ne part jamais au NAS : sinon le blocage d'IP de DSM couperait Drive et Photos pour
-  tous), ouvre une session File Station avec le compte LDAP du PG, garde seulement le `sid`
-  (chiffré, côté serveur) et relaie List/Thumb/Download/Upload/Search. Les droits sont ceux du
-  NAS, rien recopié dans Kinapp, aucun compte NAS à pouvoirs. API Synology Drive (non documentée)
-  seulement si File Station est refusé aux PG.
-- Fichiers servis en pièce jointe (`attachment`, `nosniff`, CSP sandbox) : jamais de HTML d'un
-  PG exécuté sur kinapp.rezal.fr. Limites par jour comme Photos. Envois ≤ 100 Mo (proxy).
-- API présentes sur le NAS (`SYNO.API.Info` public, 2026-12-16) : `SYNO.API.Auth` v7,
-  `SYNO.FileStation.List/Thumb/Upload/Sharing/Search`, `SYNO.SynologyDrive.*` (`Files` v11).
-- Essai en lecture seule prêt : `drive/essai-drive.py` dans les fichiers du projet (à lancer dans le
-  conteneur `api` de la VM avec le compte de Rézal : format du login, droit File Station,
-  mot de passe = niki ?, double authentification).
-Reste à faire : essai, puis choix de Rézal (périmètre V1 : lecture + dépôt recommandé ; mot de passe
-demandé dans l'onglet ; durée 7 j ; aucun changement NAS ; sort de drive.rezal.fr), puis code
-(`backend/drive`, client Synology commun avec `photos/nas.py`, `pages/Drive.tsx`, tuile Services).
+Demande de Rézal (2026-12-16) : drive.rezal.fr (DSM) est délaissé ; onglet Drive dans Kinapp où
+chacun accède, avec son compte LDAP, aux dossiers d'équipe que le NAS lui ouvre, et modifie les
+documents en ligne façon Google Docs. Détail, sécurité et mise en place : `docs/drive.md`.
+- **Session NAS du PG**, aucun compte NAS à pouvoirs : le mot de passe est redemandé dans l'onglet,
+  vérifié d'abord contre niki (un faux ne part jamais au NAS : le blocage d'IP de DSM couperait
+  Drive et Photos pour tous ; disjoncteur 30 min sur un 407), puis session File Station ouverte avec
+  le login niki tel quel ; seul le `sid` est gardé, chiffré (`DriveSession`, 7 j). Droits = ceux du NAS.
+  Essai du 2026-12-20 sur la VM : login + mot de passe niki OK, pas d'OTP, File Station autorisé.
+- V1 (choix de Rézal, 2026-12-20) : parcourir, miniatures, télécharger (pièce jointe, CSP sandbox),
+  chercher, déposer (jamais d'écrasement, « nom (2).ext », 95 Mo), nouveau dossier. Renommer,
+  déplacer, supprimer : sur drive.rezal.fr (gardé tel quel). Aucun changement sur le NAS.
+- `backend/drive/` (nas, session, secret, quota, paths, views, office, signals), migration `drive/0001`.
+  Front `pages/Drive.tsx` (`/drive`), `pages/DriveDoc.tsx` (`/drive/doc?p=`), tuile « Drive » en tête
+  de Services, l'ancienne tuile drive.rezal.fr renommée « Drive Synology ».
+- Éditeur : **ONLYOFFICE Docs 10.0** (Community), service compose `office` sous le profil `office`
+  (`COMPOSE_PROFILES=office`, réseau interne seulement, +4 Go de RAM), servi par Caddy sous `/office`
+  (`X-Forwarded-Host {hostport}/office`, `X-Frame-Options SAMEORIGIN` là seulement ; le SW de la PWA
+  exclut `/office/`). Config signée JWT (`ONLYOFFICE_JWT_SECRET`) ; le fichier est lu et réenregistré
+  avec la session NAS de l'éditeur ; callback téléchargé à l'adresse interne seulement ; fichier
+  changé sur le NAS entre-temps = version éditée enregistrée à côté. docx/xlsx/pptx modifiables,
+  le reste en lecture. L'éditeur « mobile » d'ONLYOFFICE est en lecture seule en Community :
+  Kinapp envoie toujours le type « desktop » (marche au doigt, petit sur téléphone).
+- RGPD : registre et page Confidentialité complétés (Drive, jeton chiffré, éditeur local).
+Vérifié : 26 tests `drive` (232 au total), `tsc`, build, essai complet en local (faux NAS, vrai
+conteneur ONLYOFFICE, Caddy du dépôt, Playwright ordi et iPhone : dépôt, édition d'un docx
+réenregistrée sur le NAS).
+Reste à faire (Rézal) : fusionner, +4 Go de RAM à la VM, `.env` (`COMPOSE_PROFILES`,
+`ONLYOFFICE_INTERNAL_URL`, `ONLYOFFICE_JWT_SECRET`), WebSockets et `client_max_body_size 100m` sur
+le nginx de la rez, essai réel. V2 si demandé : renommer/déplacer/supprimer, double authentification.
 
 ## Groupes LDAP des clubs (Kifekoi KIN225, 2026-12-11)
 
@@ -966,7 +975,7 @@ remis à jour depuis : `Com_int` existe maintenant et le filtre gadz/conscrits e
 `frontend/src/pages/Services.tsx` : `EXTERNAL_PAGES` = tuiles qui ouvrent un site dans un nouvel
 onglet (Promoam, Imprimante = zachine, Plex, Drive = drive.rezal.fr, Wifi = niki.rezal.fr), placées
 après les pages internes. Un lien de l'admin avec la même adresse est masqué (pas de doublon).
-Icônes `school` et `printer` ajoutées dans `Icon.tsx`. Reste à faire : l'onglet Drive intégré
+Icônes `school` et `printer` ajoutées dans `Icon.tsx`. Onglet Drive intégré : voir « Onglet Drive et éditeur de documents ». Reste à faire :
 (thread à part), le reste du message de Rézal du 2026-12-16 (arbre, rôles de publication, agenda, photos).
 
 ### « Moi seul » dans Publier pour (2026-12-16, suite de la #38)

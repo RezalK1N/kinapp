@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "notifs",
     "photos",
     "fams",
+    "drive",
 ]
 
 MIDDLEWARE = [
@@ -267,6 +268,45 @@ PHOTOS = {
     # Lus en direct dans le LDAP (pas besoin de se reconnecter). Les admins Kinapp aussi.
     "MANAGER_GROUPS": [g.lower() for g in env.list("PHOTOS_MANAGER_GROUPS", default=["phot_ss"])],
 }
+
+# --- Drive : dossiers d'équipe du NAS, avec le compte LDAP de chaque PG (File Station) ---
+# Kinapp n'a pas de compte NAS pour le Drive : le PG donne son mot de passe (vérifié d'abord
+# contre niki), Kinapp ouvre une session NAS à son nom et ne garde que le jeton, chiffré. Les
+# droits sont ceux du NAS. Même NAS et même empreinte que Photos par défaut. Voir docs/drive.md.
+DRIVE = {
+    "ENABLED": env.bool("DRIVE_ENABLED", default=True),
+    "NAS_URL": env("NAS_DRIVE_URL", default=PHOTOS["NAS_URL"]).rstrip("/"),
+    "NAS_FINGERPRINT": env("NAS_DRIVE_FINGERPRINT", default=PHOTOS["NAS_FINGERPRINT"]).replace(":", "").lower(),
+    "TIMEOUT": env.float("DRIVE_TIMEOUT", default=30),
+    # Ajouté au login niki pour le NAS (ex. « @rezal.fr ») ; vide = login tel quel (vérifié).
+    "ACCOUNT_SUFFIX": env("DRIVE_ACCOUNT_SUFFIX", default=""),
+    # Durée de la connexion au Drive (le NAS garde ses jetons 7 jours par défaut).
+    "SESSION_HOURS": env.int("DRIVE_SESSION_HOURS", default=168),
+    # Taille max d'un envoi (le reverse proxy de la rez et Caddy laissent passer 100 Mo).
+    "UPLOAD_MAX_MB": env.int("DRIVE_UPLOAD_MAX_MB", default=95),
+    # Limites par PG et par jour (compte volé) ; admins exemptés.
+    "DOWNLOADS_PER_DAY": env.int("DRIVE_DOWNLOADS_PER_DAY", default=400),
+    "UPLOADS_PER_DAY": env.int("DRIVE_UPLOADS_PER_DAY", default=400),
+    "THUMBS_PER_DAY": env.int("DRIVE_THUMBS_PER_DAY", default=8000),
+}
+
+# --- Éditeur de documents (ONLYOFFICE Docs, conteneur « office », profil compose « office ») ---
+# Vide = pas d'éditeur : les documents se téléchargent seulement. Le navigateur charge
+# l'éditeur sous PUBLIC_PATH (Caddy relaie vers le conteneur) ; le serveur de documents lit et
+# rend les fichiers à Kinapp par le réseau Docker (CALLBACK_BASE), avec un jeton signé (JWT).
+ONLYOFFICE = {
+    "INTERNAL_URL": env("ONLYOFFICE_INTERNAL_URL", default="").rstrip("/"),
+    "JWT_SECRET": env("ONLYOFFICE_JWT_SECRET", default=""),
+    "PUBLIC_PATH": env("ONLYOFFICE_PUBLIC_PATH", default="/office").rstrip("/"),
+    "CALLBACK_BASE": env("ONLYOFFICE_CALLBACK_BASE", default="http://api:7746").rstrip("/"),
+    "SESSION_HOURS": env.int("ONLYOFFICE_SESSION_HOURS", default=24),
+}
+if ONLYOFFICE["INTERNAL_URL"] and ONLYOFFICE["JWT_SECRET"]:
+    from urllib.parse import urlsplit as _urlsplit
+
+    _cb_host = _urlsplit(ONLYOFFICE["CALLBACK_BASE"]).hostname
+    if _cb_host and _cb_host not in ALLOWED_HOSTS and "*" not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_cb_host)  # le serveur de documents appelle « api:7746 »
 
 # --- EDT de l'école : flux iCal public de Lise (ENSAM), lu en GET -----------------
 # Aucun mot de passe : le flux ne demande que l'identifiant Lise (2024-1234) saisi par le

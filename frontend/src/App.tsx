@@ -10,6 +10,8 @@ import Publish from "./pages/Publish";
 import Infos from "./pages/Infos";
 import Annuaire from "./pages/Annuaire";
 import ArbreFams from "./pages/ArbreFams";
+import Drive from "./pages/Drive";
+import DriveDoc from "./pages/DriveDoc";
 import Cvis from "./pages/Cvis";
 import Machines from "./pages/Machines";
 import Photos, { PhotoAlbum } from "./pages/Photos";
@@ -52,6 +54,8 @@ export default function App() {
         <Route path="photos/gestion" element={<PhotosManage />} />
         <Route path="photos/gestion/:id" element={<PhotosManageAlbum />} />
         <Route path="photos/:id" element={<PhotoAlbum />} />
+        <Route path="drive" element={<Drive />} />
+        <Route path="drive/doc" element={<DriveDoc />} />
         <Route path="cvis" element={<Cvis />} />
         <Route path="machines" element={<Machines />} />
         <Route path="profil" element={<Profile />} />

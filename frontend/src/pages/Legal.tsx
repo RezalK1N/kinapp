@@ -96,6 +96,7 @@ export function Confidentialite() {
           <li><b>Ce que tu saisis</b> dans ton profil : bucque, kgib's, fam's, prom's, « masquer mon numéro ».</li>
           <li><b>Cours de l'école</b>, si tu le choisis : ton identifiant Lise (jamais ton mot de passe) et ton emploi du temps.</li>
           <li><b>Photos</b> : les photos des albums publiés par les admins, où tu peux apparaître, et tes éventuelles demandes de retrait.</li>
+          <li><b>Drive</b>, si tu t'y connectes : ton compte NAS, le jeton de ta session NAS (chiffré, jamais ton mot de passe), et les fichiers que tu ouvres ou déposes.</li>
           <li><b>Technique</b> : un cookie de session pour rester connecté, et la date de ta dernière connexion.</li>
         </ul>
       </section>
@@ -108,6 +109,7 @@ export function Confidentialite() {
           <li><b>Le LDAP</b> : tes groupes. Lecture seule.</li>
           <li><b>Lise</b> (l'école) : ton emploi du temps, lu sur le flux d'agenda public de ton identifiant Lise. Lecture seule.</li>
           <li><b>Le NAS de l'asso</b> : les photos des phot'ss, lues avec un compte en lecture seule. Kinapp garde seulement une copie réduite de chaque photo publiée, sans ses métadonnées (lieu, appareil).</li>
+          <li><b>Le NAS de l'asso</b>, onglet Drive : les dossiers d'équipe, lus et modifiés avec <b>ton</b> compte, donc avec tes droits sur le NAS et rien de plus. Ton mot de passe est vérifié par niki puis envoyé une seule fois au NAS pour ouvrir ta session ; Kinapp ne le garde pas.</li>
           <li><b>Toi</b> : ce que tu modifies dans ton profil, stocké dans Kinapp uniquement.</li>
         </ul>
       </section>
@@ -120,6 +122,7 @@ export function Confidentialite() {
           <li>Ton compte Kfet : solde, historique, stats, rechargement.</li>
           <li>L'agenda et les infos de la rez, avec tes cours si tu as saisi ton identifiant Lise.</li>
           <li>Partager entre PG les photos de la vie de la rez (onglet Photos).</li>
+          <li>Accéder aux dossiers de tes boquettes et modifier des documents en ligne (onglet Drive).</li>
           <li>Te prévenir des nouvelles infos par notification, si tu l'as accepté.</li>
         </ul>
         <p className="muted small">
@@ -142,6 +145,7 @@ export function Confidentialite() {
             admins. Sur chaque photo, <b>« Demander le retrait »</b> la masque tout de suite pour tout le monde ; un
             admin vérifie ensuite la demande.
           </li>
+          <li>Le Drive montre seulement ce que le NAS t'ouvre. L'éditeur de documents tourne sur le serveur de Kinapp : tes documents ne partent chez aucun service extérieur.</li>
           <li>Une info publiée est visible par tous les résidents connectés, avec le nom, la bucque et la fam's de son auteur.</li>
           <li>
             Rien n'est transmis à l'extérieur, sauf quand tu recharges (le paiement se fait chez HelloAsso), ton
@@ -160,6 +164,7 @@ export function Confidentialite() {
           <li>Tes cours ne sont pas enregistrés : Kinapp les garde en mémoire 7 jours au plus, pour les afficher si Lise ne répond pas.</li>
           <li>La trace d'un rechargement est gardée pour la comptabilité de l'asso, même après suppression du profil.</li>
           <li>La copie réduite d'une photo reste tant que son album est publié et que la photo est sur le NAS ; une photo retirée n'est plus montrée.</li>
+          <li>Ta session Drive dure 7 jours, ou jusqu'à « Déconnecter le Drive » ; les fichiers restent sur le NAS, Kinapp n'en garde pas de copie.</li>
           <li>L'abonnement d'un appareil aux notifications est effacé dès que tu les coupes, que ton navigateur l'abandonne, ou avec ton profil.</li>
         </ul>
       </section>

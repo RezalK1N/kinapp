@@ -109,6 +109,28 @@ services:
         condition: service_healthy
     logging: *logging
 
+  # Éditeur de documents du Drive (ONLYOFFICE Docs). Facultatif : démarré seulement avec
+  # COMPOSE_PROFILES=office dans le .env. Pas de sortie vers le réseau : il ne parle qu'à
+  # Kinapp (api) et à Caddy (web). Compter 4 Go de RAM en plus. Voir docs/drive.md.
+  office:
+    image: onlyoffice/documentserver:${ONLYOFFICE_TAG:-10.0}
+    profiles: ["office"]
+    restart: unless-stopped
+    environment:
+      JWT_ENABLED: "true"
+      JWT_SECRET: ${ONLYOFFICE_JWT_SECRET:-}
+      JWT_HEADER: Authorization
+      # Le fichier à ouvrir est lu chez Kinapp (http://api:7746), une adresse privée.
+      ALLOW_PRIVATE_IP_ADDRESS: "true"
+    volumes:
+      - office_data:/var/www/onlyoffice/Data
+      - office_cache:/var/lib/onlyoffice
+      - office_db:/var/lib/postgresql
+      - office_logs:/var/log/onlyoffice
+    networks: [internal]
+    stop_grace_period: 60s
+    logging: *logging
+
 networks:
   # Postgres n'est joignable que depuis les conteneurs Kinapp.
   internal:
@@ -122,3 +144,7 @@ volumes:
   photos:
   caddy_data:
   caddy_config:
+  office_data:
+  office_cache:
+  office_db:
+  office_logs:
