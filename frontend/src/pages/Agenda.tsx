@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, type Edt, type EventItem } from "../api";
-import { BLOCK, DAY_END, DAY_START, eventEnd, layoutDay } from "../agenda";
+import { BLOCK, DAY_END, DAY_START, eventEnd, isAllDay, layoutDay } from "../agenda";
 import { useMe } from "../auth";
 import { useSwipe } from "../swipe";
 import EventRow from "../components/EventRow";
@@ -88,12 +88,16 @@ export default function Agenda() {
         const day = addDays(monday, i);
         const next = addDays(day, 1);
         const evs = data.filter((e) => new Date(e.start) < next && eventEnd(e) > day);
-        return { day, key: isoDate(day), label: DAYS[i], slots: layoutDay(evs, day) };
+        // Journée entière (vacances…) : pastille en haut du jour, pas un bloc de 8h à 23h.
+        const allDay = evs.filter((e) => isAllDay(e, day));
+        const timed = evs.filter((e) => !allDay.includes(e));
+        return { day, key: isoDate(day), label: DAYS[i], allDay, slots: layoutDay(timed, day) };
       })
         // Samedi et dimanche seulement s'il s'y passe quelque chose : plus de place pour la semaine.
-        .filter((d, i) => i < 5 || d.slots.length > 0 || adding),
+        .filter((d, i) => i < 5 || d.slots.length > 0 || d.allDay.length > 0 || adding),
     [data, monday, adding],
   );
+  const hasAllDay = days.some((d) => d.allDay.length > 0);
   const shown = new Set<string>(data.map(legendKey));
   const today = isoDate(now);
   const nowMin = now.getHours() * 60 + now.getMinutes();
@@ -133,7 +137,7 @@ export default function Agenda() {
       {error && <p className="error">{error}</p>}
       <CoursesStatus edt={me.lise_id ? edt.data : null} liseId={me.lise_id} show={showCourses} onToggle={toggleCourses} />
 
-      <div key={isoDate(monday)} className={`wk${dir ? ` wk-anim from-${dir}` : ""}`} style={{ "--hours": HOURS, "--days": days.length } as CSSProperties} aria-busy={loading}>
+      <div key={isoDate(monday)} className={`wk${hasAllDay ? " has-allday" : ""}${dir ? ` wk-anim from-${dir}` : ""}`} style={{ "--hours": HOURS, "--days": days.length } as CSSProperties} aria-busy={loading}>
         <div className="wk-corner" data-swipe="local" />
         {days.map(({ day, key, label }) => (
           <div key={key} className={`wk-day${key === today ? " today" : ""}`} data-swipe="local">
@@ -141,6 +145,25 @@ export default function Agenda() {
             <b>{day.getDate()}</b>
           </div>
         ))}
+
+        {hasAllDay && <>
+          <div className="wk-allcorner" />
+          {days.map(({ key, allDay, day }) => (
+            <div key={key} className={`wk-allday${key === today ? " today" : ""}`}>
+              {allDay.map((e) => (
+                <button
+                  key={e.id}
+                  className={["wk-pill", `src-${e.source}`, e.kind_class && `kind-${e.kind_class}`, eventEnd(e) < now && "past", selected?.id === e.id && "sel"].filter(Boolean).join(" ")}
+                  onClick={() => setSelected(selected?.id === e.id ? null : e)}
+                  title={e.title}
+                  aria-label={`${e.title}, toute la journée du ${day.getDate()}`}
+                >
+                  {e.title}
+                </button>
+              ))}
+            </div>
+          ))}
+        </>}
 
         <div className="wk-hours" aria-hidden>
           {LABELS.map((m) => (

@@ -49,14 +49,17 @@ class AudiencesMixin:
         data["review_note"] = obj.review_note if obj.status == Status.REFUSED else ""
         data["pending_for"] = []
         data["can_review"] = False
+        data["requested_by"] = ""
         if obj.status == Status.PENDING:
-            from .rights import ALL, can_review, needs_review_for
+            from .rights import ALL, can_review, needs_review_for, requested_by
 
             labels = {a.pk: a.label for a in obj.audiences.all()}
             data["pending_for"] = [
                 "Tout le monde" if k == ALL else labels.get(k, "?") for k in needs_review_for(obj.author, obj)
             ]
             data["can_review"] = can_review(self.context["request"].user, obj)
+            # Bucque (sinon nom) de qui propose et association au nom de laquelle il le fait.
+            data["requested_by"] = requested_by(obj.author, obj)
         return data
 
     def get_can_edit(self, obj):

@@ -176,6 +176,35 @@ def needs_review_for(author, obj) -> list:
     return [k for k in keys if rights.level(k) < Level.PUBLISH]
 
 
+def short_name(user) -> str:
+    """Bucque, sinon nom de famille (sinon prénom, sinon login) : « qui propose »."""
+    if user is None:
+        return ""
+    profile = getattr(user, "profile", None)
+    bucque = profile.effective_bucque if profile else ""
+    return (bucque or user.last_name or user.first_name or user.get_username()).strip()
+
+
+def on_behalf_of(author, obj) -> list:
+    """Associations au nom desquelles l'auteur propose : celles où il est Zident (Kifekoi).
+    S'il l'est de plusieurs, on garde celles cochées dans la publication quand il y en a."""
+    if author is None:
+        return []
+    rights = rights_for(author)
+    mine = [a for pk, a in rights.audiences.items() if pk in rights.zident_of and a.active]
+    if len(mine) > 1:
+        checked = {a.pk for a in obj.audiences.all()}
+        mine = [a for a in mine if a.pk in checked] or mine
+    return [a.label for a in sorted(mine, key=lambda a: (a.order, a.label))]
+
+
+def requested_by(author, obj) -> str:
+    """« Hibou, au nom de l'Elec » ou « Hibou » : en tête d'une proposition à valider."""
+    who = short_name(author)
+    assoc = on_behalf_of(author, obj)
+    return f"{who}, au nom de {' / '.join(assoc)}" if assoc and who else who
+
+
 def can_review(user, obj) -> bool:
     """Valider une proposition : droit « valider » sur chacun des canaux qui la demandent."""
     if not user or not user.is_authenticated or obj.author_id == user.pk:

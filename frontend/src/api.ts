@@ -90,6 +90,8 @@ export type Reviewable = {
   pending_for?: string[];
   /** Je peux accepter ou refuser cette proposition. */
   can_review?: boolean;
+  /** En attente : « Hibou, au nom de Elec » (bucque, sinon nom, et association du Zident). */
+  requested_by?: string;
 };
 
 /** Une photo d'une info, déjà compressée (WebP) par le serveur. */

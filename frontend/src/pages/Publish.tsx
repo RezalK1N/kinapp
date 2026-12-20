@@ -4,6 +4,7 @@ import { useMe } from "../auth";
 import { fmtDay, fmtTime, toLocalInput } from "../format";
 import { useApi } from "../hooks";
 import DateTimeInput from "../components/DateTimeInput";
+import { eventEnd } from "../agenda";
 
 type Kind = "news" | "event";
 
@@ -13,8 +14,20 @@ export default function Publish() {
   const [kind, setKind] = useState<Kind>(kinds[0] ?? "news");
   const [editing, setEditing] = useState<News | EventItem | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Mes publications suit le bouton Info / Événement ; les événements se rangent en à venir / passés.
+  const [when, setWhen] = useState<"next" | "past">("next");
   const mineNews = useApi<News[]>(me.can_post_info ? "news?mine=1" : null);
   const mineEvents = useApi<EventItem[]>(me.can_publish ? "events?mine=1" : null);
+
+  const myEvents = useMemo(() => {
+    const now = Date.now();
+    const all = mineEvents.data ?? [];
+    const isPast = (e: EventItem) => eventEnd(e).getTime() < now;
+    return {
+      next: all.filter((e) => !isPast(e)).sort((a, b) => a.start.localeCompare(b.start)),
+      past: all.filter(isPast).sort((a, b) => b.start.localeCompare(a.start)),
+    };
+  }, [mineEvents.data]);
 
   const done = (saved?: Reviewable) => {
     setEditing(null);
@@ -62,7 +75,7 @@ export default function Publish() {
 
       <h2>Mes publications</h2>
       <div className="card">
-        {(mineNews.data ?? []).map((n) => (
+        {kind === "news" && (mineNews.data ?? []).map((n) => (
           <div key={`n${n.id}`} className="mine">
             <div><span className="chip">{n.pinned ? "info épinglée" : "info"}</span> {n.title}
               <ForLine p={n} /><StatusLine p={n} /></div>
@@ -72,17 +85,30 @@ export default function Publish() {
             </div>
           </div>
         ))}
-        {(mineEvents.data ?? []).map((e) => (
-          <div key={`e${e.id}`} className="mine">
-            <div><span className="chip">événement</span> {e.title} <span className="muted small">{fmtDay(e.start)} {fmtTime(e.start)}</span>
-              <ForLine p={e} /><StatusLine p={e} /></div>
-            <div className="mine-actions">
-              <button className="link" onClick={() => startEdit("event", e)}>modifier</button>
-              <button className="link danger" onClick={() => remove("event", e.id as number)}>supprimer</button>
-            </div>
+        {kind === "news" && mineNews.data && !mineNews.data.length && <p className="muted">Aucune info publiée pour l'instant.</p>}
+        {kind === "event" && <>
+          <div className="seg mine-when" role="tablist">
+            <button role="tab" aria-selected={when === "next"} className={when === "next" ? "on" : ""} onClick={() => setWhen("next")}>
+              À venir{mineEvents.data ? ` (${myEvents.next.length})` : ""}
+            </button>
+            <button role="tab" aria-selected={when === "past"} className={when === "past" ? "on" : ""} onClick={() => setWhen("past")}>
+              Passés{mineEvents.data ? ` (${myEvents.past.length})` : ""}
+            </button>
           </div>
-        ))}
-        {!mineNews.data?.length && !mineEvents.data?.length && <p className="muted">Rien publié pour l'instant.</p>}
+          {myEvents[when].map((e) => (
+            <div key={`e${e.id}`} className="mine">
+              <div><span className="chip">événement</span> {e.title} <span className="muted small">{fmtDay(e.start)} {fmtTime(e.start)}</span>
+                <ForLine p={e} /><StatusLine p={e} /></div>
+              <div className="mine-actions">
+                <button className="link" onClick={() => startEdit("event", e)}>modifier</button>
+                <button className="link danger" onClick={() => remove("event", e.id as number)}>supprimer</button>
+              </div>
+            </div>
+          ))}
+          {mineEvents.data && !myEvents[when].length && (
+            <p className="muted">{when === "next" ? "Aucun événement à venir." : "Aucun événement passé."}</p>
+          )}
+        </>}
       </div>
     </div>
   );
@@ -412,10 +438,11 @@ function ReviewItem({ kind, item, onDone }: { kind: "news" | "events"; item: New
 
   return (
     <article className="review-item">
-      <p className="small muted">
-        <span className="chip">{kind === "news" ? "info" : "événement"}</span> {item.author?.line}
-        {item.pending_for?.length ? ` · pour ${item.pending_for.join(", ")}` : ""}
+      <p className="review-who">
+        <b>{item.requested_by || item.author?.line || "Quelqu'un"}</b> propose {kind === "news" ? "une info" : "un événement"}
+        {item.pending_for?.length ? ` pour ${item.pending_for.join(", ")}` : ""}
       </p>
+      {item.requested_by && item.author?.line && <p className="small muted">{item.author.line}</p>}
       <h3 className="info-obj">[{item.title}]</h3>
       {"start" in item && <p className="small">{fmtDay(item.start)} {fmtTime(item.start)}{item.location ? ` · ${item.location}` : ""}</p>}
       {text && <p className="review-text">{text}</p>}

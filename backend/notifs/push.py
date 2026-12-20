@@ -250,7 +250,9 @@ def _deliver_review(model, pk):
     users = get_user_model().objects.filter(
         pk__in=PushSubscription.objects.values("user_id")
     ).select_related("profile")
-    who = author_line(obj.author)
+    from content.rights import requested_by
+
+    who = requested_by(obj.author, obj)
     data = {
         "title": f"📝 {_kind_word(obj)} à valider : [{obj.title}]",
         "body": f"Proposée par {who}" if who else "Nouvelle proposition",
