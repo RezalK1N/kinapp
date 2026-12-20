@@ -6,7 +6,11 @@ import Icon from "../components/Icon";
 /** Onglet Drive : les dossiers d'équipe du NAS, vus avec le compte du PG.
  *  `/drive` = ses espaces, `/drive?p=/drive rezal/…` = un dossier. */
 
-const OFFICE_EXT = new Set(["docx", "doc", "odt", "rtf", "txt", "xlsx", "xls", "ods", "csv", "pptx", "ppt", "odp", "pdf"]);
+const WORD_EXT = ["docx", "docm", "dotx", "doc", "odt", "rtf", "txt", "pdf"];
+const SHEET_EXT = ["xlsx", "xlsm", "xlsb", "xltx", "xltm", "xls", "ods", "csv"];
+const SLIDE_EXT = ["pptx", "pptm", "ppsx", "potx", "ppt", "odp"];
+// Même liste que drive/office.py (TYPES).
+const OFFICE_EXT = new Set([...WORD_EXT, ...SHEET_EXT, ...SLIDE_EXT]);
 const IMAGE_EXT = new Set(["jpg", "jpeg", "png", "gif", "webp", "heic", "bmp"]);
 
 export const ext = (name: string) => (name.includes(".") ? name.split(".").pop()!.toLowerCase() : "");
@@ -14,9 +18,9 @@ export const ext = (name: string) => (name.includes(".") ? name.split(".").pop()
 function iconFor(it: DriveItem): string {
   if (it.dir) return "folder";
   const e = ext(it.name);
-  if (["docx", "doc", "odt", "rtf", "txt", "pdf"].includes(e)) return "doc";
-  if (["xlsx", "xls", "ods", "csv"].includes(e)) return "sheet";
-  if (["pptx", "ppt", "odp"].includes(e)) return "slides";
+  if (WORD_EXT.includes(e)) return "doc";
+  if (SHEET_EXT.includes(e)) return "sheet";
+  if (SLIDE_EXT.includes(e)) return "slides";
   if (IMAGE_EXT.has(e)) return "photo";
   return "file";
 }

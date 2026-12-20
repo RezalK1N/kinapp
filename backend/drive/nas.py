@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import uuid
+from urllib.parse import urlencode
 from dataclasses import dataclass
 
 import requests
@@ -310,8 +311,13 @@ class Nas:
                               "path": folder, "create_parents": "false",
                               "overwrite": "true" if overwrite else "false", "_sid": self.sid},
                              name, fileobj, size)
+        # DSM lit le jeton de l'envoi dans l'adresse, pas dans le formulaire (sinon 119 « session
+        # inconnue », ce qui déconnectait le PG du Drive à chaque dépôt). Requête serveur à serveur :
+        # l'adresse ne passe par aucun navigateur ni journal de Kinapp.
+        query = urlencode({"api": "SYNO.FileStation.Upload", "version": 2, "method": "upload",
+                           "_sid": self.sid})
         try:
-            r = self.http.post(_entry() + "?api=SYNO.FileStation.Upload&version=2&method=upload",
+            r = self.http.post(f"{_entry()}?{query}",
                                data=body, headers={"Content-Type": body.content_type},
                                timeout=max(self.timeout, 300))
             r.raise_for_status()
