@@ -30,6 +30,15 @@ export const eventEnd = (e: EventItem) =>
   e.end ? new Date(e.end) : new Date(new Date(e.start).getTime() + DEFAULT_LEN * 60_000);
 
 /**
+ * « Journée entière » ce jour-là : l'événement couvre toute la plage visible (8h-23h),
+ * comme des vacances Lise ou un week-end d'inté. Il s'affiche alors en pastille en haut
+ * de la journée au lieu de remplir la colonne.
+ */
+export function isAllDay(e: EventItem, day: Date): boolean {
+  return new Date(e.start).getTime() <= at(day, DAY_START).getTime() && eventEnd(e).getTime() >= at(day, DAY_END).getTime();
+}
+
+/**
  * Place les événements d'un jour dans la grille : on coupe à 8h et 23h, un
  * événement entièrement hors plage reste visible au bord le jour où il commence,
  * et les événements qui se chevauchent se partagent la largeur de la colonne.

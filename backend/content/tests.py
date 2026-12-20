@@ -521,6 +521,8 @@ class ProposalTests(TestCase):
         queue = comm.get("/api/news?review=1").json()
         self.assertEqual([n["title"] for n in queue], ["Soirée Elec"])
         self.assertTrue(queue[0]["can_review"])
+        # bucque (sinon nom) de qui propose, puis l'association au nom de laquelle il le fait
+        self.assertRegex(queue[0]["requested_by"], r"^\S.*, au nom de Elec$")
         self.assertEqual(client_for("comm").get("/api/me").json()["can_review"], True)
         self.assertEqual(pg.post(f"/api/news/{nid}/review", {"decision": "accept"}, format="json").status_code, 403)
         r = comm.post(f"/api/news/{nid}/review", {"decision": "accept"}, format="json")
@@ -544,6 +546,22 @@ class ProposalTests(TestCase):
         # retirer le canal à faire valider : publiée tout de suite, pour l'Elec seulement
         r = pg.patch(f"/api/news/{nid}", {"audiences": ["elec"]}, format="json")
         self.assertEqual(r.json()["status"], "published")
+
+    def test_event_proposal_says_who_and_for_which_association(self, _):
+        from accounts.models import Profile
+
+        user = sync_user(MOCK_USERS["pg"])
+        Profile.objects.update_or_create(user=user, defaults={"custom_bucque": "Hibou", "kfet_bucque": "", "bucque": ""})
+        r = client_for("pg").post("/api/events", {"title": "Soirée", "start": "2030-01-10T20:00",
+                                                    "audiences": ["225"]}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        queue = client_for("comm").get("/api/events?review=1").json()
+        self.assertEqual(queue[0]["requested_by"], "Hibou, au nom de Elec")
+        Profile.objects.filter(user=user).update(custom_bucque="")
+        Profile.objects.filter(user=user).update(custom_bucque="", kfet_bucque="", bucque="")
+        type(user).objects.filter(pk=user.pk).update(last_name="Dupont")
+        self.assertEqual(client_for("comm").get("/api/events?review=1").json()[0]["requested_by"],
+                         "Dupont, au nom de Elec")
 
     def test_mixed_channels_wait_for_the_proposed_one(self, _):
         r = client_for("pg").post("/api/news", {"title": "Mix", "audiences": ["elec", "226"]}, format="json")

@@ -76,6 +76,12 @@ seul (`EventPermission`, `content/permissions.py` ; le sérialiseur force `only_
 droit de canal, refuse les autres canaux). Il ne touche qu'à ses événements perso ; bouton « Supprimer »
 dans le détail de l'Agenda. Les infos restent réservées aux publieurs. Pas testé en navigateur (build + tsc seulement).
 
+Journée entière (Rézal, 2026-12-20) : un événement qui couvre toute la plage 8h-23h d'un jour
+(`agenda.isAllDay` : vacances Lise, week-end) n'est plus un bloc de la colonne mais une **pastille**
+en haut du jour (ligne `.wk-allday` sous les dates, `.wk-pill`, mêmes couleurs, clic = détail).
+Un événement de plusieurs jours a une pastille par jour couvert entièrement, un bloc les autres jours.
+Samedi/dimanche s'affichent aussi s'ils n'ont qu'une pastille.
+
 Couleurs (Rézal, 2026-12-06) : activités de la rez en **vert** (`--ev-rez: #17834a`),
 contrôles en **rouge** (`kind-exam` : types TEST/TEST_OH/EXAMEN, ou mot « test » dans le
 module, le titre ou la description Lise), TP bleu franc, ED violet, CM jaune orangé.
@@ -945,6 +951,16 @@ onglet (Promoam, Imprimante = zachine, Plex, Drive = drive.rezal.fr, Wifi = niki
 après les pages internes. Un lien de l'admin avec la même adresse est masqué (pas de doublon).
 Icônes `school` et `printer` ajoutées dans `Icon.tsx`. Reste à faire : l'onglet Drive intégré
 (thread à part), le reste du message de Rézal du 2026-12-16 (arbre, rôles de publication, agenda, photos).
+
+### Propositions signées et Mes publications filtrées (2026-12-20)
+
+Demande de Rézal. File « À valider » : « **Hibou, au nom de Elec** propose un événement pour
+Prom's 225 » (`requested_by` dans l'API = `rights.requested_by` : bucque, sinon nom de famille,
+puis les associations où l'auteur est Zident (`publisher_users`), celles cochées dans la publication
+s'il est Zt de plusieurs). Même texte dans la notif « à valider ». Ligne Prénom Nom "Bucque Fams" dessous.
+Mes publications suit le bouton Info / Événement du formulaire ; événements rangés en « À venir »
+(par date croissante) / « Passés » (fin dépassée, plus récents d'abord). Test
+`test_event_proposal_says_who_and_for_which_association`.
 
 ### « Moi seul » dans Publier pour (2026-12-16, suite de la #38)
 

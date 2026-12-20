@@ -196,6 +196,24 @@ textarea { resize: vertical; }
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
   overflow: hidden; margin-bottom: 10px; user-select: none;
 }
+.wk.has-allday { grid-template-rows: auto auto calc(var(--hours) * var(--hour)); }
+/* Journée entière : petite pastille en haut du jour (vacances, week-end d'inté…). */
+.wk-allcorner { border-bottom: 1px solid var(--line); }
+.wk-allday { display: flex; flex-direction: column; gap: 2px; padding: 3px 2px; min-width: 0; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.wk-allday.today { background-color: color-mix(in srgb, var(--red) 5%, transparent); }
+.wk-pill {
+  display: block; width: 100%; min-width: 0; margin: 0; padding: 2px 3px; border: 0; border-radius: 6px;
+  background: var(--ev-rez); color: #fff; font: inherit; font-size: 10px; font-weight: 600; line-height: 1.3;
+  text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.wk-pill.src-ecole { background: var(--ev-ecole); }
+.wk-pill.kind-cm { background: var(--ev-cm); color: #241500; }
+.wk-pill.kind-ed { background: var(--ev-ed); }
+.wk-pill.kind-tp { background: var(--ev-tp); }
+.wk-pill.kind-exam { background: var(--red); }
+.wk-pill.past { filter: saturate(0.3) brightness(0.92); }
+.wk-pill.sel { outline: 2px solid var(--ink); outline-offset: 1px; }
+@media (min-width: 560px) { .wk-pill { font-size: 12px; } }
 .wk-day { display: flex; flex-direction: column; align-items: center; padding: 6px 0 4px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); line-height: 1.2; }
 .wk-corner { border-bottom: 1px solid var(--line); }
 .wk-day span { font-size: 11px; color: var(--mute); }
@@ -648,6 +666,9 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 .review-item p, .review-item h3 { margin: 0; }
 .review-item .review-text { white-space: pre-wrap; font-size: 14px; max-height: 9em; overflow: auto; }
 .review-item .row { gap: 8px; }
+.review-item .review-who { font-size: 14px; }
+.mine-when { margin: 4px 0 6px; }
+.mine-when button { font-size: 14px; padding: 7px; }
 .info-mod { margin-top: 6px; align-self: flex-start; }
 .rights-h { font-size: 13px; font-weight: 600; margin: 12px 0 4px; color: var(--slate); }
 .rights-list { list-style: none; margin: 0; padding: 0; }
