@@ -31,6 +31,10 @@ export default defineConfig({
       },
       workbox: {
         cacheId: "kinapp-xlvi",
+        // La nouvelle version prend la main tout de suite. À dire ici : le plugin ne le fait
+        // seul que si `injectRegister` est « auto », sinon elle attend que tout soit fermé.
+        skipWaiting: true,
+        clientsClaim: true,
         // Réception et clic des notifications push (public/push-sw.js).
         importScripts: ["push-sw.js"],
         // L'API, l'admin et les médias ne passent jamais par le cache de l'appli.
