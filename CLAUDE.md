@@ -496,10 +496,9 @@ Mise à jour du 2026-12-11 : PR #26 à #30 et #18 fusionnées dans `main` (616c4
 fusionnées en local car GitHub voyait un faux conflit, deux bases de fusion ; #17 fermée, reprise
 ici), déployées (`KINAPP_TAG=616c4f8`, sauvegarde `2026-12-11_2024` juste avant). Migrations
 `content` 0004 à 0009 et `fams.0001` appliquées, health OK, front public = build local, connexion
-testée (réponse normale de niki à un faux compte). **Constat** : la crontab de `rezal` sur la VM
-est vide, aucune sauvegarde automatique depuis le 2026-12-06 ; remettre
-`15 4 * * * /opt/kinapp/deploy/kinapp/backup.sh >> /var/backups/kinapp/backup.log 2>&1`
-(refusé par les garde-fous de Claude sans accord explicite de Rézal).
+testée (réponse normale de niki à un faux compte). Sauvegarde
+automatique remise le 2026-12-22 (accord de Rézal) : crontab de `rezal`, `15 3 * * *` car la VM est en
+UTC (4h15 à Paris l'hiver, 5h15 l'été), journal `/var/backups/kinapp/backup.log`, essayée une fois.
 
 Mise à jour automatique de la PWA (2026-12-11, PR #31, déployée `ba316f9`) : l'appli installée gardait
 l'ancien code car la page ouverte en arrière-plan ne se rechargeait jamais. `frontend/src/pwa.ts`
@@ -1036,7 +1035,8 @@ Claude Doc « Cahier des charges du site Kfet ».
   les rôles Kinapp (admin, ZiO, comm, « Base de données ») ne sont relus qu'à la connexion.
 Vérifié : 265 tests (31 nouveaux), test de 25 ventes simultanées sous PostgreSQL, `tsc`, build, essai
 dans un navigateur ordi et téléphone avec de faux PG.
-PR #44 (PWA) déployée le même jour (`1336748`, sauvegarde `2026-12-22_1137`).
+PR #44 (PWA) puis #45 (grip'ss O) déployées le même jour (`c137cbe`, sauvegarde `2026-12-22_1256`) ;
+vérifié sur la VM : le groupe est lu, ses membres entrent avec le seul droit « stats ».
 En prod le 2026-12-22 (PR #43, `KINAPP_TAG=17ec4cf`, sauvegarde `2026-12-22_1056` juste avant) :
 migration appliquée, première copie faite (19 lieux, 107 catégories, 368 produits, 790 PG), `caisse_verif` = 0
 écart. « Ce poste » montre bien l'adresse du navigateur et pas celle d'un proxy (vu de l'extérieur ;
