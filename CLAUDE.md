@@ -1045,3 +1045,21 @@ Déploiement possible sans Touille : console Proxmox d'archi, puis SSH vers la V
 conteneur `ssh-rebond-temp` (Rézal tape le mot de passe).
 Reste à faire : GRANT facultatifs (sans eux : aucun code court, aucune catégorie biffute, pas de prix
 libres, PG bloqués ni chronos), puis refaire la copie ; déclarer les PC de caisse. Pour la bascule : HelloAsso et l'onglet Kfet à brancher sur la nouvelle base.
+
+## Onglets Notes et Absences (Lise), 2026-12-22, branche `claude/project-thread-xm7ce4`
+
+Demande de Rézal : consulter ses notes et ses absences, sans retaper son mot de passe à chaque fois.
+Détail : `docs/notes-absences.md`.
+- Source : pages de Lise lues avec le **compte de l'école du PG** (pas d'API ; étapes reprises de
+  better-lise). `backend/ecole/scolarite.py` (session, menus, tableaux), `dom.py` (petit arbre HTML).
+- Mot de passe : une fois **par appareil** si « Rester connecté » est coché (180 j), sinon accès de 12 h.
+  `ecole/coffre.py` : chiffré avec `SECRET_KEY` + une clé qui n'est que dans un cookie HttpOnly de
+  l'appareil (table `ecole_lisedevice`, migration `ecole/0001`). Kinapp ne peut donc pas lire Lise en
+  tâche de fond : une notification « nouvelle note » demanderait de changer ce choix.
+- Front : `pages/Scolarite.tsx` (`/notes`, `/absences`), tuiles dans Services, styles `.sc-*`.
+- Confidentialité et registre complétés (Kinapp garde désormais un mot de passe, celui de l'école, si
+  le PG le demande).
+Vérifié : tests `ecole/test_scolarite.py` contre un faux Lise, build, parcours complet dans un navigateur.
+**Jamais essayé sur le vrai Lise** (pas de compte ; connexion au serveur de l'école OK depuis le cloud).
+Reste à faire : `migrate`, puis `docker compose exec api python manage.py lise_essai <identifiant>` sur la
+VM avant d'annoncer les onglets ; vérifier la charte informatique de l'école (mot de passe confié à un tiers).

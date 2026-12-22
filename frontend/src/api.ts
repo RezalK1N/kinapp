@@ -451,3 +451,24 @@ export function driveUpload(folder: string, file: File, onProgress: (ratio: numb
     xhr.send(form);
   });
 }
+
+// --- Notes et absences (Lise, avec le compte du PG) ---
+export type LiseNote = {
+  date: string; code: string; title: string;
+  /** Texte de Lise (« 14,50 »), vide si pas de note ; `value` = le nombre. */
+  note: string; value: number | null;
+  absence: string; comment: string; teachers: string;
+  /** « S7 », tiré du code ; vide si le code n'en dit rien. */
+  semester: string;
+};
+export type LiseAbsence = {
+  date: string; reason: string; duration: string; minutes: number; time: string;
+  course: string; teachers: string; subject: string; excused: boolean;
+};
+/** `complete` = false : le tableau de Lise a plus de lignes que ce qu'on a pu lire. */
+type LisePage = { updated_at: string; complete: boolean; skipped: number };
+export type LiseNotes = LisePage & { items: LiseNote[] };
+export type LiseAbsences = LisePage & { items: LiseAbsence[]; minutes: number; minutes_unexcused: number };
+export type LiseState<P> = {
+  connected: boolean; remembered: boolean; lise_id: string; needs_login?: boolean; page: P | null; stale: boolean;
+};
