@@ -18,3 +18,27 @@ class LiseDevice(models.Model):
 
     def __str__(self):
         return f"Appareil n° {self.pk}"
+
+
+class Subject(models.Model):
+    """UE de l'école et son nombre d'heures (Lise ne le donne pas). Import : `ue_import`."""
+
+    code = models.CharField("code", max_length=20, blank=True, help_text="Celui des codes de notes Lise : MDSA dans FITE_S7_MDSA_DS1.")
+    name = models.CharField("nom", max_length=150)
+    semester = models.CharField("semestre", max_length=10, blank=True, help_text="S7, GIM2… Utile si la matière revient plusieurs semestres.")
+    hours = models.DecimalField("heures au total", max_digits=6, decimal_places=2)
+    keywords = models.CharField("mots-clés", max_length=200, blank=True,
+                                help_text="Séparés par des virgules. Tous présents dans le cours = cette UE, si le nom ne suffit pas.")
+
+    class Meta:
+        verbose_name = "UE"
+        verbose_name_plural = "UE et heures"
+        ordering = ["semester", "name"]
+        constraints = [models.UniqueConstraint(fields=["name", "semester"], name="ue_unique")]
+
+    def __str__(self):
+        return f"{self.name} ({self.semester})" if self.semester else self.name
+
+    @property
+    def keyword_list(self) -> list[str]:
+        return [k.strip() for k in self.keywords.split(",") if k.strip()]

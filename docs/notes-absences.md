@@ -31,6 +31,22 @@ Une fois par appareil, si on coche « Rester connecté sur cet appareil » (180 
 
 La dernière copie s'affiche tout de suite ; Lise est relue si elle a plus de 30 minutes.
 
+## Tri, UE et règle des 20 %
+
+- Notes : tri par date (celle de Lise), matière ou semestre, filtre par semestre. Semestre et UE
+  sont lus dans le code Lise (`FITE_S7_MDSA_DS1` -> S7, MDSA ; forme vue dans better-lise, à
+  confirmer sur de vrais codes).
+- Absences : vue générale, et vue par UE avec heures non justifiées, part du total de l'UE et
+  heures restantes avant 20 % (`LISE_ABSENCE_LIMIT_PERCENT`). Une absence sans motif compte
+  comme non justifiée ; tout autre motif que « Non excusé » compte comme justifié.
+- Le total d'heures n'est pas dans Lise : table « UE et heures » de `/admin` (rôle `rezal`,
+  à la prochaine connexion), remplie par
+  `manage.py ue_import heures.xlsx [--onglet NOM] [--apply]` (essai à blanc par défaut ; colonnes
+  nom et heures, et si possible code, semestre, mots-clés). UE inconnue = heures seules.
+- Lise ne donne pas de code pour une absence : on cherche le code, le nom ou les mots-clés de l'UE
+  dans l'intitulé du cours (`ecole/ue.py`). Deux UE possibles = aucune.
+- Les heures restantes ne s'affichent pas si une absence n'a pas pu être lue.
+
 ## API
 
 - `POST /api/lise/connect` `{lise_id, password, remember}`, `POST /api/lise/disconnect` (tous les appareils)

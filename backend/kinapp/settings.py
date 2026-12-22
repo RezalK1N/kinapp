@@ -362,6 +362,8 @@ LISE_PORTAL = {
     "REMEMBER_DAYS": env.int("LISE_PORTAL_REMEMBER_DAYS", default=180),
     "SESSION_HOURS": env.int("LISE_PORTAL_SESSION_HOURS", default=12),
     "MAX_FAILURES": env.int("LISE_PORTAL_MAX_FAILURES", default=3),
+    # Règle de l'école : pas plus de 20 % d'absences non justifiées dans une UE.
+    "ABSENCE_LIMIT_PERCENT": env.int("LISE_ABSENCE_LIMIT_PERCENT", default=20),
 }
 
 # --- Recharge Kfet par HelloAsso, lancée depuis Kinapp -----------------------------

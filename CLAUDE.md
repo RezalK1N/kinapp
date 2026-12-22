@@ -1063,3 +1063,14 @@ Vérifié : tests `ecole/test_scolarite.py` contre un faux Lise, build, parcours
 **Jamais essayé sur le vrai Lise** (pas de compte ; connexion au serveur de l'école OK depuis le cloud).
 Reste à faire : `migrate`, puis `docker compose exec api python manage.py lise_essai <identifiant>` sur la
 VM avant d'annoncer les onglets ; vérifier la charte informatique de l'école (mot de passe confié à un tiers).
+
+### Tri des notes, absences par UE (2026-12-22, même branche)
+
+Demande de Rézal. Notes triées par date, matière ou semestre. Absences : compteur non justifié, « Vue
+générale » et « Par UE » (heures non justifiées, % du total de l'UE, heures encore possibles avant 20 %).
+- `ecole/ue.py` rattache notes et absences aux UE (`ecole.Subject`, migration `ecole/0002`, /admin « UE et
+  heures » pour le rôle `rezal`), calculé à l'affichage. `manage.py ue_import <xlsx|csv> [--apply]`.
+- Reste à faire : recevoir de Rézal l'Excel des heures par UE (l'importer sur la VM, ajuster les titres de
+  colonnes si besoin) ; confirmer la forme des codes de notes sur de vraies notes.
+- **Moyennes par UE : pas codé, à discuter avec Rézal.** Coefficients seulement dans un Excel ; piste
+  proposée : relier par le code Lise (UE + épreuve), avec correction à la main partagée entre PG.

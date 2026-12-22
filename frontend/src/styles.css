@@ -764,3 +764,12 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 .sc-totals > div { display: flex; flex-direction: column; }
 .sc-totals b { font-size: 22px; }
 .sc-foot { margin-top: 16px; }
+.sc-sem > span { align-self: center; min-width: 62px; }
+.sc-group { margin: 16px 0 8px; }
+.sc-row-head { display: flex; align-items: baseline; gap: 12px; }
+.sc-bar-ue { position: relative; height: 8px; border-radius: 4px; background: var(--panel); margin: 6px 0; overflow: hidden; }
+.sc-bar-ue > span { display: block; height: 100%; background: var(--slate); }
+.sc-bar-ue > span.over { background: var(--red); }
+.sc-bar-ue::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: var(--ink); }
+.sc-sub { margin-top: 6px; }
+.sc-sub li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-top: 1px solid var(--line); }

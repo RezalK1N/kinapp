@@ -460,15 +460,25 @@ export type LiseNote = {
   absence: string; comment: string; teachers: string;
   /** « S7 », tiré du code ; vide si le code n'en dit rien. */
   semester: string;
+  /** Code de l'UE lu dans `code` (« MDSA »), et son nom s'il est connu de /admin. */
+  ue: string; ue_name: string;
 };
 export type LiseAbsence = {
   date: string; reason: string; duration: string; minutes: number; time: string;
   course: string; teachers: string; subject: string; excused: boolean;
+  /** Clé de son UE dans `ues`. */
+  ue: string;
+};
+/** Absences d'une UE, en minutes. `total`, `percent` : null si le nombre d'heures est inconnu.
+ *  `left` : reste avant la limite (négatif = dépassée), null si on n'est pas sûr du compte. */
+export type LiseUe = {
+  key: string; name: string; semester: string; total: number | null;
+  minutes: number; minutes_unexcused: number; percent: number | null; left: number | null;
 };
 /** `complete` = false : le tableau de Lise a plus de lignes que ce qu'on a pu lire. */
 type LisePage = { updated_at: string; complete: boolean; skipped: number };
 export type LiseNotes = LisePage & { items: LiseNote[] };
-export type LiseAbsences = LisePage & { items: LiseAbsence[]; minutes: number; minutes_unexcused: number };
+export type LiseAbsences = LisePage & { items: LiseAbsence[]; minutes: number; minutes_unexcused: number; ues: LiseUe[]; limit_percent: number };
 export type LiseState<P> = {
   connected: boolean; remembered: boolean; lise_id: string; needs_login?: boolean; page: P | null; stale: boolean;
 };

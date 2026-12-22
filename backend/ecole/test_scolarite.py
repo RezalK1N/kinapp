@@ -15,16 +15,17 @@ from accounts.backends import sync_user
 from accounts.models import Profile
 from accounts.providers.base import Identity
 
-from . import coffre, dom, scolarite
-from .models import LiseDevice
+from . import coffre, dom, scolarite, ue
+from .management.commands.ue_import import read_rows
+from .models import LiseDevice, Subject
 
 LISE_ID, PASSWORD = "2024-4677", "mdp-ecole-tr0p-bien"
 
 NOTES = [
-    ("12/11/2026", "FITE_S7_MECA_FLUIDES_DS1", "Mécanique des fluides - DS1", "14,50", "", "", "DUPONT Jean"),
-    ("03/12/2026", "FITE_S7_GIPA_PROJET", "GIPA - Projet", "16", "", "Bon travail &amp; soigné", "MARTIN Anne"),
-    ("20/05/2026", "FITE_S6_THERMO_EX", "Thermodynamique - Examen", "8,25", "", "", "DURAND Paul"),
-    ("18/05/2026", "FITE_S6_LV1_ORAL", "Anglais - Oral", "", "Absence excusée", "", "SMITH Ann"),
+    ("12/11/2026", "FITE_S7_MDFL_DS1", "Mécanique des fluides - DS1", "14,50", "", "", "DUPONT Jean"),
+    ("03/12/2026", "FITE_S7_GIPA_PROJ", "GIPA - Projet", "16", "", "Bon travail &amp; soigné", "MARTIN Anne"),
+    ("20/05/2026", "FITE_S6_THER_EXAM", "Thermodynamique - Examen", "8,25", "", "", "DURAND Paul"),
+    ("18/05/2026", "FITE_S6_ANS6_ORAL", "Anglais - Oral", "", "Absence excusée", "", "SMITH Ann"),
 ]
 ABSENCES = [
     ("02/12/2026", "Non excusé", "2:00", "08:00 - 10:00", "FITE_S7_MECA CM", "DUPONT Jean", "Mécanique des fluides"),
@@ -230,7 +231,7 @@ class PortalTests(TestCase):
         self.client.post("/api/lise/notes")
         row = LiseDevice.objects.get()
         selector, key = cookie.value.split(".")
-        for secret in (PASSWORD, key, "MECA"):
+        for secret in (PASSWORD, key, "MDFL"):
             self.assertNotIn(secret, row.blob + row.selector)
         request = type("R", (), {"COOKIES": {coffre.COOKIE: f"{selector}.autre-cle"}, "user": self.client.user})
         self.assertIsNone(coffre.load(request))
@@ -311,3 +312,59 @@ class PortalTests(TestCase):
         Profile.objects.update(terms_version="")
         self.assertEqual(self.connect().status_code, 403)
         self.assertEqual(self.lise.logins, 0)
+
+
+def absence(subject, course="", minutes=120, excused=False):
+    return {"subject": subject, "course": course, "minutes": minutes, "excused": excused}
+
+
+class UeTests(TestCase):
+    def ues(self, *items, **page):
+        d = ue.with_absences({"items": list(items), "complete": True, "skipped": 0, **page})
+        return {u["name"]: u for u in d["ues"]}
+
+    def test_percent_and_hours_left(self):
+        Subject.objects.create(name="Mécanique des fluides", hours=50)
+        u = self.ues(absence("Mécanique des fluides"), absence("mecanique des fluides", minutes=60),
+                     absence("Mécanique des fluides", minutes=240, excused=True))["Mécanique des fluides"]
+        self.assertEqual((u["minutes"], u["minutes_unexcused"], u["percent"], u["left"]), (420, 180, 6.0, 420))
+
+    def test_limit_exceeded(self):
+        Subject.objects.create(name="Anglais", hours=10)
+        u = self.ues(absence("Anglais", minutes=150))["Anglais"]
+        self.assertEqual((u["percent"], u["left"]), (25.0, -30))
+
+    def test_no_hours_left_when_unsure(self):
+        """Jamais « tu peux encore sécher » si une absence manque peut-être au compte."""
+        Subject.objects.create(name="Anglais", hours=50)
+        self.assertIsNone(self.ues(absence("Anglais"), complete=False)["Anglais"]["left"])
+        self.assertIsNone(self.ues(absence("Anglais"), skipped=1)["Anglais"]["left"])
+        self.assertIsNone(self.ues(absence("Anglais"), absence("Anglais", minutes=0))["Anglais"]["left"])
+
+    def test_unknown_total(self):
+        u = self.ues(absence("Philo", "FITE_S7_PHIL CM"))["Philo"]
+        self.assertEqual((u["semester"], u["total"], u["percent"], u["left"]), ("S7", None, None, None))
+
+    def test_matching(self):
+        mdsa = Subject.objects.create(name="MDSA - Solides avancés", code="MDSA", semester="GIM2", keywords="mecanique,solide", hours=50)
+        mdsi = Subject.objects.create(name="Solides", code="MDSI", semester="GIM1", keywords="mecanique,solide", hours=80)
+        subjects = [mdsa, mdsi]
+        for course, expected in {"GIM2 Mecanique des solides CM": mdsa, "GIM1 Mecanique des solides TD": mdsi,
+                                 "FITE_S7_MDSA_CM": mdsa, "Mecanique des solides": None, "Anglais": None}.items():
+            self.assertEqual(ue.match(absence("", course), subjects), expected, course)
+
+    def test_notes_get_their_ue(self):
+        Subject.objects.create(name="Mécanique des fluides", code="MDFL", hours=50)
+        items = ue.with_notes({"items": [{"code": "FITE_S7_MDFL_DS1"}, {"code": "bizarre"}]})["items"]
+        self.assertEqual([(n["ue"], n["ue_name"]) for n in items], [("MDFL", "Mécanique des fluides"), ("", "")])
+
+    def test_import_table(self):
+        found, ignored = read_rows([
+            ["Heures 2026-2027"], ["Code UE", "Matière", "Semestre", "Total heures"],
+            ["MDFL", "Mécanique des fluides", "S7", "50"], ["ANS7", "Anglais", "S7", "22,5 h"],
+            ["", "", "", ""], ["X", "Sans heures", "S7", ""], ["ANS7", "Anglais", "S7", "30"]])
+        self.assertEqual([(u["code"], u["name"], str(u["hours"])) for u in found],
+                         [("MDFL", "Mécanique des fluides", "50.00"), ("ANS7", "Anglais", "22.50")])
+        self.assertEqual(len(ignored), 2)
+        with self.assertRaises(ValueError):
+            read_rows([["a", "b"]])

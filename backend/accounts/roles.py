@@ -28,6 +28,7 @@ ADMIN_GROUPS = [
     (REZAL, "Droits de publication", ["content.publishrole", "content.roleright", "content.audience"]),
     # Base du nouveau site Kfet (caisse/admin.py : le journal d'argent y est en lecture seule).
     (REZAL, "Base du site Kfet", ["caisse"]),
+    (REZAL, "UE et heures", ["ecole.subject"]),
 ]
 
 # Rôles qui en donnent d'autres : le ZiO (zt_cercle) a aussi les droits admin.

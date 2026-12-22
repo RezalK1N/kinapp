@@ -15,7 +15,7 @@ from rest_framework.response import Response
 from accounts.models import Profile
 from accounts.views import LoginThrottle, terms_accepted
 
-from . import coffre, lise, scolarite
+from . import coffre, lise, scolarite, ue
 from .models import LiseDevice
 
 log = logging.getLogger("kinapp.lise")
@@ -235,7 +235,8 @@ def _lise_page(request, kind: str):
                 return error
         finally:
             shared.delete(lock)
-    return Response({**_state(request, vault), "page": vault.data["pages"].get(kind),
+    page = vault.data["pages"].get(kind)
+    return Response({**_state(request, vault), "page": ue.DECORATE[kind](page) if page else None,
                      "stale": _age(vault, kind) > settings.LISE_PORTAL["TTL"]})
 
 
