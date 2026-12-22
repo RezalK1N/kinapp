@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import type { Service } from "../api";
+import { useMe } from "../auth";
 import Icon from "../components/Icon";
 import ServiceTile from "../components/ServiceTile";
 import { useApi } from "../hooks";
@@ -31,6 +32,7 @@ export const EXTERNAL_PAGES = [
 ];
 
 export default function Services() {
+  const me = useMe();
   const { data, error } = useApi<Service[]>("services");
   // Un lien de l'admin qui pointe vers une de ces pages ferait doublon.
   const links = data?.filter(
@@ -40,6 +42,15 @@ export default function Services() {
     <div className="page">
       <h1>Services</h1>
       <div className="tiles">
+        {me.can_caisse && (
+          <Link className="tile priv" to="/caisse">
+            <Icon name="kfet" />
+            <div>
+              <div className="tile-name">Nouveau site Kfet</div>
+              <div className="muted small">En test, team Rézal</div>
+            </div>
+          </Link>
+        )}
         {SERVICE_PAGES.map((p) => (
           <Link key={p.to} className="tile" to={p.to}>
             <Icon name={p.icon} />

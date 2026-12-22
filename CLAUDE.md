@@ -1008,3 +1008,27 @@ pour qui a un droit de publier ailleurs : `audiences: ["moi"]` met `only_author`
 refusée combinée à d'autres canaux (`content/serializers.py`). Un PG sans aucun droit n'a pas la case
 (rien de coché = déjà lui seul). Test `test_publisher_can_keep_event_for_self_only`.
 
+## Nouveau site Kfet (caisse), en test (2026-12-22, branche `claude/project-thread-i3my3b`)
+
+Demande de Rézal : remplaçant de GestionKIN dans Kinapp, réservé à la team Rézal tant que ce n'est
+pas stable. Détail, mise en route et bascule : `docs/caisse.md`. Cahier des charges complété :
+Claude Doc « Cahier des charges du site Kfet ».
+- Choix de Rézal : **base à part**. Soldes, PG et produits copiés de l'ancienne Kfet, aucune
+  écriture là-bas, aucun effet sur l'argent réel, bascule un jour choisi ensemble.
+- `backend/caisse/` : `ledger.py` (seul endroit qui touche à l'argent : verrou `Counter`, tickets
+  jamais modifiés, annulation = ticket inverse, clé unique contre le double débit),
+  `access.py` (porte `CAISSE_ACCESS_GROUPS`, droits par lieu `Right`, PC de caisse par IP),
+  `market.py` (Bourse, règles de l'ancien site), `importer.py` (copie), `views.py`, `admin.py`.
+  **Ne jamais écrire `Account.balance` hors de `ledger.py`** (`Account.save()` l'ignore exprès).
+- Front `frontend/src/caisse/` (chargé à part, hors `Layout`), route `/caisse/*`, tuile
+  « Nouveau site Kfet » dans Services si `can_caisse`. Tout au clavier (Ctrl+K, Alt+…).
+- « Une interface graphique pour la base » (Rézal) = `/admin/caisse/`, lien « Base de données » :
+  tables, recherche, modification, export CSV ; soldes et opérations en lecture seule. Droit donné
+  au rôle `rezal` à la connexion (se reconnecter une fois).
+- Commandes : `caisse_import [--apply] [--reset]`, `caisse_verif` (soldes = somme des tickets).
+Vérifié : 265 tests (31 nouveaux), test de 25 ventes simultanées sous PostgreSQL, `tsc`, build, essai
+dans un navigateur ordi et téléphone avec de faux PG. Pas testé : la copie de la vraie Kfet, l'IP
+des PC derrière les vrais proxys.
+Reste à faire : fusionner et déployer, première copie, GRANT facultatifs (codes, prix libres,
+biffute, PG bloqués, chronos), vérifier « Ce poste : … » dans Administration, déclarer les PC de
+caisse. Pour la bascule : HelloAsso et l'onglet Kfet à brancher sur la nouvelle base.

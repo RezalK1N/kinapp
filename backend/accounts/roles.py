@@ -26,6 +26,8 @@ ADMIN_GROUPS = [
     (REZAL, "Gestion des photos", ["photos"]),
     # Rôles de publication, leurs droits et les canaux (Zidents compris).
     (REZAL, "Droits de publication", ["content.publishrole", "content.roleright", "content.audience"]),
+    # Base du nouveau site Kfet (caisse/admin.py : le journal d'argent y est en lecture seule).
+    (REZAL, "Base du site Kfet", ["caisse"]),
 ]
 
 # Rôles qui en donnent d'autres : le ZiO (zt_cercle) a aussi les droits admin.

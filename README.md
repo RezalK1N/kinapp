@@ -18,6 +18,7 @@ réservée en grisé dans l'appli.
 | `backend/portal/` | Tuiles de la page Services (éditables dans `/admin`). |
 | `frontend/` | PWA React 19 + Vite + TypeScript. Interface en français. |
 | `docker-compose.yml` | Prod sur une VM Proxmox : Postgres + migrations + API (gunicorn) + tâches périodiques + Caddy (front + reverse proxy). |
+| `backend/caisse/` | Nouveau site Kfet, en test pour la team Rézal (voir `docs/caisse.md`). |
 | `docs/` | Branchement de niki et du LDAP. |
 
 ## Lancer en dev (sans Docker)

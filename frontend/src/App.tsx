@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth";
 import Layout from "./components/Layout";
@@ -20,6 +21,9 @@ import Recharger, { RechargeReturn } from "./pages/Recharger";
 import Kfet, { KfetGeneralStats, KfetPgView } from "./pages/Kfet";
 import { Confidentialite, MentionsLegales, TermsGate } from "./pages/Legal";
 
+// Site de caisse : gros et réservé à quelques PG, chargé seulement quand on l'ouvre.
+const Caisse = lazy(() => import("./caisse/Shell"));
+
 export default function App() {
   const { me, loading } = useAuth();
   if (loading) return <div className="splash">Kinapp</div>;
@@ -35,6 +39,7 @@ export default function App() {
   }
   return (
     <Routes>
+      {me.can_caisse && <Route path="caisse/*" element={<Suspense fallback={<div className="splash">Kfet</div>}><Caisse /></Suspense>} />}
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="infos" element={<Infos />} />

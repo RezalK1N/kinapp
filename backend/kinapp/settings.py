@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "photos",
     "fams",
     "drive",
+    "caisse",
 ]
 
 MIDDLEWARE = [
@@ -219,6 +220,29 @@ KFET = {
     # Sans la colonne `produits.deleted`, un produit est « à la carte » s'il s'est vendu
     # dans ce nombre de jours.
     "CVIS_ACTIVE_DAYS": env.int("KFET_CVIS_ACTIVE_DAYS", default=180),
+}
+
+# --- Nouveau site Kfet (app `caisse`), sur une base à part dans Kinapp ----------
+# En test : rien n'est écrit dans GestionKIN, les soldes n'ont aucun effet sur les vrais.
+# Voir docs/caisse.md.
+CAISSE = {
+    # Groupes LDAP qui peuvent ouvrir le site. Vide = tous ceux qui ont un droit de caisse
+    # (à faire le jour de l'ouverture).
+    "ACCESS_GROUPS": [g.strip().lower() for g in env.list("CAISSE_ACCESS_GROUPS", default=["team_rezal"]) if g.strip()],
+    # Groupes LDAP qui ont tous les droits de caisse.
+    "ADMIN_GROUPS": [g.strip().lower() for g in env.list("CAISSE_ADMIN_GROUPS", default=["team_rezal"]) if g.strip()],
+    # true = la copie de l'ancienne Kfet peut être refaite (efface toutes les opérations).
+    # À passer à false dès que les soldes d'ici deviennent les vrais.
+    "TEST_MODE": env.bool("CAISSE_TEST_MODE", default=True),
+    # Un débucqueur annule ses propres débucquages pendant ce délai.
+    "CANCEL_MINUTES": env.int("CAISSE_CANCEL_MINUTES", default=15),
+    # true = un compte positif peut passer une fois en négat's, même sans le droit « négat's ».
+    "ALLOW_DIP": env.bool("CAISSE_ALLOW_DIP", default=False),
+    "MAX_AMOUNT": env.int("CAISSE_MAX_AMOUNT", default=1000),
+    # Produits de l'ancienne Kfet qui sont en fait des rechargements (HelloAsso, Lydia).
+    "SKIP_PRODUCT_IDS": env.list("CAISSE_SKIP_PRODUCT_IDS", default=["8309", "3222"]),
+    # Nombre de proxys devant l'API (nginx de la rez, Caddy) : pour noter la bonne IP.
+    "PROXIES": env.int("CAISSE_PROXIES", default=2),
 }
 
 # --- Machines à laver : page du site machines, lue en GET (lecture seule) ---------

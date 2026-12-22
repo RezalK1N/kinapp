@@ -52,6 +52,8 @@ def serialize_me(user):
 
     rights = rights_for(user)
     mine = my_rights(user)
+    from caisse.access import can_enter
+
     return {
         "username": user.get_username(),
         "first_name": user.first_name,
@@ -87,6 +89,8 @@ def serialize_me(user):
         "notif_level": profile.notif_level if profile else Profile.NOTIF_ALL,
         "is_admin": R.is_admin(user),
         "can_access_admin": user.is_staff,
+        # Nouveau site Kfet : réservé à la team Rézal pendant les tests.
+        "can_caisse": can_enter(user),
         "hide_phone": profile.hide_phone if profile else False,
         "lise_id": profile.lise_id if profile else "",
         "terms_accepted": terms_accepted(profile),
