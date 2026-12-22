@@ -508,6 +508,9 @@ fois quand le nouveau service worker prend la main (pas à la 1re installation, 
 tâche de fond pour ne pas couper une saisie). Côté serveur rien à changer (`index.html`, `sw.js`,
 manifeste en `no-cache`, `/assets/*` immuable). Les téléphones déjà installés ont l'ancien code :
 une dernière fois, fermer l'appli et la rouvrir deux fois.
+Corrigé le 2026-12-22 : la nouvelle version restait en attente tant qu'un onglet était ouvert, car
+`vite-plugin-pwa` n'active `skipWaiting`/`clientsClaim` que si `injectRegister` est « auto » (ici
+`false`). Ils sont maintenant écrits dans `vite.config.ts`.
 
 Reste à faire (côté Rézal) : faire pointer DNS interne et proxy vers l'adresse principale
 (même port) puis supprimer le fichier netplan temporaire (`netplan apply`) ;
@@ -1027,8 +1030,12 @@ Claude Doc « Cahier des charges du site Kfet ».
   au rôle `rezal` à la connexion (se reconnecter une fois).
 - Commandes : `caisse_import [--apply] [--reset]`, `caisse_verif` (soldes = somme des tickets).
 Vérifié : 265 tests (31 nouveaux), test de 25 ventes simultanées sous PostgreSQL, `tsc`, build, essai
-dans un navigateur ordi et téléphone avec de faux PG. Pas testé : la copie de la vraie Kfet, l'IP
-des PC derrière les vrais proxys.
-Reste à faire : fusionner et déployer, première copie, GRANT facultatifs (codes, prix libres,
-biffute, PG bloqués, chronos), vérifier « Ce poste : … » dans Administration, déclarer les PC de
-caisse. Pour la bascule : HelloAsso et l'onglet Kfet à brancher sur la nouvelle base.
+dans un navigateur ordi et téléphone avec de faux PG.
+En prod le 2026-12-22 (PR #43, `KINAPP_TAG=17ec4cf`, sauvegarde `2026-12-22_1056` juste avant) :
+migration appliquée, première copie faite (19 lieux, 107 catégories, 368 produits, 790 PG), `caisse_verif` = 0
+écart. « Ce poste » montre bien l'adresse du navigateur et pas celle d'un proxy (vu de l'extérieur ;
+à revérifier depuis un PC de caisse).
+Déploiement possible sans Touille : console Proxmox d'archi, puis SSH vers la VM depuis le
+conteneur `ssh-rebond-temp` (Rézal tape le mot de passe).
+Reste à faire : GRANT facultatifs (sans eux : aucun code court, aucune catégorie biffute, pas de prix
+libres, PG bloqués ni chronos), puis refaire la copie ; déclarer les PC de caisse. Pour la bascule : HelloAsso et l'onglet Kfet à brancher sur la nouvelle base.
