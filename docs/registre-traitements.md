@@ -6,7 +6,7 @@
 > les tenir à jour. Les vraies coordonnées ne vont pas dans ce repo public : elles sont
 > dans le `.env` (`KINAPP_LEGAL_*`) et dans la copie interne de ce registre.
 
-Mise à jour : 2026-12-05 (informations et notifications push).
+Mise à jour : 2026-12-22 (nouveau site Kfet en test).
 
 ## Fiche
 
@@ -38,6 +38,7 @@ Mise à jour : 2026-12-05 (informations et notifications push).
 | Photos | images où des résidents sont reconnaissables (albums publiés), chemin et date du fichier, demandes de retrait (photo, demandeur, motif) | NAS de l'asso, dossiers des phot'ss (compte en lecture seule) | Copie réduite (400 et 1600 px, sans EXIF ni GPS) des photos des albums publiés ; jamais l'original |
 | Arbre des fam's | prom's, fam's, bucque, nom, prénom, téléphone des PG des prom's 210 à 226 (anciens compris) | Tableau « Généalogie des fam'ss » tenu par les PG (import `manage.py fams_import`), téléphone niki à jour si le compte est rapproché | Oui (table `fams_famsmember`). Montré seulement aux PG de la même fam's, dans l'arbre de leur fam's ; « masquer mon numéro » respecté |
 | Drive | compte NAS du PG, jeton de session NAS (chiffré), dates ; noms et contenus des fichiers des dossiers d'équipe ouverts par le PG ; documents ouverts dans l'éditeur (chemin, dates) | NAS de l'asso, avec le compte du PG (ses droits, rien de plus) | Jeton de session : oui (table `drive_drivesession`). Fichiers : non, relayés à la demande ; un document en cours d'édition est gardé par l'éditeur le temps de l'édition puis réenregistré sur le NAS |
+| Nouveau site Kfet (en test) | copie des fiches Kfet (bucque, fam's, prom's, nom, prénom, mail, téléphone, description, solde, chrono) ; opérations (produits, montants, auteur, adresse IP du poste) ; droits de caisse ; journal d'administration | Kfet GestionKIN (lecture seule), débucqueurs | Oui, visible de la team Rézal seulement pendant les tests |
 | Règles d'usage | version acceptée, date | Le PG | Oui |
 | Technique | cookie de session, date de dernière connexion, journaux serveur | Kinapp | Oui |
 
@@ -55,6 +56,7 @@ Pas de donnée sensible (santé, opinions…), pas de mot de passe, pas de profi
 | Photos (copies réduites) | Tant que l'album est publié et la photo présente sur le NAS ; effacées quand la photo disparaît du NAS. Une photo retirée n'est plus montrée (le fichier du NAS se supprime à part, par le bureau). Demandes de retrait : gardées pour la trace, le demandeur est retiré à la suppression de son profil |
 | Arbre des fam's | Jusqu'au prochain import du tableau (qui remplace tout, sauf les fiches corrigées à la main) ; une personne peut demander au bureau le retrait de son numéro ou de sa fiche (fiche corrigée et verrouillée dans l'admin). **À valider par le bureau** : information des anciens dont le numéro est montré à leur fam's |
 | Drive | Session NAS : 7 jours (`DRIVE_SESSION_HOURS`), ou jusqu'à « Déconnecter le Drive » ou la suppression du profil (session fermée sur le NAS). Sessions d'édition : 24 h. Copies de travail de l'éditeur : effacées par l'éditeur après l'enregistrement |
+| Nouveau site Kfet | Pendant les tests : jusqu'à la prochaine copie, qui efface tout. Ensuite : durée comptable **à fixer par le bureau** (opérations et adresses IP) |
 | Sessions | Durée de session Django (2 semaines par défaut) ; effacées à la suppression du profil |
 | niki, Kfet, LDAP | Hors Kinapp : règles propres à chaque outil |
 

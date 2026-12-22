@@ -90,6 +90,7 @@ export function Confidentialite() {
           <li><b>Identité</b> : identifiant niki, nom, prénom, adresse mail.</li>
           <li><b>Infos de la rez</b> : bucque, fam's, prom's, kgib's (chambre), téléphone.</li>
           <li><b>Kfet</b> : solde, historique de consos et de rechargements, stats.</li>
+          <li><b>Nouveau site Kfet</b>, en test : une copie de ta fiche Kfet (nom, bucque, fam's, prom's, contact, solde), visible de la team Rézal seulement. Les essais ne touchent pas à ton vrai solde.</li>
           <li><b>Droits</b> : tes groupes LDAP (résident, bureau, Kfet…), pour savoir ce que tu peux faire.</li>
           <li><b>Contenus</b> : les infos (et leurs photos, recompressées sans données de localisation ; l'original envoyé n'est pas gardé) et les événements de l'agenda, avec leur auteur (prénom, nom, bucque, fam's).</li>
           <li><b>Notifications</b>, si tu les autorises : l'adresse d'abonnement de chaque appareil (fournie par ton navigateur) et ton choix (toutes, épinglées, aucune).</li>

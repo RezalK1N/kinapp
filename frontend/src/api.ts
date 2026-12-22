@@ -36,6 +36,8 @@ export type Me = {
   notif_level: NotifLevel;
   is_admin: boolean;
   can_access_admin: boolean;
+  /** Peut ouvrir le nouveau site Kfet (team Rézal pendant les tests). */
+  can_caisse: boolean;
   hide_phone: boolean;
   niki_bucque: string;
   niki_fams: string;
