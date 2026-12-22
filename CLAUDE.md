@@ -1029,8 +1029,14 @@ Claude Doc « Cahier des charges du site Kfet ».
   tables, recherche, modification, export CSV ; soldes et opérations en lecture seule. Droit donné
   au rôle `rezal` à la connexion (se reconnecter une fois).
 - Commandes : `caisse_import [--apply] [--reset]`, `caisse_verif` (soldes = somme des tickets).
+- Grip'ss O (2026-12-22, Rézal : « pour qu'ils puissent le voir ») : groupe niki `Grip'ssO` =
+  `CAISSE_VIEW_GROUPS` (valeur par défaut), entre et consulte tout (droit « stats » partout, exports
+  compris), aucune écriture. L'onglet Administration peut leur donner plus. Comme `team_rezal`, lu en
+  direct dans le LDAP : un changement de groupe dans niki s'applique en 5 min au plus. À l'inverse,
+  les rôles Kinapp (admin, ZiO, comm, « Base de données ») ne sont relus qu'à la connexion.
 Vérifié : 265 tests (31 nouveaux), test de 25 ventes simultanées sous PostgreSQL, `tsc`, build, essai
 dans un navigateur ordi et téléphone avec de faux PG.
+PR #44 (PWA) déployée le même jour (`1336748`, sauvegarde `2026-12-22_1137`).
 En prod le 2026-12-22 (PR #43, `KINAPP_TAG=17ec4cf`, sauvegarde `2026-12-22_1056` juste avant) :
 migration appliquée, première copie faite (19 lieux, 107 catégories, 368 produits, 790 PG), `caisse_verif` = 0
 écart. « Ce poste » montre bien l'adresse du navigateur et pas celle d'un proxy (vu de l'extérieur ;

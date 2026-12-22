@@ -1,10 +1,12 @@
 """Qui entre dans le nouveau site Kfet, et qui y fait quoi.
 
 1. La porte (`can_enter`) : tant que le site est en test, seuls les membres des groupes LDAP
-   de CAISSE["ACCESS_GROUPS"] (team_rezal) entrent, quels que soient leurs autres droits.
+   de CAISSE["ACCESS_GROUPS"] (team_rezal) et CAISSE["VIEW_GROUPS"] (Grip'ssO) entrent,
+   quels que soient leurs autres droits.
    Groupes lus en direct (cache 5 min), donc un retrait s'applique sans reconnexion.
-2. Les droits (`perms_for`) : la team Rézal a tout ; les autres ont ce que l'onglet
-   Administration leur donne, par point de vente ou partout.
+2. Les droits (`Rights`) : la team Rézal a tout ; VIEW_GROUPS consulte tout (droit « stats »
+   partout, aucune écriture) ; l'onglet Administration en donne d'autres, par point de vente
+   ou partout.
 3. Le poste (`Rights.at_register`) : sauf droit « hors des caisses », l'argent et le stock ne
    se touchent que depuis une adresse IP déclarée pour ce point de vente.
 """
@@ -41,6 +43,11 @@ def is_team(user) -> bool:
     return _in_groups(user, settings.CAISSE["ADMIN_GROUPS"])
 
 
+def is_viewer(user) -> bool:
+    """Membre d'un groupe qui consulte tout le site sans rien modifier (CAISSE["VIEW_GROUPS"])."""
+    return _in_groups(user, settings.CAISSE["VIEW_GROUPS"])
+
+
 def _in_groups(user, wanted) -> bool:
     if not user or not user.is_authenticated or not user.is_active:
         return False
@@ -57,8 +64,8 @@ def _in_groups(user, wanted) -> bool:
 def can_enter(user) -> bool:
     groups = settings.CAISSE["ACCESS_GROUPS"]
     if groups:
-        return _in_groups(user, groups)
-    return is_team(user) or bool(_rows(user))
+        return _in_groups(user, groups) or is_viewer(user)
+    return is_team(user) or is_viewer(user) or bool(_rows(user))
 
 
 def _rows(user) -> list:
@@ -95,6 +102,8 @@ class Rights:
                 self.by_entity[r.entity_id] = ALL & set(r.perms)
                 if r.remote:
                     self.remote.add(r.entity_id)
+            if is_viewer(user):
+                self.by_entity[None] = self.by_entity.get(None, frozenset()) | {STATS}
 
     def at_register(self, entity) -> bool:
         return self.team or bool(self.remote & {None, entity.pk}) or ip_matches(self.ip, entity.register_ips)

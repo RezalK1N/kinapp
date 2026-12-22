@@ -141,7 +141,8 @@ function Frame({ session, entity, choose }: { session: Session; entity: Entity; 
         {session.test_mode && (
           <p className="ks-test">Site en test. Les soldes sont une copie{session.imported_at && ` faite ${fmtAgo(session.imported_at)}`} : rien ici ne touche à l'ancienne Kfet ni à l'argent réel.</p>
         )}
-        {!entity.can_write && <p className="ks-test">Ce poste n'est pas une caisse déclarée pour {entity.name} : tu peux consulter, pas débucquer.</p>}
+        {!entity.perms.some((p) => p !== "stats") ? <p className="ks-test">Tu as un accès en lecture seule : tu peux tout consulter, rien modifier.</p>
+          : !entity.can_write && <p className="ks-test">Ce poste n'est pas une caisse déclarée pour {entity.name} : tu peux consulter, pas débucquer.</p>}
         <main className="ks-main" key={entity.id}>
           <Routes>
             <Route index element={<Till />} />
