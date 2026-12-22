@@ -41,6 +41,7 @@ et toutes les permissions de `/admin`.
 | Modifier/supprimer une publication | son auteur, un admin, ou un valideur d'un de ses canaux (Com int) | code + `/admin` |
 | Valider un lien compte ↔ fiche Kfet | admin, zikfet | code (`kfet/views.py`) |
 | Voir solde et consos d'un autre PG | tout PG connecté | `KFET_OTHERS_PAGE_ROLES` (vide = tous), `KFET_SEARCH_SHOW_BALANCE` |
+| Nouveau site Kfet (en test) | `team_rezal` : tout ; `Grip'ssO` : lecture seule (groupes lus en direct, 5 min au plus) | `CAISSE_ACCESS_GROUPS`, `CAISSE_ADMIN_GROUPS`, `CAISSE_VIEW_GROUPS` |
 | Tuile son.kin dans Services | zikfet, zio, admin | champ « rôles requis » du service dans `/admin` |
 | Ouvrir `/admin` | rôles qui donnent admin (`is_staff`) | automatique à la connexion |
 | Modifier quelque chose dans `/admin` | super-utilisateur, ou compte à qui on a donné des permissions Django | à la main dans `/admin` → Utilisateurs |

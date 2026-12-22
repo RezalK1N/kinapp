@@ -136,6 +136,40 @@ class AccessTests(Base):
         right.save()
         self.assertEqual(self.sell(client=away).status_code, 201)
 
+    def test_grips_see_everything_and_change_nothing(self):
+        from content.audiences import _KEY
+
+        cache.set(_KEY, {"grip'sso": {"vp"}}, 60)
+        self.top(5)
+        sold = self.sell().data["ticket"]["id"]
+        # Depuis un PC de caisse, pour que seul le manque de droit bloque.
+        c = self.client_for(self.vp, "192.0.2.5")
+        self.assertTrue(c.get("/api/me").data["can_caisse"])
+        session = c.get(U + "session").data
+        self.assertEqual([e["perms"] for e in session["entities"]], [["stats"], ["stats"]])
+        self.assertFalse(session["is_admin"])
+        k = self.kfet.pk
+        for path in ("pg", f"pg/{self.a.pk}", f"produits?entity={k}", f"stats?entity={k}", "operations", "histoire",
+                     f"bourse?entity={k}"):
+            self.assertEqual(c.get(U + path).status_code, 200, path)
+
+        from .urls import urlpatterns
+
+        before = Ticket.objects.count()
+        for p in urlpatterns:
+            route = str(p.pattern).replace("<int:pk>", "1").replace("<uuid:pk>", str(uuid.uuid4()))
+            route = route.replace("<uuid:batch>", str(uuid.uuid4())).replace("<str:what>", "pg")
+            for m in ("post", "patch", "delete"):
+                self.assertGreaterEqual(getattr(c, m)("/api/" + route, {"entity": k}, format="json").status_code, 400, (m, route))
+        self.assertEqual(self.sell(client=c).status_code, 403)
+        self.assertEqual(self.post("recharger", c, account=self.a.pk, amount="5", method="cash").status_code, 403)
+        self.assertEqual(self.post(f"operations/{sold}/annuler", c).status_code, 403)
+        self.assertEqual(c.get(U + "droits").status_code, 403)
+        self.assertEqual(Ticket.objects.count(), before)
+        # Retiré du groupe dans niki : la porte se referme sans reconnexion.
+        cache.set(_KEY, {}, 60)
+        self.assertEqual(c.get(U + "session").status_code, 403)
+
     def test_bad_register_address(self):
         url = f"{U}lieux/{self.kfet.pk}"
         for bad in ("chat", "0.0.0.0/0", "::/0"):

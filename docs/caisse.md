@@ -17,7 +17,9 @@ le Claude Doc « Cahier des charges du site Kfet ».
 
 ## Qui entre, qui fait quoi
 
-1. La porte : `CAISSE_ACCESS_GROUPS` (groupes LDAP, `team_rezal` par défaut), lus en direct.
+1. La porte : `CAISSE_ACCESS_GROUPS` (groupes LDAP, `team_rezal` par défaut) et
+   `CAISSE_VIEW_GROUPS` (`Grip'ssO` par défaut : consulte tout, stats et exports compris, ne modifie
+   rien). Lus en direct (cache 5 min) : ajouter ou retirer quelqu'un du groupe dans niki suffit.
 2. Les droits : `CAISSE_ADMIN_GROUPS` a tout ; les autres ont ce que donne l'onglet Administration
    (`Right`), par point de vente ou partout : débucquer, négat's, produits réservés, recharger et
    corriger, produits et appros, PG, stats, Bourse, administration.
