@@ -1068,8 +1068,11 @@ Demande de Rézal : `/admin` pas assez clair ni modulable. Page Kinapp **`/gesti
   les propositions pour son association. Les admins ne lisent toujours pas les publications du Cercle ; le journal en cache les titres.
 - `/api/me` : `role_sources`, `event_audiences`, `event_everyone_mode`, `admin_perms`, `managed_associations`, `suspension`.
   `/admin` garde les mêmes tables, en secours.
-Reste à faire : `migrate` en prod, puis relire les rôles avec Rézal (les rôles « Groupe … » repris de l'ancien réglage
-se recoupent, à fusionner) ; notifications pas testées en vrai.
+En prod le 2026-12-23 (PR #46 et #47, `KINAPP_TAG=05dbecc`, sauvegarde `2026-12-23_1732` juste avant) : migrations
+`content/0011` et `ecole/0001` à `0003` appliquées, health OK, 70 groupes LDAP et 8 rôles lus par le nouveau code.
+Reste à faire (Rézal) : relire les rôles (les « Groupe … » repris de l'ancien réglage se recoupent, à fusionner ;
+« Com int » porte un rôle Kinapp `Com_cercle` qui n'existe pas, ni dans le LDAP : sans effet, à retirer) ;
+notifications pas testées en vrai.
 
 ## Onglets Notes et Absences (Lise), 2026-12-22, branche `claude/project-thread-xm7ce4`
 
