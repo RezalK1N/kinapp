@@ -15,7 +15,7 @@ from accounts.backends import sync_user
 from accounts.models import Profile
 from accounts.providers.base import Identity
 
-from . import coffre, dom, scolarite, ue
+from . import coffre, dom, scolarite, ue, views
 from .management.commands.ue_import import read_rows
 from .models import LiseDevice, Subject
 
@@ -28,9 +28,9 @@ NOTES = [
     ("18/05/2026", "FITE_S6_ANS6_ORAL", "Anglais - Oral", "", "Absence excusée", "", "SMITH Ann"),
 ]
 ABSENCES = [
-    ("02/12/2026", "Non excusé", "2:00", "08:00 - 10:00", "FITE_S7_MECA CM", "DUPONT Jean", "Mécanique des fluides"),
-    ("16/10/2026", "Maladie", "1:30", "10:15 - 11:45", "FITE_S7_LV1 ED", "SMITH Ann", "Anglais"),
-    ("05/10/2026", "", "0:30", "13:30 - 14:00", "FITE_S7_GIPA TP", "MARTIN Anne", "GIPA"),
+    ("02/12/26", "Non excusé", "2:00", "08:00 - 10:00", "FITE_S7_MECA CM", "DUPONT Jean", "Mécanique des fluides"),
+    ("16/10/26", "Maladie", "1:30", "10:15 - 11:45", "FITE_S7_LV1 ED", "SMITH Ann", "Anglais"),
+    ("05/10/26", "", "0:30", "13:30 - 14:00", "FITE_S7_GIPA TP", "MARTIN Anne", "GIPA"),
 ]
 
 
@@ -245,6 +245,13 @@ class PortalTests(PortalCase):
         other.cookies[coffre.COOKIE] = self.client.cookies[coffre.COOKIE].value
         d = other.get("/api/lise/notes").json()
         self.assertEqual((d["connected"], d["page"]), (False, None))
+
+    def test_too_many_reads_at_once(self):
+        self.connect()
+        with views._slot(), views._slot():
+            for r in (self.connect(), self.client.post("/api/lise/notes")):
+                self.assertEqual((r.status_code, r.json()["code"]), (503, "busy"))
+        self.assertEqual(self.client.post("/api/lise/notes").status_code, 200)
 
     def test_wrong_password_locks_after_three(self):
         for _ in range(3):

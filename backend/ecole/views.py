@@ -1,7 +1,9 @@
 import functools
 import hashlib
 import logging
+import threading
 import time as clock
+from contextlib import contextmanager
 from datetime import datetime, time, timedelta
 
 from django.conf import settings
@@ -59,6 +61,22 @@ def edt(request):
 MIN_REFRESH = 60  # secondes entre deux lectures de la même page
 LOCK_WAIT = 8
 
+_slots = threading.BoundedSemaphore(settings.LISE_PORTAL["PARALLEL"])
+
+
+class Busy(scolarite.LiseError):
+    """Trop de lectures de Lise en même temps : l'appli réessaie toute seule."""
+
+
+@contextmanager
+def _slot():
+    if not _slots.acquire(blocking=False):
+        raise Busy("trop de lectures à la fois")
+    try:
+        yield
+    finally:
+        _slots.release()
+
 
 def _portal(view):
     """Onglet branché, règles acceptées, et réponse jamais gardée par un cache."""
@@ -96,7 +114,17 @@ def _too_many(user, username: str) -> bool:
     return any(shared.get(k, 0) >= settings.LISE_PORTAL["MAX_FAILURES"] for k in _fail_keys(user, username))
 
 
+class LiseThrottle(LoginThrottle):
+    """Par PG, pas par IP : toute la rez sort par la même adresse."""
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": "lise", "ident": request.user.pk}
+
+
 def _lise_error(e: scolarite.LiseError):
+    if isinstance(e, Busy):
+        return Response({"detail": "Beaucoup de PG lisent Lise en ce moment. Réessaie dans une minute.",
+                         "code": "busy"}, status=503)
     log.warning("Lise (notes, absences) : %s : %s", type(e).__name__, e)
     if isinstance(e, scolarite.Unreachable):
         return Response({"detail": "Lise ne répond pas pour l'instant. Réessaie dans un moment."}, status=503)
@@ -117,7 +145,7 @@ def _state(request, vault) -> dict:
 
 
 @api_view(["POST"])
-@throttle_classes([LoginThrottle])
+@throttle_classes([LiseThrottle])
 @_portal
 def lise_connect(request):
     """Ouvre la session Lise du PG. `remember` : garder le mot de passe pour cet appareil."""
@@ -132,7 +160,8 @@ def lise_connect(request):
                         status=429)
     client = scolarite.Client()
     try:
-        client.login(username, password)
+        with _slot():
+            client.login(username, password)
         cookies = client.cookies()
     except scolarite.BadCredentials:
         _count_failure(request.user, username)
@@ -191,7 +220,8 @@ def _refresh(request, vault, kind: str):
         return Response({"detail": f"Trop d'essais ratés. Réessaie dans {settings.KINAPP_LOGIN_LOCK_MINUTES} minutes."},
                         status=429)
     try:
-        page = _read(vault, kind)
+        with _slot():
+            page = _read(vault, kind)
     except scolarite.BadCredentials:
         # Mot de passe changé à l'école : on l'oublie, sans jamais le réessayer.
         _count_failure(request.user, username)

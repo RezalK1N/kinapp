@@ -1085,9 +1085,8 @@ Détail : `docs/notes-absences.md`.
 - Confidentialité et registre complétés (Kinapp garde désormais un mot de passe, celui de l'école, si
   le PG le demande).
 Vérifié : tests `ecole/test_scolarite.py` contre un faux Lise, build, parcours complet dans un navigateur.
-**Jamais essayé sur le vrai Lise** (pas de compte ; connexion au serveur de l'école OK depuis le cloud).
-Reste à faire : `migrate`, puis `docker compose exec api python manage.py lise_essai <identifiant>` sur la
-VM avant d'annoncer les onglets ; vérifier la charte informatique de l'école (mot de passe confié à un tiers).
+Essayé sur le vrai Lise le 2026-12-23 (voir plus bas).
+Reste à faire : vérifier la charte informatique de l'école (mot de passe confié à un tiers).
 
 ### Tri des notes, absences par UE (2026-12-22, même branche)
 
@@ -1110,5 +1109,12 @@ chaque code Lise à une ligne de l'Excel ; après 5 votes on ne demande plus et 
   L'Excel nomme des enseignants : jamais dans le dépôt.
 - Vérifié : 304 tests, vrai Excel relu ligne à ligne (2 filières, 20 UE), parcours dans un navigateur
   avec un faux Lise.
-- Reste à faire : `migrate`, `coefs_import --apply` sur la VM, vérifier sur de vraies notes que le code est
-  le même pour toute la prom's ; Excel des autres années si voulu.
+- En prod le 2026-12-23, coefficients GIE et GIM importés (20 UE, 61 évaluations).
+- Reste à faire : vérifier sur de vraies notes que le code est le même pour toute la prom's ; Excel des
+  autres années si voulu.
+
+### Premier essai sur le vrai Lise (2026-12-23)
+
+Connexion et 71 notes OK. Corrigé : Lise met 14 s à ouvrir sa première page après la connexion (délais
+passés à 30 / 45 s, lectures simultanées limitées par processus, 4 threads gunicorn) ; dates des
+absences sur deux chiffres. Limite de connexion à Lise par PG et plus par IP (la rez en partage une).
