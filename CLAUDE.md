@@ -1045,3 +1045,45 @@ Déploiement possible sans Touille : console Proxmox d'archi, puis SSH vers la V
 conteneur `ssh-rebond-temp` (Rézal tape le mot de passe).
 Reste à faire : GRANT facultatifs (sans eux : aucun code court, aucune catégorie biffute, pas de prix
 libres, PG bloqués ni chronos), puis refaire la copie ; déclarer les PC de caisse. Pour la bascule : HelloAsso et l'onglet Kfet à brancher sur la nouvelle base.
+
+## Onglets Notes et Absences (Lise), 2026-12-22, branche `claude/project-thread-xm7ce4`
+
+Demande de Rézal : consulter ses notes et ses absences, sans retaper son mot de passe à chaque fois.
+Détail : `docs/notes-absences.md`.
+- Source : pages de Lise lues avec le **compte de l'école du PG** (pas d'API ; étapes reprises de
+  better-lise). `backend/ecole/scolarite.py` (session, menus, tableaux), `dom.py` (petit arbre HTML).
+- Mot de passe : une fois **par appareil** si « Rester connecté » est coché (180 j), sinon accès de 12 h.
+  `ecole/coffre.py` : chiffré avec `SECRET_KEY` + une clé qui n'est que dans un cookie HttpOnly de
+  l'appareil (table `ecole_lisedevice`, migration `ecole/0001`). Kinapp ne peut donc pas lire Lise en
+  tâche de fond : une notification « nouvelle note » demanderait de changer ce choix.
+- Front : `pages/Scolarite.tsx` (`/notes`, `/absences`), tuiles dans Services, styles `.sc-*`.
+- Confidentialité et registre complétés (Kinapp garde désormais un mot de passe, celui de l'école, si
+  le PG le demande).
+Vérifié : tests `ecole/test_scolarite.py` contre un faux Lise, build, parcours complet dans un navigateur.
+**Jamais essayé sur le vrai Lise** (pas de compte ; connexion au serveur de l'école OK depuis le cloud).
+Reste à faire : `migrate`, puis `docker compose exec api python manage.py lise_essai <identifiant>` sur la
+VM avant d'annoncer les onglets ; vérifier la charte informatique de l'école (mot de passe confié à un tiers).
+
+### Tri des notes, absences par UE (2026-12-22, même branche)
+
+Demande de Rézal. Notes triées par date, matière ou semestre. Absences : compteur non justifié, « Vue
+générale » et « Par UE » (heures non justifiées, % du total de l'UE, heures encore possibles avant 20 %).
+- `ecole/ue.py` rattache notes et absences aux UE (`ecole.Subject`, migration `ecole/0002`, /admin « UE et
+  heures » pour le rôle `rezal`), calculé à l'affichage. `manage.py ue_import <xlsx|csv> [--apply]`.
+- Reste à faire : recevoir de Rézal l'Excel des heures par UE (l'importer sur la VM, ajuster les titres de
+  colonnes si besoin) ; confirmer la forme des codes de notes sur de vraies notes.
+
+### Moyennes par UE, codes reliés par vote (2026-12-23, même branche)
+
+Demande de Rézal : l'Excel des coefficients n'a que des noms informels, donc les PG relient eux-mêmes
+chaque code Lise à une ligne de l'Excel ; après 5 votes on ne demande plus et le choix le plus voté sert à tous.
+- Onglet `/moyennes` (`pages/Moyennes.tsx`, tuile Services), `ecole/moyennes.py` (vote et calcul),
+  modèles `CourseUnit`, `Evaluation`, `EvaluationVote` (effacés une fois le lien fait), `EvaluationLink`
+  (migration `ecole/0003`, corrigeable dans /admin par `rezal`). Ni note ni moyenne en base. Règles
+  détaillées (égalité, provisoire, filière devinée, REPA : deux modules sur trois) : `docs/notes-absences.md`.
+- `manage.py coefs_import <xlsx> [--apply]` ; `read_cells` (zt_boquettes) lit aussi les cellules fusionnées.
+  L'Excel nomme des enseignants : jamais dans le dépôt.
+- Vérifié : 304 tests, vrai Excel relu ligne à ligne (2 filières, 20 UE), parcours dans un navigateur
+  avec un faux Lise.
+- Reste à faire : `migrate`, `coefs_import --apply` sur la VM, vérifier sur de vraies notes que le code est
+  le même pour toute la prom's ; Excel des autres années si voulu.

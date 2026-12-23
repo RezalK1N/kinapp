@@ -13,6 +13,8 @@ import Annuaire from "./pages/Annuaire";
 import ArbreFams from "./pages/ArbreFams";
 import Drive from "./pages/Drive";
 import DriveDoc from "./pages/DriveDoc";
+import Moyennes from "./pages/Moyennes";
+import { Absences, Notes } from "./pages/Scolarite";
 import Cvis from "./pages/Cvis";
 import Machines from "./pages/Machines";
 import Photos, { PhotoAlbum } from "./pages/Photos";
@@ -61,6 +63,9 @@ export default function App() {
         <Route path="photos/:id" element={<PhotoAlbum />} />
         <Route path="drive" element={<Drive />} />
         <Route path="drive/doc" element={<DriveDoc />} />
+        <Route path="notes" element={<Notes />} />
+        <Route path="moyennes" element={<Moyennes />} />
+        <Route path="absences" element={<Absences />} />
         <Route path="cvis" element={<Cvis />} />
         <Route path="machines" element={<Machines />} />
         <Route path="profil" element={<Profile />} />

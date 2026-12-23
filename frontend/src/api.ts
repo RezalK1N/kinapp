@@ -451,3 +451,50 @@ export function driveUpload(folder: string, file: File, onProgress: (ratio: numb
     xhr.send(form);
   });
 }
+
+// --- Notes et absences (Lise, avec le compte du PG) ---
+export type LiseNote = {
+  date: string; code: string; title: string;
+  /** Texte de Lise (« 14,50 »), vide si pas de note ; `value` = le nombre. */
+  note: string; value: number | null;
+  absence: string; comment: string; teachers: string;
+  /** « S7 », tiré du code ; vide si le code n'en dit rien. */
+  semester: string;
+  /** Code de l'UE lu dans `code` (« MDSA »), et son nom s'il est connu de /admin. */
+  ue: string; ue_name: string;
+};
+export type LiseAbsence = {
+  date: string; reason: string; duration: string; minutes: number; time: string;
+  course: string; teachers: string; subject: string; excused: boolean;
+  /** Clé de son UE dans `ues`. */
+  ue: string;
+};
+/** Absences d'une UE, en minutes. `total`, `percent` : null si le nombre d'heures est inconnu.
+ *  `left` : reste avant la limite (négatif = dépassée), null si on n'est pas sûr du compte. */
+export type LiseUe = {
+  key: string; name: string; semester: string; total: number | null;
+  minutes: number; minutes_unexcused: number; percent: number | null; left: number | null;
+};
+/** `complete` = false : le tableau de Lise a plus de lignes que ce qu'on a pu lire. */
+type LisePage = { updated_at: string; complete: boolean; skipped: number };
+export type LiseNotes = LisePage & { items: LiseNote[] };
+export type LiseAbsences = LisePage & { items: LiseAbsence[]; minutes: number; minutes_unexcused: number; ues: LiseUe[]; limit_percent: number };
+/** Moyennes : notes de Lise reliées par vote aux lignes de l'Excel des coefficients. */
+export type AvgNote = {
+  key: string; title: string; date: string; note: string; ue: string;
+  /** Ligne de l'Excel (null avec `voted` = pas dans l'Excel) : le choix de tous si `settled`, sinon le mien. */
+  evaluation: number | null; voted: boolean; settled: boolean; votes: number;
+};
+export type AvgEvaluation = { id: number; name: string; coef: number; value: number | null; provisional: boolean };
+export type AvgUe = {
+  code: string; name: string; group: string; coef: number; average: number | null;
+  /** Part de l'UE déjà notée, en %. */
+  covered: number; provisional: boolean; evaluations: AvgEvaluation[];
+};
+export type AvgSemester = {
+  semester: string; sheet: string; notes: AvgNote[]; ues: AvgUe[]; groups: { name: string; average: number | null }[];
+};
+export type Averages = { sheets: string[]; votes_needed: number; semesters: AvgSemester[] };
+export type LiseState<P> = {
+  connected: boolean; remembered: boolean; lise_id: string; needs_login?: boolean; page: P | null; stale: boolean;
+};

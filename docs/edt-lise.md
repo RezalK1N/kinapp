@@ -14,7 +14,7 @@ https://lise.ensam.eu/ical_apprenant/<identifiant Lise>
 
 - Identifiant au format `2024-1234` (better-lise le valide avec `^\d{4}-\d{4}$`).
 - **Aucune connexion, aucun mot de passe.** better-lise n'utilise le mot de passe Lise que
-  pour les notes et absences (scraping JSF avec `JSESSIONID`), hors sujet ici.
+  pour les notes et absences (scraping JSF avec `JSESSIONID`) : voir `notes-absences.md`.
 - Chaque `VEVENT` donne `DTSTART`, `DTEND`, `SUMMARY`, `LOCATION` (salle), `UID`, et une
   `DESCRIPTION` en lignes `- MODULES : …`, `- TYPE_ACTIVITE : CM|ED_TD|TPS|EXAMEN|PROJET|…`,
   `- GROUPES : …`, `- INTERVENANTS : …`, `- DESCRIPTION : …` (texte libre, souvent vide ;

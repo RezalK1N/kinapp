@@ -95,7 +95,8 @@ export function Confidentialite() {
           <li><b>Contenus</b> : les infos (et leurs photos, recompressées sans données de localisation ; l'original envoyé n'est pas gardé) et les événements de l'agenda, avec leur auteur (prénom, nom, bucque, fam's).</li>
           <li><b>Notifications</b>, si tu les autorises : l'adresse d'abonnement de chaque appareil (fournie par ton navigateur) et ton choix (toutes, épinglées, aucune).</li>
           <li><b>Ce que tu saisis</b> dans ton profil : bucque, kgib's, fam's, prom's, « masquer mon numéro ».</li>
-          <li><b>Cours de l'école</b>, si tu le choisis : ton identifiant Lise (jamais ton mot de passe) et ton emploi du temps.</li>
+          <li><b>Cours de l'école</b>, si tu le choisis : ton identifiant Lise et ton emploi du temps, sans mot de passe.</li>
+          <li><b>Notes et absences</b>, si tu te connectes à Lise dans ces onglets : la dernière copie de tes notes et absences, et ton mot de passe de l'école <b>seulement si tu coches « Rester connecté »</b>. Tout est chiffré avec une clé gardée par ton appareil. Dans Moyennes, ton choix pour relier le code d'une évaluation à sa ligne de l'Excel, effacé quand le vote est terminé (jamais la note ni la moyenne).</li>
           <li><b>Photos</b> : les photos des albums publiés par les admins, où tu peux apparaître, et tes éventuelles demandes de retrait.</li>
           <li><b>Drive</b>, si tu t'y connectes : ton compte NAS, le jeton de ta session NAS (chiffré, jamais ton mot de passe), et les fichiers que tu ouvres ou déposes.</li>
           <li><b>Technique</b> : un cookie de session pour rester connecté, et la date de ta dernière connexion.</li>
@@ -108,7 +109,7 @@ export function Confidentialite() {
           <li><b>niki</b> : ton compte (identifiant, nom, mail, bucque, chambre, téléphone). Le mot de passe est vérifié par niki, Kinapp ne le garde pas.</li>
           <li><b>La Kfet</b> : solde, consos, bucque, fam's et prom's. Lecture seule.</li>
           <li><b>Le LDAP</b> : tes groupes. Lecture seule.</li>
-          <li><b>Lise</b> (l'école) : ton emploi du temps, lu sur le flux d'agenda public de ton identifiant Lise. Lecture seule.</li>
+          <li><b>Lise</b> (l'école) : ton emploi du temps, lu sur le flux d'agenda public de ton identifiant Lise. Tes notes et absences, lues avec ton compte quand tu ouvres ces onglets. Lecture seule.</li>
           <li><b>Le NAS de l'asso</b> : les photos des phot'ss, lues avec un compte en lecture seule. Kinapp garde seulement une copie réduite de chaque photo publiée, sans ses métadonnées (lieu, appareil).</li>
           <li><b>Le NAS de l'asso</b>, onglet Drive : les dossiers d'équipe, lus et modifiés avec <b>ton</b> compte, donc avec tes droits sur le NAS et rien de plus. Ton mot de passe est vérifié par niki puis envoyé une seule fois au NAS pour ouvrir ta session ; Kinapp ne le garde pas.</li>
           <li><b>Toi</b> : ce que tu modifies dans ton profil, stocké dans Kinapp uniquement.</li>
@@ -122,13 +123,15 @@ export function Confidentialite() {
           <li>L'annuaire des résidents, pour se retrouver entre PG.</li>
           <li>Ton compte Kfet : solde, historique, stats, rechargement.</li>
           <li>L'agenda et les infos de la rez, avec tes cours si tu as saisi ton identifiant Lise.</li>
+          <li>Te montrer tes notes et tes absences, si tu te connectes à Lise.</li>
           <li>Partager entre PG les photos de la vie de la rez (onglet Photos).</li>
           <li>Accéder aux dossiers de tes boquettes et modifier des documents en ligne (onglet Drive).</li>
           <li>Te prévenir des nouvelles infos par notification, si tu l'as accepté.</li>
         </ul>
         <p className="muted small">
           Base : l'intérêt de l'asso à faire tourner la rez pour ses membres. Pour les cours : ton accord, que tu
-          retires en effaçant ton identifiant Lise. Pour les notifications : ton accord, donné à ton navigateur, que
+          retires en effaçant ton identifiant Lise. Pour les notes et absences : ton accord, que tu retires avec
+          « Oublier mon accès à Lise ». Pour les notifications : ton accord, donné à ton navigateur, que
           tu retires dans ton profil (« Aucune » ou « Couper sur cet appareil ») ou dans les réglages du téléphone.
         </p>
       </section>
@@ -141,6 +144,7 @@ export function Confidentialite() {
           <li>{kfetVisibility(legal)}</li>
           <li>Les admins de Kinapp (bureau, rezal) peuvent voir la base pour la maintenance.</li>
           <li>Ton identifiant Lise et tes cours ne sont visibles que par toi (ni annuaire, ni admins via l'interface).</li>
+          <li>Tes notes et absences ne sont visibles que par toi. Ce que Kinapp enregistre est illisible sans la clé de ton appareil ; le serveur ne les lit qu'au moment où tu les demandes.</li>
           <li>
             Les photos ne sont visibles que par les résidents connectés, seulement dans les albums publiés par les
             admins. Sur chaque photo, <b>« Demander le retrait »</b> la masque tout de suite pour tout le monde ; un
@@ -150,7 +154,7 @@ export function Confidentialite() {
           <li>Une info publiée est visible par tous les résidents connectés, avec le nom, la bucque et la fam's de son auteur.</li>
           <li>
             Rien n'est transmis à l'extérieur, sauf quand tu recharges (le paiement se fait chez HelloAsso), ton
-            identifiant Lise, envoyé à Lise pour lire ton emploi du temps, et les notifications : elles passent par
+            identifiant Lise (et ton mot de passe de l'école pour les notes et absences), envoyé à Lise seulement, et les notifications : elles passent par
             le service de ton navigateur (Google pour Chrome et Android, Apple pour iPhone et Safari, Mozilla pour
             Firefox, Microsoft pour Edge), chiffrées de bout en bout, donc illisibles pour lui.
           </li>
@@ -163,6 +167,7 @@ export function Confidentialite() {
           <li>Ton profil Kinapp (tes saisies) est effacé après {retention(legal)} sans connexion, ou tout de suite si tu le demandes.</li>
           <li>Les infos lues dans niki, la Kfet et le LDAP restent dans ces outils, avec leurs propres règles.</li>
           <li>Tes cours ne sont pas enregistrés : Kinapp les garde en mémoire 7 jours au plus, pour les afficher si Lise ne répond pas.</li>
+          <li>Ton accès à Lise et la copie de tes notes et absences : 12 h, ou 180 jours si tu coches « Rester connecté ». Effacés tout de suite avec « Oublier mon accès à Lise », ta déconnexion de Kinapp sur cet appareil, ou ton profil.</li>
           <li>La trace d'un rechargement est gardée pour la comptabilité de l'asso, même après suppression du profil.</li>
           <li>La copie réduite d'une photo reste tant que son album est publié et que la photo est sur le NAS ; une photo retirée n'est plus montrée.</li>
           <li>Ta session Drive dure 7 jours, ou jusqu'à « Déconnecter le Drive » ; les fichiers restent sur le NAS, Kinapp n'en garde pas de copie.</li>

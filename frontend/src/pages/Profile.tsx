@@ -161,7 +161,7 @@ function DirectoryForm() {
 }
 
 /** Le clavier numérique d'iPhone n'a pas de tiret : on garde les chiffres et on insère le tiret après 4. */
-function formatLiseId(raw: string): string {
+export function formatLiseId(raw: string): string {
   const d = raw.replace(/\D/g, "").slice(0, 8);
   return d.length > 4 ? `${d.slice(0, 4)}-${d.slice(4)}` : d;
 }
@@ -198,9 +198,10 @@ function LiseForm() {
       </label>
       <p className="muted small">
         À saisir une seule fois : tes cours s'affichent ensuite dans l'<Link to="/agenda">Agenda</Link>, à côté des
-        événements de la rez. Kinapp ne demande <b>jamais ton mot de passe Lise</b> : l'école publie l'emploi du temps
+        événements de la rez. <b>Pas besoin de mot de passe</b> pour les cours : l'école publie l'emploi du temps
         de chaque identifiant dans un flux d'agenda, que Kinapp lit pour toi seul. Ton identifiant n'est visible que
-        par toi. Efface-le pour retirer tes cours.
+        par toi. Efface-le pour retirer tes cours. Tes <Link to="/notes">notes</Link> et tes{" "}
+        <Link to="/absences">absences</Link> demandent, elles, ton mot de passe de l'école.
       </p>
       {error && <p className="error">{error}</p>}
       <div className="row" style={{ alignItems: "center" }}>
