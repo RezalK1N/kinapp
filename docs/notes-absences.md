@@ -39,12 +39,16 @@ La dernière copie s'affiche tout de suite ; Lise est relue si elle a plus de 30
 - Absences : vue générale, et vue par UE avec heures non justifiées, part du total de l'UE et
   heures restantes avant 20 % (`LISE_ABSENCE_LIMIT_PERCENT`). Une absence sans motif compte
   comme non justifiée ; tout autre motif que « Non excusé » compte comme justifié.
-- Le total d'heures n'est pas dans Lise : table « UE et heures » de `/admin` (rôle `rezal`,
-  à la prochaine connexion), remplie par
+- Le total d'heures n'est pas dans Lise, et l'emploi du temps iCal ne remonte pas avant la semaine
+  en cours (vérifié le 2026-12-23) : impossible d'y compter les heures d'une UE. Les heures livrées
+  (migration `ecole/0004`, 1A et 2A) viennent de better-lise (`ue_data.json`, licence MIT). Table « UE et heures » de `/admin` (rôle `rezal`,
+  à la prochaine connexion), corrigeable à la main ou par
   `manage.py ue_import heures.xlsx [--onglet NOM] [--apply]` (essai à blanc par défaut ; colonnes
   nom et heures, et si possible code, semestre, mots-clés). UE inconnue = heures seules.
 - Lise ne donne pas de code pour une absence : on cherche le code, le nom ou les mots-clés de l'UE
-  dans l'intitulé du cours (`ecole/ue.py`). Deux UE possibles = aucune.
+  dans l'intitulé du cours (`ecole/ue.py`) : « UEI Réaliser-Système » = RESA. La « matière » n'est que
+  le bloc (« UE Ingénierie »). RESI (1A) ou RESA (2A) : année lue dans les codes de l'emploi du temps
+  du PG, sinon dans son identifiant ; S7 ou S8 : date (S7 d'août à janvier). Deux UE possibles = aucune.
 - Les heures restantes ne s'affichent pas si une absence n'a pas pu être lue.
 
 ## Moyennes par UE

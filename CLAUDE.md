@@ -1094,8 +1094,11 @@ Demande de Rézal. Notes triées par date, matière ou semestre. Absences : comp
 générale » et « Par UE » (heures non justifiées, % du total de l'UE, heures encore possibles avant 20 %).
 - `ecole/ue.py` rattache notes et absences aux UE (`ecole.Subject`, migration `ecole/0002`, /admin « UE et
   heures » pour le rôle `rezal`), calculé à l'affichage. `manage.py ue_import <xlsx|csv> [--apply]`.
-- Reste à faire : recevoir de Rézal l'Excel des heures par UE (l'importer sur la VM, ajuster les titres de
-  colonnes si besoin) ; confirmer la forme des codes de notes sur de vraies notes.
+- 2026-12-23, demande de Rézal : les absences affichent le code de l'UE (RESA, COSA, GIPA, PJT, LV1, LV2,
+  APE…) et plus « UE Ingénierie ». Il voulait lire les heures dans l'emploi du temps : impossible, le flux
+  iCal ne contient que la semaine en cours et la suite. Heures par UE prises dans better-lise (migration
+  `ecole/0004`), donc plus besoin d'Excel. Année et semestre du PG : voir `docs/notes-absences.md`.
+- Reste à faire : faire confirmer les heures par UE ; noms de cours des GIM et des 1A pas vus en vrai.
 
 ### Moyennes par UE, codes reliés par vote (2026-12-23, même branche)
 

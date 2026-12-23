@@ -513,13 +513,13 @@ export type LiseNote = {
 export type LiseAbsence = {
   date: string; reason: string; duration: string; minutes: number; time: string;
   course: string; teachers: string; subject: string; excused: boolean;
-  /** Clé de son UE dans `ues`. */
-  ue: string;
+  /** Clé de son UE dans `ues`, et son code (« RESA », vide si non reconnue). */
+  ue: string; ue_code: string;
 };
 /** Absences d'une UE, en minutes. `total`, `percent` : null si le nombre d'heures est inconnu.
  *  `left` : reste avant la limite (négatif = dépassée), null si on n'est pas sûr du compte. */
 export type LiseUe = {
-  key: string; name: string; semester: string; total: number | null;
+  key: string; code: string; name: string; semester: string; total: number | null;
   minutes: number; minutes_unexcused: number; percent: number | null; left: number | null;
 };
 /** `complete` = false : le tableau de Lise a plus de lignes que ce qu'on a pu lire. */

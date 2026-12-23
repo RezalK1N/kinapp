@@ -159,6 +159,12 @@ def _sentence(value: str) -> str:
     return value[:1] + value[1:].lower() if value.isupper() and re.search(r"[A-Z]{5,}", value) else value
 
 
+def _semester(summary: str) -> str:
+    """« FITE_S7_RESA_AI_2627 (TPS) … » -> « S7 »."""
+    m = re.search(r"_(S\d{1,2})_", summary)
+    return m[1] if m else ""
+
+
 def _event(props: dict) -> dict | None:
     if "DTSTART" not in props:
         return None
@@ -207,6 +213,7 @@ def _event(props: dict) -> dict | None:
         "start": start.isoformat(),
         "end": end.isoformat() if end else None,
         "details": details,  # texte libre de Lise (« Droit et SST »), aussi en tête de description
+        "semester": _semester(raw_summary) if module else "",
         "kind": kind,
         "kind_class": kind_class,
         "author": None,
