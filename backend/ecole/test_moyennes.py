@@ -4,7 +4,7 @@ from unittest import mock
 from django.conf import settings
 from django.test import SimpleTestCase, override_settings
 
-from . import scolarite
+from . import moyennes, scolarite
 from .management.commands.coefs_import import read_sheet, save
 from .models import CourseUnit, Evaluation, EvaluationLink, EvaluationVote
 from .test_scolarite import PortalCase
@@ -102,6 +102,20 @@ class AverageTests(PortalCase):
         s = self.s7()
         self.assertEqual((self.mata(s)["average"], self.mata(s)["covered"]), (10, 40))
         self.assertIsNone(next(u for u in s["ues"] if u["code"] == "LV1")["average"])
+
+    def test_two_modules_out_of_three(self):
+        """REPA : usinage, fonderie, assemblage au choix par paires, coefficients à plus de 1 en tout."""
+        repa = [("Usinage", 0.4012, 12), ("Fonderie", 0.4012, 16), ("Assemblage", 0.3439, 9), ("TP", 0.2548, 10)]
+        save("GIM", [{"code": "REPA", "name": "Réaliser", "group": "UEI", "coef": 6,
+                      "evaluations": [{"name": n, "coef": c} for n, c, _ in repa]}])
+        units = list(CourseUnit.objects.filter(sheet="GIM").prefetch_related("evaluations"))
+        for skipped in range(3):
+            done = [r for i, r in enumerate(repa) if i != skipped]
+            notes = [{"code": n.upper(), "title": n, "date": "2026-12-01", "note": str(v), "value": v} for n, _, v in done]
+            links = {("GIM", n.upper()): self.ev(n, "REPA") for n, _, _ in done}
+            ue = moyennes._semester("S7", notes, "GIM", units, links, {}, {})["ues"][0]
+            expected = sum(c * v for _, c, v in done) / sum(c for _, c, _ in done)
+            self.assertEqual((ue["average"], ue["covered"]), (round(expected, 2), 100))
 
     def test_five_votes_then_everyone(self):
         code, good, bad = "FITE_S7_MATA_DS1", self.ev("Test 1"), self.ev("TP (Clio)")

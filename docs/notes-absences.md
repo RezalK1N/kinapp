@@ -64,8 +64,10 @@ La dernière copie s'affiche tout de suite ; Lise est relue si elle a plus de 30
   Moyennes de bloc (UEF, UEI, LV) pondérées par les coefficients d'UE. Pas de revalid'ss.
 - Filière (GIE ou GIM) devinée par semestre avec les codes d'UE, modifiable à la main (gardé dans le
   navigateur). Votes séparés par filière.
-- REPA (GIM) : les coefficients font 1,40, car usinage et fonderie semblent au choix (l'Excel
-  retire 0,4 à la main). Kinapp divise par les coefficients des notes reçues, donc une seule des deux suffit.
+- REPA (GIM) : les coefficients font 1,40, car chacun fait deux modules sur trois (usinage, fonderie,
+  assemblage ; confirmé par Rézal le 2026-12-23). Kinapp divise par les coefficients des notes reçues,
+  donc le module non fait ne compte pas. Usinage + fonderie fait 1,057 : l'Excel, qui ne divise pas,
+  donne alors une moyenne 5,7 % trop haute, pas Kinapp.
 - Supposé, à vérifier : une même évaluation a le même code Lise pour toute la prom's (sinon chaque
   code demande ses 5 votes).
 

@@ -95,7 +95,7 @@ def _semester(name, notes, sheet, units, links, votes, counts) -> dict:
         ue = {"code": u.code, "name": u.name, "group": u.group, "coef": u.coef, "evaluations": evals,
               "average": _mean((e["value"], e["coef"]) for e in evals),
               "provisional": any(e["provisional"] for e in evals),
-              # Part de l'UE déjà notée. Des lignes au choix (usinage ou fonderie) dépassent 1 en tout.
+              # Part de l'UE déjà notée. Des lignes au choix (deux modules sur trois en REPA) dépassent 1 en tout.
               "covered": min(100, round(100 * sum(e["coef"] for e in evals if e["value"] is not None)))}
         ues.append(ue)
         groups.setdefault(u.group or u.code, []).append(ue)

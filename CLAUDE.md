@@ -1080,10 +1080,10 @@ chaque code Lise à une ligne de l'Excel ; après 5 votes on ne demande plus et 
 - Onglet `/moyennes` (`pages/Moyennes.tsx`, tuile Services), `ecole/moyennes.py` (vote et calcul),
   modèles `CourseUnit`, `Evaluation`, `EvaluationVote` (effacés une fois le lien fait), `EvaluationLink`
   (migration `ecole/0003`, corrigeable dans /admin par `rezal`). Ni note ni moyenne en base. Règles
-  détaillées (égalité, provisoire, filière devinée, REPA à 1,40) : `docs/notes-absences.md`.
+  détaillées (égalité, provisoire, filière devinée, REPA : deux modules sur trois) : `docs/notes-absences.md`.
 - `manage.py coefs_import <xlsx> [--apply]` ; `read_cells` (zt_boquettes) lit aussi les cellules fusionnées.
   L'Excel nomme des enseignants : jamais dans le dépôt.
-- Vérifié : 303 tests, vrai Excel relu ligne à ligne (2 filières, 20 UE), parcours dans un navigateur
+- Vérifié : 304 tests, vrai Excel relu ligne à ligne (2 filières, 20 UE), parcours dans un navigateur
   avec un faux Lise.
 - Reste à faire : `migrate`, `coefs_import --apply` sur la VM, vérifier sur de vraies notes que le code est
   le même pour toute la prom's ; Excel des autres années si voulu.

@@ -185,9 +185,9 @@ function UeAverage({ u }: { u: AvgUe }) {
         <div className="sc-main dir-name">{u.name} <span className="muted small">{u.code} · coef {fr(u.coef)}</span></div>
         <div className="sc-note">{u.average === null ? <span className="muted small">Rien de relié</span> : fr(u.average)}</div>
       </div>
-      {u.average !== null && (
+      {u.average !== null && (u.covered < 99 || u.provisional) && (
         <div className="muted small">
-          {u.covered >= 99 ? "Toutes les notes sont là." : `Sur ${u.covered} % de l'UE.`}
+          {u.covered < 99 && `Sur ${u.covered} % de l'UE.`}
           {u.provisional && " Provisoire : le vote n'est pas terminé pour toutes ces notes."}
         </div>
       )}
