@@ -26,8 +26,18 @@ export type Me = {
   can_review: boolean;
   /** « Mes droits » : rôles de publication (/admin), associations, droits par canal. */
   publish_roles: string[];
+  /** Les mêmes, avec d'où ils viennent (« groupe Com_int »). */
+  role_sources: { name: string; why: string }[];
   associations: { key: string; label: string; role: string; level: RightLevel | null }[];
-  channel_rights: { key: string; label: string; level: RightLevel }[];
+  channel_rights: ChannelRight[];
+  /** « Publier pour » de l'agenda, quand un rôle sépare infos et événements. */
+  event_audiences: Audience[];
+  event_everyone_mode: "publish" | "propose" | null;
+  /** Page Administration : permissions (pin, suspend, channels, log, roles), associations dont je suis Zident. */
+  admin_perms: string[];
+  managed_associations: { key: string; label: string }[];
+  /** Publications suspendues par un admin. */
+  suspension: { until: string; reason: string } | null;
   /** Groupes LDAP qui ne sont pas des canaux (Com_int, zt_cercle…). */
   other_groups: string[];
   /** Épingler une information à l'accueil. */
@@ -79,6 +89,43 @@ export type Author = {
 export type Audience = { key: string; label: string; mode?: "publish" | "propose" };
 
 export type RightLevel = "propose" | "publish" | "review";
+/** Droit sur un canal, pour les infos et l'agenda ; `by` = le rôle qui le donne. */
+export type ChannelRight = { key: string; label: string; level: RightLevel | null; event_level: RightLevel | null; by: string };
+
+// --- Page Administration (`GET /api/administration…`) ---
+/** 0 rien, 1 proposer, 2 publier, 3 valider. */
+export type AdminLevel = 0 | 1 | 2 | 3;
+export type AdminPerson = { username: string; name: string; sub: string };
+export type AdminRight = {
+  target: "all" | "proms" | "zident" | "member" | "audience";
+  /** Clé du canal, seulement pour une exception (« audience »). */
+  audience: string | null;
+  level: AdminLevel; event_level: AdminLevel;
+};
+export type AdminRole = {
+  id: number; name: string; color: string; locked: boolean; active: boolean;
+  groups: string[]; proms: string[]; kinapp_roles: string[]; users: (AdminPerson & { by: string })[];
+  zidents: boolean; everyone: boolean; perms: string[]; rights: AdminRight[];
+  /** null : tous les PG. */
+  count: number | null;
+};
+export type AdminChannel = {
+  key: string; label: string; kind: "proms" | "group"; value: string; active: boolean;
+  zidents: AdminPerson[]; grants: (AdminPerson & { level: AdminLevel })[];
+};
+export type AdminOverview = {
+  perms: string[]; admin: boolean; roles: AdminRole[]; channels: AdminChannel[];
+  groups: { name: string; count: number }[]; proms_choices: string[];
+};
+export type AdminPg = AdminPerson & {
+  has_account: boolean; admin: boolean; can_suspend: boolean; perms: string[]; rights: ChannelRight[];
+  roles: { id: number; name: string; color: string; why: string }[];
+  suspension: { until: string; reason: string; by: string } | null;
+};
+export type AssociationPage = {
+  key: string; label: string; group: string; members: (AdminPerson & { zident: boolean; level: AdminLevel })[];
+};
+export type JournalPage = { items: { id: number; at: string; who: string; text: string }[]; next: number | null };
 
 /** État d'une publication : une proposition attend la validation (Com int…). */
 export type PubStatus = "published" | "pending" | "refused";

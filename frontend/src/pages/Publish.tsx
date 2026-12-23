@@ -69,7 +69,7 @@ export default function Publish() {
           everyone={me.everyone_mode ?? null} audiences={me.info_audiences ?? []} />
       ) : (
         <EventForm key={editing?.id ?? "new-event"} initial={editing as EventItem | null} onDone={done}
-          everyone={me.everyone_mode ?? null} audiences={me.info_audiences ?? []} />
+          everyone={me.event_everyone_mode ?? null} audiences={me.event_audiences ?? []} />
       )}
       {notice && <p className="pub-notice" role="status">{notice}</p>}
 
@@ -375,7 +375,7 @@ function AudienceBox({ aud, what }: { aud: Targets; what: "info" | "événement"
       {aud.proposing && (
         <p className="aud-propose small">
           Une case « proposition » est cochée : {what === "info" ? "ton info sera publiée une fois validée" : "ton événement sera publié une fois validé"} par
-          Com int, pour toutes les cases cochées.
+          Com int (prom's, tout le monde) ou par le Zident de l'association, pour toutes les cases cochées.
         </p>
       )}
     </fieldset>
@@ -398,8 +398,8 @@ function StatusLine({ p }: { p: Reviewable }) {
   return null;
 }
 
-/** Propositions à valider (droit « valider » sur leurs canaux : Com int pour les prom's). */
-function ReviewQueue({ onChange }: { onChange: () => void }) {
+/** Propositions à valider (droit « valider » sur leurs canaux : Com int, admins, Zident pour son association). */
+export function ReviewQueue({ onChange }: { onChange: () => void }) {
   const news = useApi<News[]>("news?review=1");
   const events = useApi<EventItem[]>("events?review=1");
   const items = [

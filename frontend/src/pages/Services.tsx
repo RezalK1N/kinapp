@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import type { Service } from "../api";
+import type { Me, Service } from "../api";
 import { useMe } from "../auth";
 import Icon from "../components/Icon";
 import ServiceTile from "../components/ServiceTile";
@@ -31,6 +31,9 @@ export const EXTERNAL_PAGES = [
   { href: "https://niki.rezal.fr", label: "Wifi", icon: "wifi", sub: "niki.rezal.fr" },
 ];
 
+/** La page Administration s'ouvre pour qui gère quelque chose : une permission, ou son association (Zident). */
+export const canAdminister = (me: Me) => me.admin_perms.some((p) => p !== "pin") || me.managed_associations.length > 0;
+
 export default function Services() {
   const me = useMe();
   const { data, error } = useApi<Service[]>("services");
@@ -48,6 +51,15 @@ export default function Services() {
             <div>
               <div className="tile-name">Nouveau site Kfet</div>
               <div className="muted small">En test, team Rézal</div>
+            </div>
+          </Link>
+        )}
+        {canAdminister(me) && (
+          <Link className="tile priv" to="/gestion">
+            <Icon name="shield" />
+            <div>
+              <div className="tile-name">{me.admin_perms.some((p) => p !== "pin") ? "Administration" : "Mon association"}</div>
+              <div className="muted small">{me.admin_perms.some((p) => p !== "pin") ? "Rôles, canaux, journal" : "Qui publie pour elle"}</div>
             </div>
           </Link>
         )}

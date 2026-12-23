@@ -198,7 +198,7 @@ class AudienceTests(TestCase):
         self.assertEqual(
             set(PublishRole.objects.values_list("name", flat=True)),
             {"Bureau et admins", "Com int", "Zidents", "Groupe zt_cercle", "Groupe ViziO", "Groupe MT",
-             "Groupe team_rezal"},
+             "Groupe team_rezal", "Admins"},
         )
         comint = PublishRole.objects.get(name="Com int")
         self.assertEqual({(r.target, r.level) for r in comint.rights.all()},
@@ -594,9 +594,9 @@ class ProposalTests(TestCase):
     def test_precise_right_overrides_general_ones(self, _):
         bureau = PublishRole.objects.get(name="Bureau et admins")
         RoleRight.objects.create(role=bureau, target="audience", audience=Audience.objects.get(key="226"), level=Level.NONE)
-        me = client_for("admin").get("/api/me").json()
+        me = client_for("zikfet").get("/api/me").json()
         self.assertEqual([a["key"] for a in me["info_audiences"]], ["224", "225"])
-        self.assertEqual(client_for("admin").post("/api/news", {"title": "x", "audiences": ["226"]},
+        self.assertEqual(client_for("zikfet").post("/api/news", {"title": "x", "audiences": ["226"]},
                                                   format="json").status_code, 400)
 
     def test_event_proposal_hidden_from_agenda_until_accepted(self, _):
@@ -619,14 +619,15 @@ class ProposalTests(TestCase):
         n = News.objects.create(title="x", author=pg, status="pending")
         n.audiences.set([Audience.objects.get(key="225")])
         users = [su(MOCK_USERS[u]) for u in ("pg", "comm", "zikfet", "admin")]
-        self.assertEqual([u.username for u in reviewers(n, users)], ["comm"])
+        self.assertEqual([u.username for u in reviewers(n, users)], ["comm", "admin"])
 
     def test_my_rights_in_profile(self, _):
         me = client_for("pg").get("/api/me").json()
-        self.assertEqual(me["publish_roles"], ["Zidents"])
-        self.assertEqual(me["associations"], [{"key": "elec", "label": "Elec", "role": "Zident", "level": "publish"}])
+        self.assertEqual(me["role_sources"], [{"name": "Zidents", "why": "Zident de Elec"}])
+        self.assertEqual(me["associations"], [{"key": "elec", "label": "Elec", "role": "Zident", "level": "review"}])
         self.assertEqual(me["everyone_mode"], "propose")
-        self.assertEqual(me["channel_rights"][0], {"key": "tous", "label": "Tout le monde", "level": "propose"})
+        self.assertEqual(me["channel_rights"][0], {"key": "tous", "label": "Tout le monde", "level": "propose",
+                                                   "event_level": "propose", "by": "Zidents"})
         self.assertIn({"key": "225", "label": "Prom's 225", "mode": "propose"}, me["info_audiences"])
         self.assertEqual(client_for("comm").get("/api/me").json()["other_groups"], ["com_int"])
         member = client_for("zikfet").get("/api/me").json()["associations"]

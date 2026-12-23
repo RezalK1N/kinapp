@@ -2,7 +2,25 @@ from django import forms
 from django.contrib import admin
 from django.db import models
 
+from . import log
 from .models import Audience, Event, News, NewsImage, PublishRole, RoleRight
+
+
+class LoggedAdmin(admin.ModelAdmin):
+    """Écrit aussi dans le journal de Kinapp ce qui est changé depuis /admin (accès de secours)."""
+
+    def log_addition(self, request, obj, message):
+        log.add(request.user, f"a créé « {obj} » depuis /admin")
+        return super().log_addition(request, obj, message)
+
+    def log_change(self, request, obj, message):
+        log.add(request.user, f"a modifié « {obj} » depuis /admin")
+        return super().log_change(request, obj, message)
+
+    def log_deletions(self, request, queryset):
+        for obj in queryset:
+            log.add(request.user, f"a supprimé « {obj} » depuis /admin")
+        return super().log_deletions(request, queryset)
 
 
 class AudienceFilteredAdmin(admin.ModelAdmin):
@@ -43,7 +61,7 @@ class ChannelRightInline(admin.TabularInline):
 
     model = RoleRight
     extra = 0
-    fields = ("role", "level")
+    fields = ("role", "level", "event_level")
     verbose_name = "droit précis d'un rôle sur ce canal"
     verbose_name_plural = "droits précis des rôles sur ce canal (les droits généraux sont sur la fiche du rôle)"
 
@@ -52,7 +70,7 @@ class ChannelRightInline(admin.TabularInline):
 
 
 @admin.register(Audience)
-class AudienceAdmin(admin.ModelAdmin):
+class AudienceAdmin(LoggedAdmin):
     list_display = ("label", "key", "kind", "value", "publisher_users", "active", "order")
     list_editable = ("active", "order")
     list_filter = ("kind", "active")
@@ -63,13 +81,19 @@ class AudienceAdmin(admin.ModelAdmin):
 class RoleRightInline(admin.TabularInline):
     model = RoleRight
     extra = 1
-    fields = ("target", "audience", "level")
+    fields = ("target", "audience", "level", "event_level")
     autocomplete_fields = ("audience",)
 
 
 @admin.register(PublishRole)
-class PublishRoleAdmin(admin.ModelAdmin):
-    """Rôles de publication, façon Discord : des membres et un droit par canal."""
+class PublishRoleAdmin(LoggedAdmin):
+    """Accès de secours : les rôles se règlent dans la page Administration de Kinapp."""
+
+    def has_change_permission(self, request, obj=None):
+        return super().has_change_permission(request, obj) and not (obj and obj.locked)
+
+    def has_delete_permission(self, request, obj=None):
+        return super().has_delete_permission(request, obj) and not (obj and obj.locked)
 
     inlines = [RoleRightInline]
     formfield_overrides = {models.TextField: {"widget": forms.Textarea(attrs={"rows": 2, "cols": 80})}}
@@ -80,12 +104,12 @@ class PublishRoleAdmin(admin.ModelAdmin):
     fieldsets = (
         (None, {"fields": ("name", "description", "active", "order")}),
         ("Membres (un seul critère suffit)", {
-            "fields": ("ldap_groups", "users", "kinapp_roles", "zidents", "everyone"),
+            "fields": ("ldap_groups", "proms", "users", "kinapp_roles", "zidents", "everyone"),
             "description": "Les groupes LDAP se gèrent dans niki (menu « Groupes » de la fiche). "
                            "Kinapp les lit en direct : un changement compte en 5 minutes, sans reconnexion.",
         }),
         ("Droits", {
-            "fields": ("can_pin",),
+            "fields": ("can_pin", "can_suspend", "can_manage_channels", "can_view_log", "can_manage_roles"),
             "description": "Droits par canal ci-dessous : aucun, proposer (soumis à validation), publier, "
                            "ou valider (publier + accepter les propositions + modifier ou retirer les "
                            "publications des autres). Un droit sur un canal précis remplace, pour ce rôle, "

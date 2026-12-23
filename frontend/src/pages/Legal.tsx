@@ -147,6 +147,7 @@ export function Confidentialite() {
             admin vérifie ensuite la demande.
           </li>
           <li>Le Drive montre seulement ce que le NAS t'ouvre. L'éditeur de documents tourne sur le serveur de Kinapp : tes documents ne partent chez aucun service extérieur.</li>
+          <li>Les changements de droits, validations et suspensions sont notés dans un journal, gardé un an et lu par les admins.</li>
           <li>Une info publiée est visible par tous les résidents connectés, avec le nom, la bucque et la fam's de son auteur.</li>
           <li>
             Rien n'est transmis à l'extérieur, sauf quand tu recharges (le paiement se fait chez HelloAsso), ton

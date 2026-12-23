@@ -316,6 +316,27 @@ def schedule_review(obj):
     _later(_deliver_review, obj._meta.model_name, obj.pk)
 
 
+def _deliver_suspension(pk):
+    from content.models import Suspension
+
+    s = Suspension.objects.filter(pk=pk).first()
+    if s is None:
+        return
+    until = timezone.localtime(s.until).strftime("%d/%m à %H:%M")
+    send(_subs_of([s.user_id]), {
+        "title": "Tes publications sont suspendues",
+        "body": f"Jusqu'au {until}. Motif : {s.reason}",
+        "url": "/profil",
+        "tag": f"suspension-{pk}",
+        "important": False,
+    })
+
+
+def schedule_suspension(suspension):
+    """Prévient un PG que ses publications sont suspendues."""
+    _later(_deliver_suspension, suspension.pk)
+
+
 def schedule_decision(obj, accepted: bool):
     """Prévient l'auteur que sa proposition est acceptée ou refusée."""
     _later(_deliver_decision, obj._meta.model_name, obj.pk, accepted)

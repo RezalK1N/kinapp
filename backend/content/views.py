@@ -9,6 +9,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
+from . import log
 from .models import Event, News, Status
 from .permissions import EventPermission, InfoPublisherOrReadOnly
 from .serializers import EventSerializer, NewsSerializer, ReviewSerializer
@@ -68,10 +69,21 @@ class ReviewMixin:
         if accept:
             self.on_published(obj)
         push.schedule_decision(obj, accept)
+        note = f" (motif : {obj.review_note})" if obj.review_note else ""
+        log.add(request.user, f"a {'accepté' if accept else 'refusé'} {log.describe(obj)}{note}")
         return Response(self.get_serializer(obj).data)
 
     def on_published(self, obj):
         pass
+
+    def perform_destroy(self, instance):
+        if instance.author_id != self.request.user.pk:
+            log.add(self.request.user, f"a retiré {log.describe(instance)}")
+        super().perform_destroy(instance)
+
+    def log_edit(self, obj):
+        if obj.author_id != self.request.user.pk:
+            log.add(self.request.user, f"a modifié {log.describe(obj)}")
 
     def after_save(self, obj, was_status=None):
         from notifs import push
@@ -119,6 +131,7 @@ class NewsViewSet(ReviewMixin, viewsets.ModelViewSet):
 
         was_pinned, was_status = serializer.instance.is_pinned, serializer.instance.status
         info = serializer.save()
+        self.log_edit(info)
         self.after_save(info, was_status)
         if info.status == Status.PUBLISHED and was_status == Status.PUBLISHED and info.is_pinned and not was_pinned:
             push.schedule(info, push.PIN)
@@ -171,7 +184,9 @@ class EventViewSet(ReviewMixin, viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         was_status = serializer.instance.status
-        self.after_save(serializer.save(), was_status)
+        event = serializer.save()
+        self.log_edit(event)
+        self.after_save(event, was_status)
 
     def check_object_permissions(self, request, obj):
         super().check_object_permissions(request, obj)

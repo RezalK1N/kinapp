@@ -1,8 +1,9 @@
 """Droits de publication : qui peut proposer, publier ou valider, et où.
 
-Les rôles de publication (`PublishRole`) se règlent dans /admin, comme les rôles d'un
-serveur Discord. Chaque rôle a des membres (groupes LDAP, identifiants niki, rôles
-Kinapp, tous les Zidents, tous les PG) et des droits (`RoleRight`) sur des canaux :
+Les rôles de publication (`PublishRole`) se règlent dans la page Administration de Kinapp
+(`content/manage.py`), comme les rôles d'un serveur Discord ; /admin reste en secours.
+Chaque rôle a des membres (groupes LDAP, prom's, identifiants niki, rôles Kinapp, tous les
+Zidents, tous les PG), des permissions (`PERMS`) et des droits (`RoleRight`) sur des canaux :
 
 - « Tout le monde » (`ALL`) : une publication sans canal, vue par tous ;
 - « Toutes les prom's », « Son association » (là où le PG est Zident), « Ses
@@ -13,6 +14,10 @@ qu'un PG avec « valider » sur ces canaux l'accepte (Com int pour les prom's) ;
 permet aussi de modifier ou retirer les publications des autres sur ces canaux.
 Un PG cumule ses rôles (droit le plus fort). Dans un rôle, un droit sur un canal précis
 remplace les droits généraux pour ce canal (on peut donc retirer un canal à un rôle).
+
+Un droit vaut pour les infos (« news ») et l'agenda (« event »), sauf si le rôle les sépare
+(`RoleRight.event_level`). S'ajoutent les membres autorisés par un Zident (`ChannelGrant`).
+Un PG suspendu (`Suspension`) n'a plus aucun droit. Les admins Kinapp ont toutes les permissions.
 
 Les groupes LDAP sont lus en direct (`audiences.ldap_groups`, cache 5 min) : un PG ajouté
 à Com_int dans niki a ses droits sans se reconnecter.
@@ -27,6 +32,17 @@ ALL = "all"  # clé du canal « Tout le monde » (publication sans canal)
 EVERYONE_KEY = "tous"  # même chose, côté API (case « Tout le monde » cochée)
 LEVEL_NAMES = {Level.PROPOSE: "propose", Level.PUBLISH: "publish", Level.REVIEW: "review"}
 
+NEWS, EVENT = "news", "event"
+KINDS = (NEWS, EVENT)
+# Permissions d'un rôle, en plus des canaux : clé de l'API -> champ de PublishRole.
+PERMS = {
+    "pin": "can_pin",
+    "suspend": "can_suspend",
+    "channels": "can_manage_channels",
+    "log": "can_view_log",
+    "roles": "can_manage_roles",
+}
+
 _local = threading.local()
 
 
@@ -37,23 +53,69 @@ def _reset(**kwargs):
 request_started.connect(_reset, dispatch_uid="kinapp-rights-reset")
 
 
+def kind_of(obj) -> str:
+    return EVENT if obj._meta.model_name == "event" else NEWS
+
+
+def trusted_proms(user) -> set:
+    """Prom's d'un PG pour lui donner un rôle : fiche Kfet, sinon niki, sinon l'arbre de fam's.
+    Pas la prom's saisie dans le Profil : il suffirait de la changer pour prendre le rôle."""
+    from accounts.directory import proms_numbers
+
+    profile = getattr(user, "profile", None)
+    found = {str(n) for n in proms_numbers(profile.default_proms if profile else "")}
+    if not found:
+        from fams.models import FamsMember
+
+        rows = FamsMember.objects.filter(username__iexact=user.get_username(), added_by="")
+        found = {str(p) for p in rows.values_list("proms", flat=True)}
+    return found
+
+
+def is_live_admin(user, groups=None) -> bool:
+    """Admin Kinapp, vérifié en direct dans le LDAP quand il répond : le rôle du profil n'est
+    relu qu'à la connexion, trop vieux pour laisser quelqu'un gérer les droits de tous."""
+    from django.conf import settings
+
+    from accounts import roles as R
+
+    from . import audiences as A
+
+    if user.is_superuser:
+        return True
+    if not R.is_admin(user):
+        return False
+    groups = A.ldap_groups() if groups is None else groups
+    if not settings.LDAP["URI"] or not groups:
+        return True
+    mapping = {k.strip().lower(): {r.strip() for r in v.split("|")} for k, v in settings.LDAP["GROUP_ROLE_MAP"].items()}
+    giving = {R.ADMIN} | {r for r, implied in R.IMPLIED_ROLES.items() if R.ADMIN in implied}
+    return any(mapping.get(g, set()) & giving for g in A.user_groups(user, groups))
+
+
 class Rights:
     """Droits d'un PG, calculés une fois (`rights_for` les garde le temps d'une requête).
 
-    `levels` : {ALL ou pk du canal: niveau}. Les canaux inactifs ne donnent aucun droit
+    `levels` : {« news » ou « event »: {ALL ou pk du canal: niveau}} ; `sources` : d'où vient
+    chaque niveau (nom du rôle) ; `why` : pourquoi le PG a chaque rôle. Les canaux inactifs ne donnent aucun droit
     (une publication déjà dessus peut le garder, voir le sérialiseur)."""
 
     def __init__(self, user, roles=None, audiences=None, groups=None):
         from accounts import roles as R
 
         from . import audiences as A
-        from .models import Audience, PublishRole
+        from .models import Audience, ChannelGrant, PublishRole, Suspension
 
         self.user = user
-        self.levels: dict = {}
+        self.levels: dict = {k: {} for k in KINDS}
+        self.sources: dict = {k: {} for k in KINDS}
         self.roles: list = []
-        self.can_pin = False
+        self.why: dict = {}
+        self.perms: set = set()
         self.audiences = {}
+        self.suspension = None
+        self.admin = False
+        self.groups, self.zident_of, self.member_of = set(), set(), set()
         if not user or not user.is_authenticated:
             return
         if audiences is None:
@@ -65,27 +127,60 @@ class Rights:
         self.groups = A.user_groups(user, groups)
         self.proms = A.user_proms(user)
         self.kinapp_roles = R.user_roles(user)
+        self.admin = is_live_admin(user, groups)
+        self._trusted = None
         self.zident_of = {a.pk for a in audiences if login in a.publisher_user_set()}
         self.member_of = {a.pk for a in audiences if A.is_member(user, a, self.groups, self.proms)}
         for role in roles:
-            if not self._is_member(role, login):
+            why = self._membership(role, login)
+            if not why:
                 continue
             self.roles.append(role)
-            self.can_pin = self.can_pin or role.can_pin
-            for key, level in self._role_levels(role, audiences).items():
-                if level > self.levels.get(key, Level.NONE):
-                    self.levels[key] = level
+            self.why[role.pk] = why
+            self.perms |= {p for p, field in PERMS.items() if getattr(role, field)}
+            for kind in KINDS:
+                for key, level in self._role_levels(role, audiences, kind).items():
+                    self._raise(kind, key, level, role.name)
+        for g in ChannelGrant.objects.filter(username=login, audience_id__in=self.member_of).select_related("audience"):
+            if g.audience.active:
+                for kind in KINDS:
+                    self._raise(kind, g.audience_id, g.level, f"autorisation de {g.added_by or 'son Zident'}")
+        if self.admin:
+            self.perms |= set(PERMS)
+        self.suspension = Suspension.objects.active().filter(user=user).select_related("by__profile").first()
+        if self.suspension:
+            self.levels = {k: {} for k in KINDS}
+            self.perms = set()
+            self.admin = False
 
-    def _is_member(self, role, login) -> bool:
-        return bool(
-            role.everyone
-            or (role.zidents and self.zident_of)
-            or login in role.user_set()
-            or role.ldap_group_set() & self.groups
-            or role.kinapp_role_set() & self.kinapp_roles
-        )
+    def _raise(self, kind, key, level, source):
+        if level > self.levels[kind].get(key, Level.NONE):
+            self.levels[kind][key] = level
+            self.sources[kind][key] = source
 
-    def _role_levels(self, role, audiences) -> dict:
+    def _membership(self, role, login) -> str:
+        """Pourquoi le PG a ce rôle (« groupe Com_int »), ou vide s'il ne l'a pas."""
+        if role.locked:
+            return "admin Kinapp" if self.admin else ""
+        hit = sorted(g for g in role.ldap_groups.replace("\n", ",").split(",") if g.strip().lower() in self.groups)
+        if hit:
+            return f"groupe {hit[0].strip()}"
+        if role.zidents and self.zident_of:
+            labels = sorted(self.audiences[pk].label for pk in self.zident_of)
+            return f"Zident de {', '.join(labels)}"
+        if role.proms_set():
+            if self._trusted is None:
+                self._trusted = trusted_proms(self.user)
+            if role.proms_set() & self._trusted:
+                return f"prom's {sorted(role.proms_set() & self._trusted)[0]}"
+        if role.kinapp_role_set() & self.kinapp_roles:
+            return f"rôle Kinapp {sorted(role.kinapp_role_set() & self.kinapp_roles)[0]}"
+        if login in role.user_set():
+            by = (role.added_by or {}).get(login)
+            return f"ajouté à la main par {by}" if by else "ajouté à la main"
+        return "tous les PG" if role.everyone else ""
+
+    def _role_levels(self, role, audiences, kind) -> dict:
         general: dict = {}
         precise: dict = {}
 
@@ -95,10 +190,10 @@ class Rights:
         T = RoleRight.Target
         for r in role.rights.all():
             if r.target == T.ALL:
-                up(general, ALL, r.level)
+                up(general, ALL, r.level_for(kind))
             elif r.target == T.AUDIENCE:
                 if r.audience_id:
-                    up(precise, r.audience_id, r.level)
+                    up(precise, r.audience_id, r.level_for(kind))
             else:
                 for a in audiences:
                     if not a.active:
@@ -108,35 +203,45 @@ class Rights:
                         or (r.target == T.ZIDENT and a.pk in self.zident_of)
                         or (r.target == T.MEMBER and a.kind == a.Kind.GROUP and a.pk in self.member_of)
                     ):
-                        up(general, a.pk, r.level)
+                        up(general, a.pk, r.level_for(kind))
         general.update({k: v for k, v in precise.items() if k in self.audiences and self.audiences[k].active})
         return general
 
     # --- Lecture -----------------------------------------------------------------
 
-    def level(self, key) -> int:
-        """Niveau sur un canal (pk ou objet Audience) ou sur ALL."""
+    @property
+    def can_pin(self) -> bool:
+        return "pin" in self.perms
+
+    def level(self, key, kind=NEWS) -> int:
+        """Niveau sur un canal (pk ou objet Audience) ou sur ALL, pour les infos ou l'agenda."""
         if hasattr(key, "pk"):
             key = key.pk
-        return self.levels.get(key, Level.NONE)
+        return self.levels[kind].get(key, Level.NONE)
 
-    def everyone_level(self) -> int:
-        return self.level(ALL)
+    def everyone_level(self, kind=NEWS) -> int:
+        return self.level(ALL, kind)
 
-    def channels(self, minimum=Level.PROPOSE):
-        """Canaux actifs où le PG a au moins ce droit, dans l'ordre de /admin."""
-        out = [a for pk, a in self.audiences.items() if a.active and self.level(pk) >= minimum]
+    def channels(self, minimum=Level.PROPOSE, kind=NEWS):
+        """Canaux actifs où le PG a au moins ce droit, dans l'ordre d'affichage."""
+        out = [a for pk, a in self.audiences.items() if a.active and self.level(pk, kind) >= minimum]
         return sorted(out, key=lambda a: (a.order, a.label))
 
-    def can_post(self) -> bool:
-        """Publie ou propose quelque chose (onglet Publication)."""
-        return any(v >= Level.PROPOSE for v in self.levels.values())
+    def _max(self, kind=None) -> int:
+        return max((v for k in KINDS if kind in (None, k) for v in self.levels[k].values()), default=Level.NONE)
 
-    def can_review(self) -> bool:
-        return any(v >= Level.REVIEW for v in self.levels.values())
+    def can_post(self, kind=None) -> bool:
+        """Publie ou propose quelque chose (onglet Publication) ; `kind` vide = info ou événement."""
+        return self._max(kind) >= Level.PROPOSE
 
-    def review_keys(self) -> set:
-        return {k for k, v in self.levels.items() if v >= Level.REVIEW}
+    def can_review(self, kind=None) -> bool:
+        return self._max(kind) >= Level.REVIEW
+
+    def manages(self, audience) -> bool:
+        """Choisit qui publie pour cette association : ses Zidents, ou qui gère les canaux."""
+        if self.suspension:
+            return False
+        return audience.kind == audience.Kind.GROUP and ("channels" in self.perms or audience.pk in self.zident_of)
 
 
 def rights_for(user) -> Rights:
@@ -172,8 +277,8 @@ def needs_review_for(author, obj) -> list:
     keys = _channel_keys(obj)
     if author is None:
         return keys
-    rights = rights_for(author)
-    return [k for k in keys if rights.level(k) < Level.PUBLISH]
+    rights, kind = rights_for(author), kind_of(obj)
+    return [k for k in keys if rights.level(k, kind) < Level.PUBLISH]
 
 
 def short_name(user) -> str:
@@ -212,8 +317,8 @@ def can_review(user, obj) -> bool:
     keys = needs_review_for(obj.author, obj) or _channel_keys(obj)
     if not keys:
         return False
-    rights = rights_for(user)
-    return all(rights.level(k) >= Level.REVIEW for k in keys)
+    rights, kind = rights_for(user), kind_of(obj)
+    return all(rights.level(k, kind) >= Level.REVIEW for k in keys)
 
 
 def can_moderate(user, obj) -> bool:
@@ -221,8 +326,8 @@ def can_moderate(user, obj) -> bool:
     (Com int sur « Tout le monde » retire les infos pour tous)."""
     if not user or not user.is_authenticated:
         return False
-    rights = rights_for(user)
-    return any(rights.level(k) >= Level.REVIEW for k in _channel_keys(obj))
+    rights, kind = rights_for(user), kind_of(obj)
+    return any(rights.level(k, kind) >= Level.REVIEW for k in _channel_keys(obj))
 
 
 def reviewers(obj, users):
@@ -239,9 +344,18 @@ def reviewers(obj, users):
         if u.pk == obj.author_id:
             continue
         r = Rights(u, roles, auds, groups)
-        if keys and all(r.level(k) >= Level.REVIEW for k in keys):
+        if keys and all(r.level(k, kind_of(obj)) >= Level.REVIEW for k in keys):
             out.append(u)
     return out
+
+
+def _targets(rights, kind):
+    everyone = rights.everyone_level(kind)
+    return (
+        LEVEL_NAMES[min(everyone, Level.PUBLISH)] if everyone else None,
+        [{"key": a.key, "label": a.label, "mode": LEVEL_NAMES[min(rights.level(a, kind), Level.PUBLISH)]}
+         for a in rights.channels(kind=kind)],
+    )
 
 
 def my_rights(user) -> dict:
@@ -249,13 +363,8 @@ def my_rights(user) -> dict:
     from .models import Audience
 
     rights = rights_for(user)
-    if not user or not user.is_authenticated:
-        return {"everyone_mode": None, "channels": [], "roles": [], "associations": [], "rights": [], "groups": []}
-    everyone = rights.everyone_level()
-    channels = [
-        {"key": a.key, "label": a.label, "mode": LEVEL_NAMES[min(rights.level(a), Level.PUBLISH)]}
-        for a in rights.channels()
-    ]
+    news_mode, news_channels = _targets(rights, NEWS)
+    event_mode, event_channels = _targets(rights, EVENT)
     assoc = []
     for a in sorted(rights.audiences.values(), key=lambda a: (a.order, a.label)):
         if a.kind != Audience.Kind.GROUP:
@@ -263,20 +372,42 @@ def my_rights(user) -> dict:
         zident, member = a.pk in rights.zident_of, a.pk in rights.member_of
         if not (zident or member):
             continue
-        level = rights.level(a)
+        level = max(rights.level(a, k) for k in KINDS)
         assoc.append({
             "key": a.key, "label": a.label,
             "role": "Zident" if zident else "Membre",
             "level": LEVEL_NAMES.get(level) if level else None,
         })
-    rows = [{"key": EVERYONE_KEY, "label": "Tout le monde", "level": LEVEL_NAMES[everyone]}] if everyone else []
-    rows += [{"key": a.key, "label": a.label, "level": LEVEL_NAMES[rights.level(a)]} for a in rights.channels()]
+    s = rights.suspension
     return {
-        "everyone_mode": LEVEL_NAMES[min(everyone, Level.PUBLISH)] if everyone else None,
-        "channels": channels,
+        "everyone_mode": news_mode,
+        "channels": news_channels,
+        "event_everyone_mode": event_mode,
+        "event_channels": event_channels,
         "roles": [r.name for r in rights.roles],
+        "role_sources": [{"name": r.name, "why": rights.why[r.pk]} for r in rights.roles],
         "associations": assoc,
-        "rights": rows,
+        "rights": right_rows(rights),
+        "perms": sorted(rights.perms),
+        "manages": [{"key": a["key"], "label": a["label"]} for a in assoc
+                    if a["role"] == "Zident" and not s],
+        "suspension": {"until": s.until, "reason": s.reason} if s else None,
         # Groupes LDAP sans canal (Com_int, zt_cercle, team_rezal…), noms tels que lus.
         "groups": sorted(rights.groups - {a.value.strip().lower() for a in rights.audiences.values()}),
     }
+
+
+def right_rows(rights) -> list:
+    """Où le PG publie : niveau pour les infos et pour l'agenda, et le rôle qui le donne."""
+    rows = []
+    channels = sorted((a for a in rights.audiences.values() if a.active), key=lambda a: (a.order, a.label))
+    for key, api_key, label in [(ALL, EVERYONE_KEY, "Tout le monde")] + [(a.pk, a.key, a.label) for a in channels]:
+        news, event = rights.level(key, NEWS), rights.level(key, EVENT)
+        if not (news or event):
+            continue
+        rows.append({
+            "key": api_key, "label": label,
+            "level": LEVEL_NAMES.get(news), "event_level": LEVEL_NAMES.get(event),
+            "by": rights.sources[NEWS if news >= event else EVENT].get(key, ""),
+        })
+    return rows

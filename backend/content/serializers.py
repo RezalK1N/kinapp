@@ -63,12 +63,13 @@ class AudiencesMixin:
         return data
 
     def get_can_edit(self, obj):
-        from .permissions import can_edit, can_post_any_event
+        from .permissions import can_edit, can_post
+        from .rights import kind_of
 
         user = self.context["request"].user
         if not getattr(obj, "editable_in_kinapp", True) or not user.is_authenticated:
             return False
-        if obj.author_id == user.id and not can_post_any_event(user) and not obj.only_author:
+        if obj.author_id == user.id and not can_post(user, kind_of(obj)) and not obj.only_author:
             return False  # ancien publieur qui n'a plus de droit
         return can_edit(user, obj)
 
@@ -85,12 +86,13 @@ class AudiencesMixin:
 
         user = self.context["request"].user
         rights = rights_for(user)
+        kind = self.Meta.model._meta.model_name  # « news » ou « event » (rights.KINDS)
         inst = self.instance
         is_author = inst is None or inst.author_id == user.pk
         needs = None  # None = canaux inchangés
         if "audiences" not in attrs:
             if inst is None:
-                attrs["only_author"] = rights.everyone_level() < Level.PUBLISH
+                attrs["only_author"] = rights.everyone_level(kind) < Level.PUBLISH
                 needs = False
         else:
             keys = {k.strip() for k in attrs["audiences"] if k and k.strip()}
@@ -113,22 +115,22 @@ class AudiencesMixin:
                 attrs["only_author"] = True
                 needs = False
             elif everyone:
-                level = rights.everyone_level()
+                level = rights.everyone_level(kind)
                 if level < Level.PROPOSE and not was_public:
                     raise serializers.ValidationError({"audiences": "Tu ne peux pas publier pour tout le monde."})
                 attrs["only_author"] = False
                 needs = level < Level.PUBLISH and (recheck_all or not was_public)
             elif not found:
                 public_kept = was_public and (R.is_admin(user) or can_moderate(user, inst))
-                attrs["only_author"] = not (rights.everyone_level() >= Level.PUBLISH or public_kept)
+                attrs["only_author"] = not (rights.everyone_level(kind) >= Level.PUBLISH or public_kept)
                 needs = False
             else:
                 new = [a for k, a in found.items() if k not in current]
-                refused = [a.label for a in new if not (a.active and rights.level(a) >= Level.PROPOSE)]
+                refused = [a.label for a in new if not (a.active and rights.level(a, kind) >= Level.PROPOSE)]
                 if refused:
                     raise serializers.ValidationError({"audiences": f"Tu ne peux pas publier pour : {', '.join(refused)}."})
                 checked = list(found.values()) if recheck_all else new
-                needs = any(rights.level(a) < Level.PUBLISH for a in checked)
+                needs = any(rights.level(a, kind) < Level.PUBLISH for a in checked)
                 attrs["only_author"] = False
             attrs["audiences"] = list(found.values())
         attrs.pop("status", None)

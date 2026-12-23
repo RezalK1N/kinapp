@@ -32,7 +32,8 @@ Mise à jour : 2026-12-22 (nouveau site Kfet en test).
 | Droits | groupes LDAP → rôles | LDAP (lecture seule) | Oui (liste des rôles) |
 | Kfet | solde, consos, rechargements, stats | Kfet GestionKIN (lecture seule) | Non (lu à la demande, cache court) ; lien compte ↔ fiche Kfet |
 | Rechargements | montant, fiche créditée, état, références HelloAsso | Kinapp + VM HelloAsso | Oui |
-| Contenus | informations (objet, message, jusqu'à 10 photos recompressées par le serveur en WebP 2048 px sans EXIF ni GPS, l'original n'est jamais gardé ; épinglage), événements, auteur (affiché : prénom, nom, bucque, fam's) | Les publiants (rôles de publication de `/admin`) ; une proposition est lue par ses valideurs (Com int) avant publication | Oui |
+| Contenus | informations (objet, message, jusqu'à 10 photos recompressées par le serveur en WebP 2048 px sans EXIF ni GPS, l'original n'est jamais gardé ; épinglage), événements, auteur (affiché : prénom, nom, bucque, fam's) | Les publiants (rôles de la page Administration) ; une proposition est lue par ses valideurs (Com int, admins, Zident de l'association) avant publication | Oui |
+| Modération | rôles attribués par login, journal des changements de droits, validations et suspensions (qui, quand, quoi ; jamais le titre d'une publication d'association), suspensions (date de fin, motif, visible du PG concerné) | PG qui gèrent les rôles ou ont la permission journal / suspension | Oui |
 | Notifications | par appareil : adresse d'abonnement (`endpoint` du service push), clés de chiffrement publiques du navigateur, dates de création et de dernier passage ; par compte : choix toutes / épinglées / aucune | Le navigateur du PG, après son autorisation | Oui (table `notifs_pushsubscription`, champ `Profile.notif_level`) |
 | Cours de l'école | identifiant Lise (`2024-1234`, jamais de mot de passe), emploi du temps | Le PG (identifiant), Lise (flux iCal public, lecture seule) | Identifiant : oui, visible par le PG seul (masqué dans l'admin). Cours : non, cache mémoire 1 h, copie de secours 7 j max |
 | Photos | images où des résidents sont reconnaissables (albums publiés), chemin et date du fichier, demandes de retrait (photo, demandeur, motif) | NAS de l'asso, dossiers des phot'ss (compte en lecture seule) | Copie réduite (400 et 1600 px, sans EXIF ni GPS) des photos des albums publiés ; jamais l'original |
@@ -50,6 +51,8 @@ Pas de donnée sensible (santé, opinions…), pas de mot de passe, pas de profi
 | --- | --- |
 | Profil Kinapp (compte local, saisies, règles acceptées, lien Kfet) | Jusqu'à suppression par le PG, ou `KINAPP_RETENTION_DAYS` (365 j par défaut) sans connexion : `manage.py purge_profils` (à lancer chaque jour par cron) |
 | Rechargements | Gardés pour la comptabilité de l'asso (durée à fixer par le bureau) ; le lien vers le compte Kinapp est retiré à la suppression du profil |
+| Journal de l'administration | `KINAPP_LOG_DAYS` (365 j par défaut), effacé par `manage.py purge_profils` |
+| Suspensions | Effacées avec le profil |
 | Informations et événements | Tant qu'ils sont utiles ; l'auteur est retiré à la suppression du profil. Épinglage à l'accueil : 7 jours au plus |
 | Abonnements aux notifications | Jusqu'à ce que le PG coupe les notifications sur l'appareil, que le service push réponde que l'abonnement n'existe plus (effacé au premier envoi raté), ou suppression du profil (cascade). 10 appareils au plus par compte |
 | Cours Lise (cache) | 1 h, puis copie de secours 7 jours au plus ; effacés du cache quand l'identifiant change ou que le profil est supprimé |

@@ -30,5 +30,8 @@ class Command(BaseCommand):
         if not dry_run:
             for user in old:
                 delete_kinapp_user(user)
+            from content import log
+
+            log.purge()  # journal de l'administration (KINAPP_LOG_DAYS)
         verb = "à supprimer" if dry_run else "supprimés"
         self.stdout.write(f"{n} profil(s) Kinapp sans connexion depuis {days} jours {verb}.")
