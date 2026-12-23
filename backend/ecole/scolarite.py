@@ -77,11 +77,12 @@ def _norm(value: str) -> str:
 # --- Lecture des tableaux -----------------------------------------------------------
 
 def _date(value: str) -> str | None:
-    m = re.match(r"(\d{1,2})/(\d{1,2})/(\d{4})\b", value)
+    """« 12/11/2026 » (notes) ou « 12/11/26 » (absences) -> « 2026-11-12 »."""
+    m = re.match(r"(\d{1,2})/(\d{1,2})/(20\d\d|\d\d)\b", value)
     if not m:
         return None
     try:
-        return datetime(int(m[3]), int(m[2]), int(m[1])).date().isoformat()
+        return datetime(int(m[3]) % 100 + 2000, int(m[2]), int(m[1])).date().isoformat()
     except ValueError:
         return None
 

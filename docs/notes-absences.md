@@ -78,9 +78,16 @@ La dernière copie s'affiche tout de suite ; Lise est relue si elle a plus de 30
 - `GET /api/lise/notes|absences` : copie, sans toucher à Lise. `POST` : relit Lise.
   401 `lise_login` = mot de passe à redonner, 502 = Lise a changé, 503 = Lise en panne.
 
-## Vérifier sur le vrai Lise
+## Vérifié sur le vrai Lise (2026-12-23, avec Rézal)
 
-Codé sans compte Lise : seule la page de connexion a été vue. À faire une fois sur la VM :
+- Connexion et lecture bonnes : 71 notes lues, tableau complet ; menus et numéros conformes.
+- La première page après une connexion prend 14 s (session construite par Lise), les suivantes 0,1 à
+  3 s. Délais : 30 s par requête, 45 s en tout. Deux lectures à la fois par processus
+  (`LISE_PORTAL_PARALLEL`, à garder sous `GUNICORN_THREADS` = 4) ; au-delà, 503 `busy` et l'appli
+  réessaie toute seule.
+- Absences : dates sur deux chiffres (« 12/11/26 »), motif vide si non justifiée.
+
+Pour refaire l'essai (Lise a changé, nouvelle panne) :
 
 ```sh
 docker compose exec api python manage.py lise_essai 2024-1234

@@ -11,6 +11,19 @@ const when = (iso: string) =>
   new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const hours = (min: number) => min > 0 && min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${String(min % 60).padStart(2, "0")}` : ""}`;
 
+/** Appel qui lit Lise. Trop de lectures à la fois sur Kinapp : on réessaie pendant une minute. */
+async function liseApi<T>(path: string, json?: unknown): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await api<T>(path, { method: "POST", json });
+    } catch (e) {
+      const busy = e instanceof ApiError && (e.data as { code?: string } | null)?.code === "busy";
+      if (!busy || i >= 7) throw e;
+      await new Promise((r) => setTimeout(r, 8000));
+    }
+  }
+}
+
 function LiseLogin({ liseId, onDone }: { liseId: string; onDone: () => void }) {
   const [id, setId] = useState(liseId);
   const [password, setPassword] = useState("");
@@ -23,7 +36,7 @@ function LiseLogin({ liseId, onDone }: { liseId: string; onDone: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      await api("lise/connect", { method: "POST", json: { lise_id: id, password, remember } });
+      await liseApi("lise/connect", { lise_id: id, password, remember });
       setPassword("");
       onDone();
     } catch (err) {
@@ -57,6 +70,7 @@ function LiseLogin({ liseId, onDone }: { liseId: string; onDone: () => void }) {
       </p>
       {error && <p className="error small">{error}</p>}
       <button className="btn" disabled={busy || !password || id.length < 9}>{busy ? "Connexion…" : "Se connecter"}</button>
+      {busy && <p className="muted small">Lise est lent à s'ouvrir : compte 15 à 20 secondes.</p>}
     </form>
   );
 }
@@ -72,7 +86,7 @@ export function LiseTab<P extends LiseNotes | LiseAbsences>({ kind, title, child
     setBusy(true);
     setError(null);
     try {
-      setState(await api<LiseState<P>>(`lise/${kind}`, { method: "POST" }));
+      setState(await liseApi<LiseState<P>>(`lise/${kind}`));
     } catch (e) {
       const login = e instanceof ApiError && (e.data as { code?: string } | null)?.code === "lise_login";
       if (login) setState((s) => s && { ...s, needs_login: true });
@@ -113,7 +127,7 @@ export function LiseTab<P extends LiseNotes | LiseAbsences>({ kind, title, child
       {state && (!state.connected || state.needs_login) && (
         <LiseLogin liseId={state.lise_id} onDone={load} />
       )}
-      {busy && !page && <p className="muted">Lecture de Lise, quelques secondes…</p>}
+      {busy && !page && <p className="muted">Lecture de Lise, ça peut prendre 20 secondes…</p>}
       {page && (
         <>
           <div className="sc-bar muted small">
