@@ -3,6 +3,7 @@ identifiants JSF que le vrai d'après better-lise). Toutes les données sont inv
 import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
 from urllib.parse import parse_qs
 
 from django.conf import settings
@@ -171,7 +172,7 @@ class PortalCase(TestCase):
         self.lise = FakeLise()
         self.addCleanup(self.lise.server_close)
         self.addCleanup(self.lise.shutdown)
-        conf = override_settings(LISE_PORTAL={**settings.LISE_PORTAL, "URL": self.lise.url})
+        conf = override_settings(LISE_PORTAL={**settings.LISE_PORTAL, "URL": self.lise.url}, LISE={**settings.LISE, "ICAL_URL": ""})
         conf.enable()
         self.addCleanup(conf.disable)
         caches["shared"].clear()
@@ -327,7 +328,43 @@ def absence(subject, course="", minutes=120, excused=False):
     return {"subject": subject, "course": course, "minutes": minutes, "excused": excused}
 
 
+@override_settings(LISE={**settings.LISE, "ICAL_URL": ""})
+class SeedTests(TestCase):
+    """UE livrées avec Kinapp, et noms de cours du vrai Lise (2026-12-23)."""
+
+    def code(self, course, day="2026-11-12", lise_id="2025-1234"):
+        a = {**absence("UE Ingénierie", course), "date": day}
+        return ue.with_absences({"items": [a], "complete": True, "skipped": 0}, lise_id)["ues"][0]
+
+    def test_real_course_names(self):
+        for course, code in {"UEI Réaliser-Système": "RESA", "UEI Concevoir-Système": "COSA", "UEF Energetique": "ENGA",
+                             "UEF Maths/Info": "MINA", "UEI Organiser-Excellence Opérationnelle": "GIPA",
+                             "PJT Projet": "PJT", "UEL LV1 Anglais": "LV1", "LV2": "LV2", "7GIE2-APE": "APE"}.items():
+            self.assertEqual(self.code(course)["code"], code, course)
+        u = self.code("UEI Réaliser-Système")
+        self.assertEqual((u["total"], u["percent"], u["left"]), (4200, 2.9, 720))
+
+    def test_year_and_semester(self):
+        self.assertEqual(self.code("UEI Réaliser-Système", lise_id="2026-1234")["code"], "RESI")
+        self.assertEqual(self.code("UEI Réaliser-Système", "2026-03-12")["code"], "RESI")
+        self.assertEqual([self.code("7GIE2-APE", d)["semester"] for d in ("2027-01-15", "2027-02-15")], ["S7", "S8"])
+        self.assertEqual(self.code("UEI Réaliser-Système", lise_id="2024-1234")["total"], None)
+
+    def test_timetable_beats_the_id(self):
+        """Admis en 2A : identifiant de l'année, cours de S7."""
+        events = [{"start": "2027-01-04T08:00:00+01:00", "semester": "S7"}]
+        with mock.patch.object(ue.lise, "get_events", return_value={"events": events}):
+            self.assertEqual(self.code("UEI Réaliser-Système", lise_id="2026-1234")["code"], "RESA")
+
+    def test_two_ues_at_once_stay_unknown(self):
+        u = self.code("UEI Concevoir-Système / UEI Réaliser-Système")
+        self.assertEqual((u["code"], u["total"]), ("", None))
+
+
 class UeTests(TestCase):
+    def setUp(self):
+        Subject.objects.all().delete()  # celles de la migration 0004
+
     def ues(self, *items, **page):
         d = ue.with_absences({"items": list(items), "complete": True, "skipped": 0, **page})
         return {u["name"]: u for u in d["ues"]}
@@ -351,7 +388,7 @@ class UeTests(TestCase):
         self.assertIsNone(self.ues(absence("Anglais"), absence("Anglais", minutes=0))["Anglais"]["left"])
 
     def test_unknown_total(self):
-        u = self.ues(absence("Philo", "FITE_S7_PHIL CM"))["Philo"]
+        u = self.ues(absence("UE Ingénierie", "FITE_S7_PHIL CM"))["FITE_S7_PHIL CM"]
         self.assertEqual((u["semester"], u["total"], u["percent"], u["left"]), ("S7", None, None, None))
 
     def test_matching(self):

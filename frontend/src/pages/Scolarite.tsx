@@ -184,7 +184,7 @@ function groupNotes(items: LiseNote[], sort: NoteSort): [string, LiseNote[]][] {
   if (sort === "date") return [["", items]];
   const groups = new Map<string, LiseNote[]>();
   for (const n of items) {
-    const key = sort === "ue" ? n.ue_name || n.ue : n.semester;
+    const key = sort === "ue" ? [n.ue, n.ue_name].filter(Boolean).join(" · ") : n.semester;
     groups.set(key, [...(groups.get(key) ?? []), n]);
   }
   return [...groups]
@@ -263,7 +263,8 @@ function AbsenceRow({ a }: { a: LiseAbsence }) {
   return (
     <li className="card sc-row">
       <div className="sc-main">
-        <div className="dir-name">{a.subject || a.course}</div>
+        <div className="dir-name">{a.ue_code || a.course || a.subject}</div>
+        {a.ue_code && a.course && <div className="small">{a.course}</div>}
         <div className="muted small">{[day(a.date), a.time, a.teachers].filter(Boolean).join(" · ")}</div>
         <div className={`small${a.excused ? "" : " sc-bad"}`}>{a.reason || "Sans motif"}</div>
       </div>
@@ -277,7 +278,7 @@ const UE_SORTS: Record<UeSort, (a: LiseUe, b: LiseUe) => number> = {
   // Total inconnu : après les UE dont on connaît le pourcentage.
   risk: (a, b) => (b.percent ?? -1) - (a.percent ?? -1) || b.minutes_unexcused - a.minutes_unexcused,
   hours: (a, b) => b.minutes_unexcused - a.minutes_unexcused,
-  name: (a, b) => a.name.localeCompare(b.name, "fr"),
+  name: (a, b) => (a.code || a.name).localeCompare(b.code || b.name, "fr"),
 };
 
 function UeList({ page }: { page: LiseAbsences }) {
@@ -307,7 +308,7 @@ function UeList({ page }: { page: LiseAbsences }) {
       </ul>
       <p className="muted small">
         Règle de l'école : pas plus de {page.limit_percent} % d'absences non justifiées dans une UE. Calcul indicatif :
-        une absence peut apparaître sur Lise avec du retard.
+        une absence peut apparaître sur Lise avec du retard, et les heures par UE sont celles de better-lise.
       </p>
     </>
   );
@@ -318,7 +319,8 @@ function UeCard({ u, limit }: { u: LiseUe; limit: number }) {
   return (
     <>
       <div className="sc-row-head">
-        <div className="sc-main dir-name">{u.name}{u.semester && <span className="muted small"> {u.semester}</span>}</div>
+        <div className="sc-main dir-name">{u.code || u.name}
+          <span className="muted small"> {[u.code && u.name, u.semester].filter(Boolean).join(" · ")}</span></div>
         <div className={`sc-note${over ? " sc-bad" : ""}`}>
           {u.percent === null ? hours(u.minutes_unexcused) : `${u.percent.toLocaleString("fr-FR")} %`}
         </div>

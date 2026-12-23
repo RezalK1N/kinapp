@@ -266,7 +266,7 @@ def _lise_page(request, kind: str):
         finally:
             shared.delete(lock)
     page = vault.data["pages"].get(kind)
-    return Response({**_state(request, vault), "page": ue.DECORATE[kind](page) if page else None,
+    return Response({**_state(request, vault), "page": ue.DECORATE[kind](page, vault.data["username"]) if page else None,
                      "stale": _age(vault, kind) > settings.LISE_PORTAL["TTL"]})
 
 
