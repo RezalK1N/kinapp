@@ -166,7 +166,7 @@ class ReadTests(SimpleTestCase):
             self.assertEqual(scolarite.minutes(text), expected, text)
 
 
-class PortalTests(TestCase):
+class PortalCase(TestCase):
     def setUp(self):
         self.lise = FakeLise()
         self.addCleanup(self.lise.server_close)
@@ -190,6 +190,8 @@ class PortalTests(TestCase):
         return (client or self.client).post("/api/lise/connect", {
             "lise_id": LISE_ID, "password": password, "remember": remember}, format="json")
 
+
+class PortalTests(PortalCase):
     def test_full_path(self):
         self.assertFalse(self.client.get("/api/lise/notes").json()["connected"])
         r = self.connect()

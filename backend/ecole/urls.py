@@ -8,4 +8,6 @@ urlpatterns = [
     path("lise/disconnect", views.lise_disconnect),
     path("lise/notes", views.notes),
     path("lise/absences", views.absences),
+    path("lise/moyennes", views.averages),
+    path("lise/moyennes/vote", views.vote),
 ]

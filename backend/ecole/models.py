@@ -42,3 +42,74 @@ class Subject(models.Model):
     @property
     def keyword_list(self) -> list[str]:
         return [k.strip() for k in self.keywords.split(",") if k.strip()]
+
+
+# --- Moyennes : contenu de l'Excel des coefficients, et codes Lise reliés par vote ---------
+
+
+class CourseUnit(models.Model):
+    """UE de l'Excel des coefficients. Import : `coefs_import`."""
+
+    sheet = models.CharField("filière", max_length=30, help_text="Nom de l'onglet de l'Excel : GIE, GIM.")
+    code = models.CharField("code", max_length=20)
+    name = models.CharField("nom", max_length=150)
+    group = models.CharField("bloc", max_length=30, blank=True, help_text="UEF, UEI, LV…")
+    coef = models.FloatField("coefficient dans le bloc")
+    order = models.PositiveSmallIntegerField("ordre", default=0)
+
+    class Meta:
+        verbose_name = "UE et coefficients"
+        verbose_name_plural = "moyennes : UE et coefficients"
+        ordering = ["sheet", "order"]
+        constraints = [models.UniqueConstraint(fields=["sheet", "code"], name="coef_ue_unique")]
+
+    def __str__(self):
+        return f"{self.sheet} · {self.code}"
+
+
+class Evaluation(models.Model):
+    unit = models.ForeignKey(CourseUnit, on_delete=models.CASCADE, related_name="evaluations", verbose_name="UE")
+    name = models.CharField("nom", max_length=200)
+    coef = models.FloatField("coefficient dans l'UE", help_text="0,3 = 30 % de l'UE.")
+    order = models.PositiveSmallIntegerField("ordre", default=0)
+
+    class Meta:
+        verbose_name = "évaluation"
+        ordering = ["unit__sheet", "unit__order", "order"]
+        constraints = [models.UniqueConstraint(fields=["unit", "name"], name="coef_evaluation_unique")]
+
+    def __str__(self):
+        return f"{self.unit} · {self.name}"
+
+
+class EvaluationVote(models.Model):
+    """Choix d'un PG pour un code Lise. Effacé dès que le code est relié (`EvaluationLink`)."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    sheet = models.CharField(max_length=30)
+    note_code = models.CharField(max_length=150)
+    evaluation = models.ForeignKey(Evaluation, on_delete=models.CASCADE, null=True, related_name="+")  # vide = pas dans l'Excel
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "sheet", "note_code"], name="vote_unique")]
+        indexes = [models.Index(fields=["sheet", "note_code"])]
+
+
+class EvaluationLink(models.Model):
+    """Code Lise relié à une évaluation, pour tout le monde. Le supprimer rouvre le vote."""
+
+    sheet = models.CharField("filière", max_length=30)
+    note_code = models.CharField("code Lise", max_length=150)
+    evaluation = models.ForeignKey(Evaluation, on_delete=models.CASCADE, null=True, blank=True, related_name="+",
+                                   verbose_name="évaluation", help_text="Vide = pas dans l'Excel, ne compte pas.")
+    score = models.CharField("vote", max_length=20, blank=True, editable=False)
+    created = models.DateTimeField("relié le", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "code Lise relié"
+        verbose_name_plural = "moyennes : codes Lise reliés"
+        ordering = ["sheet", "note_code"]
+        constraints = [models.UniqueConstraint(fields=["sheet", "note_code"], name="link_unique")]
+
+    def __str__(self):
+        return f"{self.note_code} ({self.sheet})"

@@ -1,6 +1,6 @@
 # Notes et absences (Lise)
 
-Onglets Notes (`/notes`) et Absences (`/absences`) de Services, 2026-12-22.
+Onglets Notes (`/notes`), Moyennes (`/moyennes`) et Absences (`/absences`) de Services, 2026-12-22.
 
 ## D'où elles viennent
 
@@ -47,8 +47,31 @@ La dernière copie s'affiche tout de suite ; Lise est relue si elle a plus de 30
   dans l'intitulé du cours (`ecole/ue.py`). Deux UE possibles = aucune.
 - Les heures restantes ne s'affichent pas si une absence n'a pas pu être lue.
 
+## Moyennes par UE
+
+- Coefficients : l'Excel « Calcul des notes 2A » (onglets GIE et GIM), importé par
+  `manage.py coefs_import <xlsx> [--apply]` (essai à blanc par défaut). Il nomme des enseignants :
+  jamais dans le dépôt. Un nouvel import met à jour les lignes de même nom et garde leurs votes ;
+  une ligne renommée perd les siens.
+- L'Excel n'a pas les codes de Lise. Chaque PG relie ses notes à une ligne de l'Excel (ou « Pas dans
+  l'Excel »). Au bout de 5 votes sur un code (`LISE_MOYENNES_VOTES`), le choix le plus voté vaut pour
+  tous et la question n'est plus posée ; égalité en tête = le vote suivant départage. En attendant,
+  chacun a sa moyenne avec son propre choix, marquée « provisoire ».
+- On ne vote que pour une note qu'on a. Le nombre de votes est affiché, pas leur contenu.
+- Un lien faux : `/admin` « codes Lise reliés », le corriger, ou le supprimer pour refaire voter.
+- Calcul (`ecole/moyennes.py`), à chaque affichage, rien en base : moyenne pondérée des notes déjà
+  tombées. Plusieurs notes sur une même ligne (« TPs ») = leur moyenne. Pas de note = ignorée, pas zéro.
+  Moyennes de bloc (UEF, UEI, LV) pondérées par les coefficients d'UE. Pas de revalid'ss.
+- Filière (GIE ou GIM) devinée par semestre avec les codes d'UE, modifiable à la main (gardé dans le
+  navigateur). Votes séparés par filière.
+- REPA (GIM) : les coefficients font 1,40, car usinage et fonderie semblent au choix (l'Excel
+  retire 0,4 à la main). Kinapp divise par les coefficients des notes reçues, donc une seule des deux suffit.
+- Supposé, à vérifier : une même évaluation a le même code Lise pour toute la prom's (sinon chaque
+  code demande ses 5 votes).
+
 ## API
 
+- `GET /api/lise/moyennes?S7=GIM`, `POST /api/lise/moyennes/vote` `{sheet, code, evaluation}` (null = pas dans l'Excel)
 - `POST /api/lise/connect` `{lise_id, password, remember}`, `POST /api/lise/disconnect` (tous les appareils)
 - `GET /api/lise/notes|absences` : copie, sans toucher à Lise. `POST` : relit Lise.
   401 `lise_login` = mot de passe à redonner, 502 = Lise a changé, 503 = Lise en panne.

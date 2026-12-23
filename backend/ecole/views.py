@@ -15,8 +15,8 @@ from rest_framework.response import Response
 from accounts.models import Profile
 from accounts.views import LoginThrottle, terms_accepted
 
-from . import coffre, lise, scolarite, ue
-from .models import LiseDevice
+from . import coffre, lise, moyennes, scolarite, ue
+from .models import Evaluation, EvaluationLink, LiseDevice
 
 log = logging.getLogger("kinapp.lise")
 
@@ -252,3 +252,44 @@ def notes(request):
 def absences(request):
     """Mes absences, comme `notes`."""
     return _lise_page(request, "absences")
+
+
+def _averages(request):
+    vault = coffre.load(request)
+    page = vault.data["pages"].get("notes") if vault else None
+    if not page:
+        return None, _need_login("Connecte-toi à Lise.")
+    # Filière choisie à la main par semestre : ?S7=GIE.
+    chosen = {k: v for k, v in request.query_params.items()}
+    return page["items"], Response(moyennes.compute(request.user, page["items"], chosen))
+
+
+@api_view(["GET"])
+@_portal
+def averages(request):
+    """Mes moyennes par UE, calculées sur la dernière copie de mes notes (rien n'est gardé)."""
+    return _averages(request)[1]
+
+
+@api_view(["POST"])
+@_portal
+def vote(request):
+    """Mon choix pour un code Lise : `{sheet, code, evaluation}` (null = pas dans l'Excel)."""
+    items, resp = _averages(request)
+    if items is None:
+        return resp
+    sheet, code = str(request.data.get("sheet") or ""), str(request.data.get("code") or "")
+    # On ne vote que pour une note qu'on a : pas de vote au hasard sur les codes des autres.
+    if code not in {moyennes.note_key(n) for n in items}:
+        raise ValidationError({"code": "Cette note n'est pas dans tes notes Lise."})
+    evaluation = None
+    if (pk := request.data.get("evaluation")) is not None:
+        evaluation = Evaluation.objects.filter(pk=pk, unit__sheet=sheet).first() if type(pk) is int else None
+        if evaluation is None:
+            raise ValidationError({"evaluation": "Évaluation inconnue."})
+    elif not moyennes.sheet_exists(sheet):
+        raise ValidationError({"sheet": "Filière inconnue."})
+    if EvaluationLink.objects.filter(sheet=sheet, note_code=code).exists():
+        return Response({"detail": "Le vote est déjà terminé pour cette note."}, status=409)
+    moyennes.cast(request.user, sheet, code, evaluation)
+    return _averages(request)[1]

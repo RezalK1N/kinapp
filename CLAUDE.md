@@ -1072,5 +1072,18 @@ générale » et « Par UE » (heures non justifiées, % du total de l'UE, heure
   heures » pour le rôle `rezal`), calculé à l'affichage. `manage.py ue_import <xlsx|csv> [--apply]`.
 - Reste à faire : recevoir de Rézal l'Excel des heures par UE (l'importer sur la VM, ajuster les titres de
   colonnes si besoin) ; confirmer la forme des codes de notes sur de vraies notes.
-- **Moyennes par UE : pas codé, à discuter avec Rézal.** Coefficients seulement dans un Excel ; piste
-  proposée : relier par le code Lise (UE + épreuve), avec correction à la main partagée entre PG.
+
+### Moyennes par UE, codes reliés par vote (2026-12-23, même branche)
+
+Demande de Rézal : l'Excel des coefficients n'a que des noms informels, donc les PG relient eux-mêmes
+chaque code Lise à une ligne de l'Excel ; après 5 votes on ne demande plus et le choix le plus voté sert à tous.
+- Onglet `/moyennes` (`pages/Moyennes.tsx`, tuile Services), `ecole/moyennes.py` (vote et calcul),
+  modèles `CourseUnit`, `Evaluation`, `EvaluationVote` (effacés une fois le lien fait), `EvaluationLink`
+  (migration `ecole/0003`, corrigeable dans /admin par `rezal`). Ni note ni moyenne en base. Règles
+  détaillées (égalité, provisoire, filière devinée, REPA à 1,40) : `docs/notes-absences.md`.
+- `manage.py coefs_import <xlsx> [--apply]` ; `read_cells` (zt_boquettes) lit aussi les cellules fusionnées.
+  L'Excel nomme des enseignants : jamais dans le dépôt.
+- Vérifié : 303 tests, vrai Excel relu ligne à ligne (2 filières, 20 UE), parcours dans un navigateur
+  avec un faux Lise.
+- Reste à faire : `migrate`, `coefs_import --apply` sur la VM, vérifier sur de vraies notes que le code est
+  le même pour toute la prom's ; Excel des autres années si voulu.

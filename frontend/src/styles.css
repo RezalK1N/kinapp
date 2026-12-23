@@ -773,3 +773,12 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 .sc-bar-ue::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: var(--ink); }
 .sc-sub { margin-top: 6px; }
 .sc-sub li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-top: 1px solid var(--line); }
+
+/* Moyennes par UE */
+.mo-vote { margin-bottom: 8px; }
+.mo-pick { display: flex; gap: 8px; margin-top: 8px; }
+.mo-pick select { flex: 1; min-width: 0; font-size: 16px; }
+.mo-groups { display: flex; flex-wrap: wrap; gap: 28px; }
+.mo-groups > div { display: flex; flex-direction: column; }
+.mo-groups b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.mo-links > li { padding: 10px 0; border-top: 1px solid var(--line); }

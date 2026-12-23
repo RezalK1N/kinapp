@@ -5,7 +5,7 @@ import { formatLiseId } from "./Profile";
 /** Onglets Notes et Absences : lus dans Lise avec le compte du PG. La dernière copie
  *  s'affiche tout de suite, puis Lise est relue si elle date. */
 
-const day = (iso: string) =>
+export const day = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 const when = (iso: string) =>
   new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -61,7 +61,7 @@ function LiseLogin({ liseId, onDone }: { liseId: string; onDone: () => void }) {
   );
 }
 
-function LiseTab<P extends LiseNotes | LiseAbsences>({ kind, title, children }: {
+export function LiseTab<P extends LiseNotes | LiseAbsences>({ kind, title, children }: {
   kind: "notes" | "absences"; title: string; children: (page: P) => ReactNode;
 }) {
   const [state, setState] = useState<LiseState<P> | null>(null);
@@ -148,7 +148,7 @@ export function Notes() {
 }
 
 /** Boutons côte à côte, un seul actif. */
-function Choice<T extends string>({ label, value, options, onChange }: {
+export function Choice<T extends string>({ label, value, options, onChange }: {
   label: string; value: T; options: [T, string][]; onChange: (v: T) => void;
 }) {
   return (

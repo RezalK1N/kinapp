@@ -364,6 +364,8 @@ LISE_PORTAL = {
     "MAX_FAILURES": env.int("LISE_PORTAL_MAX_FAILURES", default=3),
     # Règle de l'école : pas plus de 20 % d'absences non justifiées dans une UE.
     "ABSENCE_LIMIT_PERCENT": env.int("LISE_ABSENCE_LIMIT_PERCENT", default=20),
+    # Moyennes : nombre de votes pour relier un code Lise à une ligne de l'Excel.
+    "VOTES": env.int("LISE_MOYENNES_VOTES", default=5),
 }
 
 # --- Recharge Kfet par HelloAsso, lancée depuis Kinapp -----------------------------

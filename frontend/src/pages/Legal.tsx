@@ -96,7 +96,7 @@ export function Confidentialite() {
           <li><b>Notifications</b>, si tu les autorises : l'adresse d'abonnement de chaque appareil (fournie par ton navigateur) et ton choix (toutes, épinglées, aucune).</li>
           <li><b>Ce que tu saisis</b> dans ton profil : bucque, kgib's, fam's, prom's, « masquer mon numéro ».</li>
           <li><b>Cours de l'école</b>, si tu le choisis : ton identifiant Lise et ton emploi du temps, sans mot de passe.</li>
-          <li><b>Notes et absences</b>, si tu te connectes à Lise dans ces onglets : la dernière copie de tes notes et absences, et ton mot de passe de l'école <b>seulement si tu coches « Rester connecté »</b>. Tout est chiffré avec une clé gardée par ton appareil.</li>
+          <li><b>Notes et absences</b>, si tu te connectes à Lise dans ces onglets : la dernière copie de tes notes et absences, et ton mot de passe de l'école <b>seulement si tu coches « Rester connecté »</b>. Tout est chiffré avec une clé gardée par ton appareil. Dans Moyennes, ton choix pour relier le code d'une évaluation à sa ligne de l'Excel, effacé quand le vote est terminé (jamais la note ni la moyenne).</li>
           <li><b>Photos</b> : les photos des albums publiés par les admins, où tu peux apparaître, et tes éventuelles demandes de retrait.</li>
           <li><b>Drive</b>, si tu t'y connectes : ton compte NAS, le jeton de ta session NAS (chiffré, jamais ton mot de passe), et les fichiers que tu ouvres ou déposes.</li>
           <li><b>Technique</b> : un cookie de session pour rester connecté, et la date de ta dernière connexion.</li>

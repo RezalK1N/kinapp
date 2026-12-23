@@ -479,6 +479,22 @@ export type LiseUe = {
 type LisePage = { updated_at: string; complete: boolean; skipped: number };
 export type LiseNotes = LisePage & { items: LiseNote[] };
 export type LiseAbsences = LisePage & { items: LiseAbsence[]; minutes: number; minutes_unexcused: number; ues: LiseUe[]; limit_percent: number };
+/** Moyennes : notes de Lise reliées par vote aux lignes de l'Excel des coefficients. */
+export type AvgNote = {
+  key: string; title: string; date: string; note: string; ue: string;
+  /** Ligne de l'Excel (null avec `voted` = pas dans l'Excel) : le choix de tous si `settled`, sinon le mien. */
+  evaluation: number | null; voted: boolean; settled: boolean; votes: number;
+};
+export type AvgEvaluation = { id: number; name: string; coef: number; value: number | null; provisional: boolean };
+export type AvgUe = {
+  code: string; name: string; group: string; coef: number; average: number | null;
+  /** Part de l'UE déjà notée, en %. */
+  covered: number; provisional: boolean; evaluations: AvgEvaluation[];
+};
+export type AvgSemester = {
+  semester: string; sheet: string; notes: AvgNote[]; ues: AvgUe[]; groups: { name: string; average: number | null }[];
+};
+export type Averages = { sheets: string[]; votes_needed: number; semesters: AvgSemester[] };
 export type LiseState<P> = {
   connected: boolean; remembered: boolean; lise_id: string; needs_login?: boolean; page: P | null; stale: boolean;
 };

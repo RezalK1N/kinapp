@@ -10,6 +10,7 @@ import { useApi } from "../hooks";
 export const SERVICE_PAGES = [
   { to: "/drive", label: "Drive", icon: "drive", sub: "Dossiers de tes boquettes" },
   { to: "/notes", label: "Notes", icon: "grade", sub: "Tes notes sur Lise" },
+  { to: "/moyennes", label: "Moyennes", icon: "average", sub: "Ta moyenne par UE" },
   { to: "/absences", label: "Absences", icon: "absence", sub: "Tes absences sur Lise" },
   { to: "/photos", label: "Photos", icon: "photo", sub: "Albums de la rez" },
   { to: "/cvis", label: "C'vis", icon: "cvis", sub: "Carte et stock" },

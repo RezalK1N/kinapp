@@ -23,6 +23,7 @@ const PATHS: Record<string, string> = {
   info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h.01",
   school: "M4 7h16v12H4zM9 7V5h6v2M4 12h16M10 12v2h4v-2",
   grade: "M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1-5.6 3.1 1.2-6.2L3 9.5l6.3-.8z",
+  average: "M4 20V11h4v9M10 20V5h4v15M16 20v-6h4v6M3 20h18",
   absence: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M10 13l4 4M14 13l-4 4",
   printer: "M6 9V3h12v6M6 17H4v-6h16v6h-2M7 14h10v7H7z",
   folder: "M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z",
