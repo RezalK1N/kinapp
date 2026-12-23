@@ -34,8 +34,9 @@ NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
 
 
-def read_xlsx(path) -> dict[str, list[list[str]]]:
-    """{onglet: lignes de textes}, sans dépendance (le format xlsx est du XML zippé)."""
+def read_cells(path) -> dict[str, tuple[dict[int, dict[int, str]], list[str]]]:
+    """{onglet: ({ligne: {colonne (0 = A): texte}}, plages fusionnées « B2:C3 »)}, sans
+    dépendance (le format xlsx est du XML zippé). Formule = dernier résultat enregistré."""
     with zipfile.ZipFile(path) as z:
         shared = []
         if "xl/sharedStrings.xml" in z.namelist():
@@ -49,22 +50,30 @@ def read_xlsx(path) -> dict[str, list[list[str]]]:
         for sheet in ET.fromstring(z.read("xl/workbook.xml")).find("m:sheets", NS):
             target = rels[sheet.get(REL)].lstrip("/")
             target = target if target.startswith("xl/") else f"xl/{target}"
-            rows = []
-            for row in ET.fromstring(z.read(target)).iter(f"{{{NS['m']}}}row"):
+            root = ET.fromstring(z.read(target))
+            rows = {}
+            for row in root.iter(f"{{{NS['m']}}}row"):
                 cells = {}
                 for c in row.findall("m:c", NS):
                     col = _col_index(c.get("r"))
                     v = c.find("m:v", NS)
                     if c.get("t") == "s" and v is not None:
-                        cells[col] = shared[int(v.text)]
+                        cells[col] = shared[int(v.text)].strip()
                     elif c.get("t") == "inlineStr":
-                        cells[col] = "".join(t.text or "" for t in c.iter(f"{{{NS['m']}}}t"))
+                        cells[col] = "".join(t.text or "" for t in c.iter(f"{{{NS['m']}}}t")).strip()
                     elif v is not None:
-                        cells[col] = v.text or ""
-                width = max(cells, default=-1) + 1
-                rows.append([cells.get(i, "").strip() for i in range(width)])
-            out[sheet.get("name")] = rows
+                        cells[col] = (v.text or "").strip()
+                rows[int(row.get("r") or len(rows) + 1)] = cells
+            out[sheet.get("name")] = rows, [m.get("ref") for m in root.iter(f"{{{NS['m']}}}mergeCell")]
         return out
+
+
+def read_xlsx(path) -> dict[str, list[list[str]]]:
+    """{onglet: lignes de textes}."""
+    return {
+        name: [[cells.get(i, "") for i in range(max(cells, default=-1) + 1)] for cells in rows.values()]
+        for name, (rows, _merged) in read_cells(path).items()
+    }
 
 
 def _col_index(ref: str) -> int:

@@ -351,6 +351,23 @@ LISE = {
     "Z_IS_LOCAL": env.bool("LISE_Z_IS_LOCAL", default=False),
 }
 
+# --- Notes et absences, lues dans Lise avec le compte du PG (docs/notes-absences.md) ---
+LISE_PORTAL = {
+    "URL": env("LISE_PORTAL_URL", default="https://lise.ensam.eu").rstrip("/"),  # vide = onglets coupés
+    "TIMEOUT": env.float("LISE_PORTAL_TIMEOUT", default=10),
+    # Durée totale d'une lecture (4 à 10 requêtes), sous le délai de gunicorn (30 s).
+    "DEADLINE": env.float("LISE_PORTAL_DEADLINE", default=18),
+    "TTL": env.int("LISE_PORTAL_TTL", default=1800),  # copie plus vieille = relue à l'ouverture
+    # « Rester connecté » coché ou non : durée de l'accès d'un appareil.
+    "REMEMBER_DAYS": env.int("LISE_PORTAL_REMEMBER_DAYS", default=180),
+    "SESSION_HOURS": env.int("LISE_PORTAL_SESSION_HOURS", default=12),
+    "MAX_FAILURES": env.int("LISE_PORTAL_MAX_FAILURES", default=3),
+    # Règle de l'école : pas plus de 20 % d'absences non justifiées dans une UE.
+    "ABSENCE_LIMIT_PERCENT": env.int("LISE_ABSENCE_LIMIT_PERCENT", default=20),
+    # Moyennes : nombre de votes pour relier un code Lise à une ligne de l'Excel.
+    "VOTES": env.int("LISE_MOYENNES_VOTES", default=5),
+}
+
 # --- Recharge Kfet par HelloAsso, lancée depuis Kinapp -----------------------------
 # Kinapp demande un lien de paiement au service de la VM HelloAsso (appel signé HMAC) ;
 # c'est la VM qui parle à HelloAsso et qui crédite la Kfet. URL ou secret vide = onglet

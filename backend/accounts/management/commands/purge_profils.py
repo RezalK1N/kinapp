@@ -12,6 +12,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from accounts.views import delete_kinapp_user
+from ecole.models import LiseDevice
 
 
 class Command(BaseCommand):
@@ -33,5 +34,7 @@ class Command(BaseCommand):
             from content import log
 
             log.purge()  # journal de l'administration (KINAPP_LOG_DAYS)
+            # Accès à Lise expirés (mot de passe chiffré, copie des notes) : effacés aussi.
+            LiseDevice.objects.filter(expires__lte=timezone.now()).delete()
         verb = "à supprimer" if dry_run else "supprimés"
         self.stdout.write(f"{n} profil(s) Kinapp sans connexion depuis {days} jours {verb}.")
