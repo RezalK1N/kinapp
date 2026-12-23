@@ -1046,6 +1046,31 @@ conteneur `ssh-rebond-temp` (Rézal tape le mot de passe).
 Reste à faire : GRANT facultatifs (sans eux : aucun code court, aucune catégorie biffute, pas de prix
 libres, PG bloqués ni chronos), puis refaire la copie ; déclarer les PC de caisse. Pour la bascule : HelloAsso et l'onglet Kfet à brancher sur la nouvelle base.
 
+## Page Administration des rôles, façon Discord (2026-12-23, branche `claude/project-thread-dhxc2e`)
+
+Demande de Rézal : `/admin` pas assez clair ni modulable. Page Kinapp **`/gestion`** (tuile « Administration » ou
+« Mon association » dans Services, bouton dans « Mes droits » du Profil). Tableau des onglets : `docs/roles.md`.
+**Ne pas l'appeler `/admin…`** : Caddy, Vite et le service worker envoient `/admin*` à Django.
+- Choix de Rézal : tout reste piloté par les groupes LDAP (lus en direct, **jamais écrits**) ; un rôle s'attribue par
+  groupe, prom's ou PG ; tous les admins (team_rezal, ViziO, MT, zt_cercle) gèrent tous les rôles ; les Zidents gèrent
+  leur association ; validation, journal, suspension. Séparer infos et agenda (`RoleRight.event_level`, vide = pareil)
+  est à l'essai : à retirer si Rézal n'y voit pas d'intérêt.
+- Modèles (`content/0011`) : `PublishRole` + `proms`, `color`, `locked`, `added_by`, `can_suspend`,
+  `can_manage_channels`, `can_view_log`, `can_manage_roles` ; `ChannelGrant` (membre autorisé par le Zident, compte
+  seulement tant qu'il est dans le groupe LDAP) ; `Suspension` ; `ActionLog` (`content/log.py`, purgé par
+  `purge_profils`, `KINAPP_LOG_DAYS`). Rôle « Admins » verrouillé créé par la migration.
+- Calcul : `content/rights.py` (par type `news` / `event`, `perms`, `why`). API : `content/manage.py`
+  (`/api/administration…`). Front : `pages/Administration.tsx`, styles `.ad-*`.
+- Sécurité : une prom's **saisie dans le Profil** ne donne jamais un rôle (Kfet, sinon niki, sinon arbre) ; le statut
+  admin est revérifié dans le LDAP en direct ; un gestionnaire non admin ne touche qu'aux rôles dont il a lui-même tous
+  les droits ; un admin ne peut pas être suspendu ; pas de permission d'administration sur un rôle « Tous les PG ».
+- **Changements de comportement** : les admins valident aussi (et reçoivent les notifs « à valider ») ; un Zident valide
+  les propositions pour son association. Les admins ne lisent toujours pas les publications du Cercle ; le journal en cache les titres.
+- `/api/me` : `role_sources`, `event_audiences`, `event_everyone_mode`, `admin_perms`, `managed_associations`, `suspension`.
+  `/admin` garde les mêmes tables, en secours.
+Reste à faire : `migrate` en prod, puis relire les rôles avec Rézal (les rôles « Groupe … » repris de l'ancien réglage
+se recoupent, à fusionner) ; notifications pas testées en vrai.
+
 ## Onglets Notes et Absences (Lise), 2026-12-22, branche `claude/project-thread-xm7ce4`
 
 Demande de Rézal : consulter ses notes et ses absences, sans retaper son mot de passe à chaque fois.

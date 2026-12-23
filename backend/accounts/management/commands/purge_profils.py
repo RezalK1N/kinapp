@@ -31,6 +31,9 @@ class Command(BaseCommand):
         if not dry_run:
             for user in old:
                 delete_kinapp_user(user)
+            from content import log
+
+            log.purge()  # journal de l'administration (KINAPP_LOG_DAYS)
             # Accès à Lise expirés (mot de passe chiffré, copie des notes) : effacés aussi.
             LiseDevice.objects.filter(expires__lte=timezone.now()).delete()
         verb = "à supprimer" if dry_run else "supprimés"

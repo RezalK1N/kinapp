@@ -91,8 +91,24 @@ class PublishRole(models.Model):
         "membres : tous les Zidents", default=False,
         help_text="Tous les PG listés comme Zidents d'un canal d'association (Kifekoi).",
     )
+    proms = models.CharField(
+        "membres : prom's", max_length=177, blank=True,
+        help_text="Numéros séparés par des virgules (225, 226). Lue dans la fiche Kfet, niki ou l'arbre "
+        "de fam's, jamais dans la prom's saisie par le PG lui-même.",
+    )
     everyone = models.BooleanField("membres : tous les PG connectés", default=False)
     can_pin = models.BooleanField("épingle les infos à l'accueil", default=False)
+    can_suspend = models.BooleanField("suspend un PG", default=False)
+    can_manage_channels = models.BooleanField("gère les associations et les canaux", default=False)
+    can_view_log = models.BooleanField("voit le journal", default=False)
+    can_manage_roles = models.BooleanField("gère les rôles", default=False)
+    color = models.CharField("couleur", max_length=7, default="#8494a0")
+    locked = models.BooleanField(
+        "verrouillé", default=False, editable=False,
+        help_text="Rôle des admins : a tous les droits, ne se modifie pas et ne se supprime pas.",
+    )
+    # {login: qui l'a ajouté} pour les PG ajoutés un par un depuis la page Administration.
+    added_by = models.JSONField(default=dict, blank=True, editable=False)
     active = models.BooleanField("actif", default=True)
     order = models.PositiveSmallIntegerField("ordre", default=0)
 
@@ -109,6 +125,9 @@ class PublishRole(models.Model):
 
     def kinapp_role_set(self) -> set[str]:
         return _split(self.kinapp_roles)
+
+    def proms_set(self) -> set[str]:
+        return _split(self.proms)
 
     def __str__(self):
         return self.name
@@ -131,6 +150,14 @@ class RoleRight(models.Model):
         verbose_name="canal", help_text="Seulement pour « Un canal précis ».",
     )
     level = models.PositiveSmallIntegerField("droit", choices=Level.choices, default=Level.PUBLISH)
+    event_level = models.PositiveSmallIntegerField(
+        "droit pour l'agenda", choices=Level.choices, null=True, blank=True,
+        help_text="Vide = le même droit que pour les infos.",
+    )
+
+    def level_for(self, kind: str) -> int:
+        """`kind` : « news » (infos) ou « event » (agenda)."""
+        return self.level if kind == "news" or self.event_level is None else self.event_level
 
     class Meta:
         ordering = ["role", "target", "audience"]
@@ -154,6 +181,63 @@ class RoleRight(models.Model):
     def __str__(self):
         where = self.audience.label if self.audience_id else self.get_target_display()
         return f"{self.role} · {where} : {self.get_level_display()}"
+
+
+class ChannelGrant(models.Model):
+    """Membre d'une association autorisé à y proposer ou à y publier, choisi par un Zident
+    (ou un admin). Ne compte que tant qu'il est dans le groupe LDAP de l'association."""
+
+    audience = models.ForeignKey(Audience, on_delete=models.CASCADE, related_name="grants", verbose_name="canal")
+    username = models.CharField("identifiant niki", max_length=150)
+    level = models.PositiveSmallIntegerField(
+        "droit", choices=[(Level.PROPOSE.value, Level.PROPOSE.label), (Level.PUBLISH.value, Level.PUBLISH.label)]
+    )
+    added_by = models.CharField("autorisé par", max_length=177, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["audience", "username"]
+        verbose_name = "membre autorisé"
+        verbose_name_plural = "membres autorisés"
+        constraints = [models.UniqueConstraint(fields=["audience", "username"], name="channelgrant_unique")]
+
+    def __str__(self):
+        return f"{self.username} · {self.audience} : {self.get_level_display()}"
+
+
+class SuspensionQuerySet(models.QuerySet):
+    def active(self):
+        return self.filter(lifted_at__isnull=True, until__gt=timezone.now())
+
+
+class Suspension(models.Model):
+    """PG privé de publication jusqu'à une date : ni publier, ni proposer, ni valider, ni
+    administrer. Ses rôles restent, son agenda perso aussi."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="suspensions")
+    until = models.DateTimeField("jusqu'au")
+    reason = models.CharField("motif", max_length=377)
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    lifted_at = models.DateTimeField("levée le", null=True, blank=True)
+
+    objects = SuspensionQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class ActionLog(models.Model):
+    """Journal de l'administration : rôles, canaux, suspensions, validations, modération.
+    Jamais modifié ; effacé après KINAPP_LOG_DAYS jours (purge_profils)."""
+
+    at = models.DateTimeField(auto_now_add=True, db_index=True)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    actor_name = models.CharField(max_length=177)
+    text = models.TextField()
+
+    class Meta:
+        ordering = ["-at", "-id"]
 
 
 class Status(models.TextChoices):

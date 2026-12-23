@@ -5,7 +5,7 @@ import Layout from "./components/Layout";
 import Login from "./pages/Login";
 import Home from "./pages/Home";
 import Agenda from "./pages/Agenda";
-import Services from "./pages/Services";
+import Services, { canAdminister } from "./pages/Services";
 import Profile from "./pages/Profile";
 import Publish from "./pages/Publish";
 import Infos from "./pages/Infos";
@@ -24,6 +24,8 @@ import Kfet, { KfetGeneralStats, KfetPgView } from "./pages/Kfet";
 import { Confidentialite, MentionsLegales, TermsGate } from "./pages/Legal";
 
 // Site de caisse : gros et réservé à quelques PG, chargé seulement quand on l'ouvre.
+// Administration des rôles, réservée à quelques PG. Adresse /gestion : /admin* part vers Django (Caddy, Vite).
+const Administration = lazy(() => import("./pages/Administration"));
 const Caisse = lazy(() => import("./caisse/Shell"));
 
 export default function App() {
@@ -72,6 +74,9 @@ export default function App() {
         <Route path="confidentialite" element={<Confidentialite />} />
         <Route path="mentions-legales" element={<MentionsLegales />} />
         {(me.can_publish || me.can_post_info) && <Route path="publier" element={<Publish />} />}
+        {canAdminister(me) && (
+          <Route path="gestion" element={<Suspense fallback={<p className="muted">Chargement…</p>}><Administration /></Suspense>} />
+        )}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

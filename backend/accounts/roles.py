@@ -64,12 +64,15 @@ def can_publish(user) -> bool:
     from content.models import Level
     from content.rights import rights_for
 
-    return rights_for(user).everyone_level() >= Level.PUBLISH
+    return rights_for(user).everyone_level("event") >= Level.PUBLISH
 
 
 def can_post_info(user) -> bool:
-    """Publier une information pour tout le monde. Mêmes droits que les événements."""
-    return can_publish(user)
+    """Publier une information pour tout le monde."""
+    from content.models import Level
+    from content.rights import rights_for
+
+    return rights_for(user).everyone_level("news") >= Level.PUBLISH
 
 
 def can_pin_info(user) -> bool:

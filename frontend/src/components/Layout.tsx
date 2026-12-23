@@ -29,7 +29,7 @@ export default function Layout() {
   const current = items.findIndex((it) =>
     it.to === "/"
       ? location.pathname === "/"
-      : under(location.pathname, it.to) || (it.to === "/services" && SERVICE_PAGES.some((p) => under(location.pathname, p.to))),
+      : under(location.pathname, it.to) || (it.to === "/services" && (under(location.pathname, "/gestion") || SERVICE_PAGES.some((p) => under(location.pathname, p.to)))),
   );
   useSwipe(
     main,

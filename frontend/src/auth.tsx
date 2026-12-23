@@ -9,6 +9,8 @@ type AuthState = {
   updateMe: (changes: MeChanges) => Promise<void>;
   acceptTerms: () => Promise<void>;
   deleteMe: () => Promise<void>;
+  /** Relit /api/me (après un changement de droits). */
+  refresh: () => Promise<void>;
 };
 
 export type MeChanges = {
@@ -58,6 +60,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMe(await api<Me>("me", { method: "PATCH", json: changes }));
   }, []);
 
+  const refresh = useCallback(async () => {
+    setMe(await api<Me>("me"));
+  }, []);
+
   const acceptTerms = useCallback(async () => {
     setMe(await api<Me>("me/accept-terms", { method: "POST" }));
   }, []);
@@ -69,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMe(null);
   }, []);
 
-  return <AuthContext.Provider value={{ me, loading, login, logout, updateMe, acceptTerms, deleteMe }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ me, loading, login, logout, updateMe, acceptTerms, deleteMe, refresh }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

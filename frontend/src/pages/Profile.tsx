@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, type NotifLevel, type RightLevel } from "../api";
 import { useAuth, useMe } from "../auth";
+import { canAdminister } from "./Services";
 import { useApi } from "../hooks";
 import {
   currentSubscription, disablePushHere, enablePush, isIos, isStandalone, OFF_HERE, permission, pushSupported,
@@ -83,7 +84,7 @@ export default function Profile() {
         <DeleteProfile />
       </section>
 
-      {me.can_access_admin && <a className="btn ghost" href="/admin/">Administration</a>}
+      {me.can_access_admin && <a className="btn ghost" href="/admin/">Administration Django</a>}
       <button className="btn" onClick={() => logout().then(() => navigate("/", { replace: true }))}>Se déconnecter</button>
     </div>
   );
@@ -346,7 +347,7 @@ function NotifSettings() {
 
 
 const LEVEL_LABEL: Record<RightLevel, string> = {
-  propose: "proposer (validé par Com int)",
+  propose: "proposer (soumis à validation)",
   publish: "publier",
   review: "publier et valider",
 };
@@ -361,8 +362,14 @@ function MyRights() {
       <h2 className="h-small">Mes droits</h2>
       <div>
         {me.role_labels.map((r) => <span key={r} className="chip">{r}</span>)}
-        {(me.publish_roles ?? []).map((r) => <span key={`p-${r}`} className="chip strong">{r}</span>)}
+        {(me.role_sources ?? []).map((r) => <span key={`p-${r.name}`} className="chip strong" title={r.why}>{r.name}</span>)}
       </div>
+      {me.suspension && (
+        <p className="ad-suspended">
+          Tes publications sont suspendues jusqu'au {new Date(me.suspension.until).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })} :
+          « {me.suspension.reason} ». Ton agenda perso marche toujours.
+        </p>
+      )}
       <h3 className="rights-h">Mes associations</h3>
       {assoc.length ? (
         <ul className="rights-list">
@@ -381,14 +388,19 @@ function MyRights() {
       {rights.length ? (
         <ul className="rights-list">
           {rights.map((r) => (
-            <li key={r.key}><span>{r.label}</span><span className={`rights-level lv-${r.level}`}>{LEVEL_LABEL[r.level]}</span></li>
+            <li key={r.key}><span>{r.label}</span><span className={`rights-level lv-${r.level ?? r.event_level}`}>
+              {r.level === r.event_level
+                ? r.level && LEVEL_LABEL[r.level]
+                : `infos : ${r.level ? LEVEL_LABEL[r.level] : "rien"} · agenda : ${r.event_level ? LEVEL_LABEL[r.event_level] : "rien"}`}
+            </span></li>
           ))}
         </ul>
       ) : <p className="muted small">Nulle part pour l'instant.</p>}
       <p className="muted small">
         Associations et rôles viennent du LDAP (groupes gérés dans niki) ; les droits de publication se règlent
-        dans l'administration de Kinapp. Rien ne se modifie ici : demande au Rézal ou à ton Zident.
+        dans l'administration de Kinapp{canAdminister(me) ? "." : " : demande à un admin ou à ton Zident."}
       </p>
+      {canAdminister(me) && <Link to="/gestion" className="btn ghost sm">Ouvrir l'administration</Link>}
     </section>
   );
 }

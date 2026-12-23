@@ -211,7 +211,7 @@ export default function Agenda() {
       {adding && (
         <div className="card wk-add" ref={form}>
           <p className="small muted">Touche la grille à l'endroit voulu pour fixer le début, puis complète.{!me.can_publish && " Cet événement sera visible par toi seul."}</p>
-          <EventForm initial={null} defaultStart={draft} everyone={me.everyone_mode ?? null} audiences={me.info_audiences ?? []}
+          <EventForm initial={null} defaultStart={draft} everyone={me.event_everyone_mode ?? null} audiences={me.event_audiences ?? []}
             onDone={() => { closeAdd(); reload(); }} onCancel={closeAdd} />
         </div>
       )}

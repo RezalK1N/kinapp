@@ -1,5 +1,24 @@
 # Rôles et groupes LDAP dans Kinapp
 
+> **Depuis le 2026-12-23**, les droits de publication se règlent dans la page **Administration** de
+> Kinapp (`/gestion`, tuile dans Services). Voir « Page Administration » juste dessous. Le reste décrit
+> l'état du 2026-12-06.
+
+## Page Administration (2026-12-23)
+
+| Onglet | Qui le voit | Ce qu'on y fait |
+| --- | --- | --- |
+| Rôles | admins (`team_rezal`, `ViziO`, `MT`, `zt_cercle`), ou permission « Gérer les rôles » | membres (groupe LDAP, prom's, PG), droits par canal, permissions |
+| PG | rôles, canaux ou suspension | rôles d'un PG et d'où ils viennent ; suspendre |
+| Canaux et associations | permission « Gérer les associations et les canaux » | Zidents, nouveau canal, retirer un canal |
+| Mon association | Zident, pour la sienne | quels membres publient ou proposent |
+| À valider | qui valide au moins un canal | accepter, refuser |
+| Journal | permission « Voir le journal » | qui a changé quoi, gardé `KINAPP_LOG_DAYS` jours |
+
+Niveaux : Rien < Proposer < Publier < Valider. Un PG garde le plus fort de ses rôles ; dans un rôle, une
+exception sur un canal remplace les lignes générales. Le rôle « Admins » est verrouillé. Les groupes
+restent gérés dans niki : Kinapp les lit (5 min de délai au plus) et n'y écrit jamais. `/admin` reste en secours.
+
 État au 2026-12-06, relevé dans le code (`backend/accounts/roles.py`, `backend/accounts/backends.py`,
 `backend/kinapp/settings.py`). Rien n'est écrit dans le LDAP ni dans niki : Kinapp ne fait que lire.
 
@@ -36,7 +55,7 @@ et toutes les permissions de `/admin`.
 
 | Fonction | Qui | Réglage |
 | --- | --- | --- |
-| Publier, proposer ou valider une info / un événement, par canal | rôles de publication (2026-12-16) : Bureau et admins, Com int, Zidents, groupes… | `/admin` → Infos et agenda → Rôles de publication (voir `content/rights.py`) |
+| Publier, proposer ou valider une info / un événement, par canal | rôles de publication (2026-12-16) : Bureau et admins, Com int, Zidents, groupes… | page Administration (`/gestion`) → Rôles (voir `content/rights.py`) |
 | Épingler une info à l'accueil | rôle de publication coché « épingle » (Bureau et admins au départ) | `/admin` |
 | Modifier/supprimer une publication | son auteur, un admin, ou un valideur d'un de ses canaux (Com int) | code + `/admin` |
 | Valider un lien compte ↔ fiche Kfet | admin, zikfet | code (`kfet/views.py`) |
@@ -67,7 +86,7 @@ et toutes les permissions de `/admin`.
 1. **`Com_int`** : la comm. Déjà branché dans la correspondance, il suffit de créer le groupe et
    d'y mettre les bonnes personnes. Vérifier d'abord s'il existe sous un autre nom.
 2. **Groupe des publiants supplémentaires** (teams, VP…) si d'autres doivent publier des infos :
-   créer le groupe dans niki, puis dans `/admin` → Rôles de publication, l'ajouter aux membres d'un
+   créer le groupe dans niki, puis dans Administration → Rôles, l'ajouter aux membres d'un
    rôle (ou créer un rôle) avec ses droits par canal. Ni `.env` ni reconnexion. Aucun code.
 3. **Groupe « débucqueurs »** : le jour où on débucque depuis Kinapp (pas encore codé). À prévoir
    probablement un groupe par lieu (Kfet, C'vis, BB) et un pour le débucquage en negat's,

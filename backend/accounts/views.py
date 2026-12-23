@@ -69,23 +69,31 @@ def serialize_me(user):
         "proms_choices": proms_choices(),
         "roles": sorted(roles),
         "role_labels": [R.ROLE_LABELS.get(r, r) for r in sorted(roles)],
-        # Droits de publication (rôles de /admin, content.rights), mêmes pour infos et événements.
+        # Droits de publication (page Administration, content.rights).
         # can_publish / can_post_info : publier ou proposer quelque chose ; *_everyone : publier
         # pour tout le monde sans validation ; everyone_mode : « publish », « propose » ou null.
-        "can_publish": rights.can_post(),
+        "can_publish": rights.can_post("event"),
         "can_publish_everyone": R.can_publish(user),
-        "can_post_info": rights.can_post(),
+        "can_post_info": rights.can_post("news"),
         "can_post_info_everyone": R.can_post_info(user),
         "everyone_mode": mine["everyone_mode"],
         # Canaux de « Publier pour » ; mode « propose » = soumis à validation.
         "info_audiences": mine["channels"],
+        # Même chose pour l'agenda (un rôle peut séparer infos et événements).
+        "event_everyone_mode": mine["event_everyone_mode"],
+        "event_audiences": mine["event_channels"],
         "can_pin_info": R.can_pin_info(user),
         "can_review": rights.can_review(),
         # Profil, « Mes droits » : rôles de publication, associations (rôle dans chacune), droits.
         "publish_roles": mine["roles"],
+        "role_sources": mine["role_sources"],
         "associations": mine["associations"],
         "channel_rights": mine["rights"],
         "other_groups": mine["groups"],
+        # Page Administration : permissions de ses rôles, associations où il est Zident.
+        "admin_perms": mine["perms"],
+        "managed_associations": mine["manages"],
+        "suspension": mine["suspension"],
         "notif_level": profile.notif_level if profile else Profile.NOTIF_ALL,
         "is_admin": R.is_admin(user),
         "can_access_admin": user.is_staff,
