@@ -1005,8 +1005,7 @@ def stats(request):
 
 def money_rows(entities, tickets, supplies, by_month=False) -> list[dict]:
     """Recettes et dépenses par lieu (et par mois). `tickets` et `supplies` sont déjà bornés dans le
-    temps. « À envoyer » : ventes moins ce qui a été rechargé ou corrigé sur place, comme la colonne
-    « Dû au Cercle » de l'ancien site, au signe près."""
+    temps. `sales` = chiffre d'affaires, repas compris."""
     zero = Decimal("0.00")
     month = TruncMonth("created_at") if by_month else Value(None, output_field=DateTimeField())
     live = tickets.filter(cancelled_by__isnull=True, entity__in=entities).annotate(m=month).order_by()
@@ -1029,7 +1028,6 @@ def money_rows(entities, tickets, supplies, by_month=False) -> list[dict]:
                 "month": timezone.localtime(m).strftime("%Y-%m") if m else None, "id": e.pk, "name": e.name,
                 "sales": str(sales + meals), "meals": str(meals), "topups": str(topups), "adjustments": str(fixes),
                 "methods": methods.get((m, e.pk), []), "supplies": str(spent), "profit": str(sales + meals - spent),
-                "owed": str(sales + meals - topups - fixes),
             })
     return rows
 

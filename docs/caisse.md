@@ -46,10 +46,10 @@ entier.
 
 - **Revient, marge et coûts des appros** ne sortent de l'API que pour les trésoriers et les admins
   (produits, stats, appros, exports). Un autre peut saisir un appro, pas relire ce qu'il a coûté.
-- **Fiche du mois** (`/api/caisse/mois`) : par lieu et par mois, ventes et repas, recharges, corrections,
-  dépenses (onglet Appros), résultat, et « à envoyer du compte O » = ventes et repas − recharges −
-  corrections (même règle que « Dû au Cercle » de l'ancien site). Une annulation corrige le mois de
-  l'opération annulée.
+- **Par mois** (`/api/caisse/mois`) : chiffre d'affaires de chaque lieu (ventes et repas), mois par mois,
+  puis dépenses (onglet Appros). C'est ce chiffre d'affaires qui sert à équilibrer les comptes O (choix de
+  Rézal, 2026-12-24 ; pas de somme « à envoyer » calculée). Recharges, corrections et résultat sont dans
+  l'export et dans « Sur une période ». Une annulation corrige le mois de l'opération annulée.
 - **Exports** (`caisse/exports.py`) : historique, ventes, recharges, repas, pg, negats, produits, appros,
   fiche-mensuelle. `GET /api/caisse/export/<nom>?entity=&from=AAAA-MM-JJ&to=AAAA-MM-JJ&sortie=json`
   (`from` et `to` en `AAAA-MM` pour la fiche mensuelle). CSV pour Excel en français par défaut.

@@ -165,9 +165,9 @@ def supplies(ask):
 
 
 def month_sheet(ask):
-    keys = ("sales", "meals", "topups", "adjustments", "supplies", "profit", "owed")
-    return ["Mois", "Point de vente", "Ventes et repas", "dont repas", "Recharges encaissées", "Corrections", "Dépenses", "Résultat",
-            "À envoyer du compte O"], ([r["month"], r["name"], *(Decimal(r[k]) for k in keys)] for r in monthly_rows(ask.request))
+    keys = ("sales", "meals", "topups", "adjustments", "supplies", "profit")
+    return ["Mois", "Point de vente", "Chiffre d'affaires", "dont repas", "Recharges encaissées", "Corrections", "Dépenses",
+            "Résultat"], ([r["month"], r["name"], *(Decimal(r[k]) for k in keys)] for r in monthly_rows(ask.request))
 
 
 EXPORTS = {
@@ -179,7 +179,7 @@ EXPORTS = {
     "negats": ("PG en négat's", lambda ask: accounts(ask, only_negative=True)),
     "produits": ("Carte et stocks", products),
     "appros": ("Dépenses et appros", supplies),
-    "fiche-mensuelle": ("Fiche du mois", month_sheet),
+    "fiche-mensuelle": ("Chiffre d'affaires et dépenses par mois", month_sheet),
 }
 TREASURY_ONLY = {"appros", "fiche-mensuelle"}
 EVERYWHERE_ONLY = {"pg", "negats"}

@@ -579,7 +579,7 @@ class StatsTests(Base):
         self.assertEqual(s["by_proms"][0]["accounts"][0]["name"], "Clio")
         self.assertEqual(sum(D(h["amount"]) for h in s["per_hour"]), D(5))
         e = next(x for x in self.c.get(U + "bilan").data["entities"] if x["name"] == "Kfet")
-        self.assertEqual((D(e["sales"]), D(e["topups"]), D(e["profit"]), D(e["owed"])), (D(5), D(20), D(2), D(-15)))
+        self.assertEqual((D(e["sales"]), D(e["topups"]), D(e["profit"])), (D(5), D(20), D(2)))
         self.assertEqual(self.c.get(U + "stats?from=2020-01-01&to=2026-01-01").status_code, 400)
         self.assertEqual(self.c.get(f"{U}pg/{self.a.pk}/stats").status_code, 200)
 
@@ -600,10 +600,10 @@ class StatsTests(Base):
             self.sell()
         rows = [r for r in self.c.get(U + "mois").data["rows"] if r["id"] == self.kfet.pk]
         self.assertEqual([r["month"] for r in rows], [timezone.localtime(d).strftime("%Y-%m") for d in (timezone.now(), old)])
-        now = {k: D(rows[0][k]) for k in ("sales", "meals", "topups", "adjustments", "supplies", "profit", "owed")}
+        now = {k: D(rows[0][k]) for k in ("sales", "meals", "topups", "adjustments", "supplies", "profit")}
         self.assertEqual(now, {"sales": D("6.5"), "meals": D(4), "topups": D(20), "adjustments": D(2), "supplies": D(3),
-                               "profit": D("3.5"), "owed": D("-15.5")})
-        self.assertEqual((D(rows[1]["supplies"]), D(rows[1]["owed"])), (D(1500), D("2.5")))
+                               "profit": D("3.5")})
+        self.assertEqual((D(rows[1]["supplies"]), D(rows[1]["sales"])), (D(1500), D("2.5")))
         month = rows[0]["month"]
         only = self.c.get(f"{U}mois?from={month}&to={month}&entity={self.kfet.pk}").data["rows"]
         self.assertEqual(only, rows[:1])

@@ -7,15 +7,14 @@ import { Empty, Modal, Money } from "./ui";
 
 type Row = {
   month: string | null; id: number; name: string; sales: string; meals: string; topups: string; adjustments: string;
-  methods: { label: string; amount: string }[]; supplies: string; profit: string; owed: string;
+  methods: { label: string; amount: string }[]; supplies: string; profit: string;
 };
 type Key = { id: number; name: string; created_at: string; used_at: string | null };
 type Tab = "mois" | "periode" | "cles";
 
-const COLUMNS = [["sales", "Ventes et repas"], ["topups", "Recharges encaissées"], ["adjustments", "Corrections"], ["supplies", "Dépenses"],
-  ["profit", "Résultat"], ["owed", "À envoyer du compte O"]] as const;
-const monthName = (m: string, options: Intl.DateTimeFormatOptions = { month: "long", year: "numeric" }) =>
-  new Date(`${m}-15T12:00`).toLocaleDateString("fr-FR", options);
+const COLUMNS = [["sales", "Chiffre d'affaires"], ["topups", "Recharges encaissées"], ["adjustments", "Corrections"], ["supplies", "Dépenses"],
+  ["profit", "Résultat"]] as const;
+const monthName = (m: string) => new Date(`${m}-15T12:00`).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
 const sum = (rows: Row[], k: (typeof COLUMNS)[number][0]) => (rows.reduce((s, r) => s + Math.round(Number(r[k]) * 100), 0) / 100).toFixed(2);
 /** Un lieu où il ne s'est rien passé n'encombre pas la fiche. */
 const alive = (r: Row) => COLUMNS.some(([k]) => Number(r[k]) !== 0);
@@ -25,7 +24,7 @@ export default function Treasury() {
   const { can } = useCaisse();
   const [tab, setTab] = useState<Tab>("mois");
   if (!can("treasury")) return <Empty>Réservé aux trésoriers.</Empty>;
-  const tabs: [Tab, string][] = [["mois", "Fiche du mois"], ["periode", "Sur une période"], ["cles", "Exports automatiques"]];
+  const tabs: [Tab, string][] = [["mois", "Par mois"], ["periode", "Sur une période"], ["cles", "Exports automatiques"]];
   return (
     <>
       <h1>Trésorerie</h1>
@@ -43,45 +42,45 @@ const useScope = () => {
 function Months() {
   const scope = useScope();
   const { data, error } = usePoll<{ rows: Row[] }>(`mois?${scope}`);
-  const [chosen, setChosen] = useState("");
   const rows = (data?.rows ?? []).filter(alive);
-  const months = [...new Set(rows.map((r) => r.month!))];
-  const month = months.includes(chosen) ? chosen : months[0];
-  const now = rows.filter((r) => r.month === month);
-  const places = [...new Map(rows.map((r) => [r.id, r.name]))];
-  const cell = (m: string, id: number) => rows.find((r) => r.month === m && r.id === id)?.supplies;
   if (error) return <p className="error">{error}</p>;
-  if (data && !rows.length) return <Empty>Aucun mouvement ces 12 derniers mois.</Empty>;
-  if (!month) return <Empty>Chargement…</Empty>;
+  if (!data) return <Empty>Chargement…</Empty>;
+  if (!rows.length) return <Empty>Aucun mouvement ces 12 derniers mois.</Empty>;
   return (
     <>
-      <div className="row ks-period">
-        <label>Mois<select value={month} onChange={(e) => setChosen(e.target.value)}>{months.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}</select></label>
-        <a className="btn ghost sm" href={`/api/caisse/export/fiche-mensuelle?${scope}`}>Exporter les 12 mois pour Excel</a>
-      </div>
-      <SheetTable rows={now} caption={`Fiche de ${monthName(month)}`} />
-      <Formula />
-      <h2>Dépenses mois par mois</h2>
-      <div className="ks-table-box">
-        <table className="ks-table">
-          <thead><tr><th>Mois</th>{places.map(([id, name]) => <th key={id} className="num">{name}</th>)}{places.length > 1 && <th className="num">Total</th>}</tr></thead>
-          <tbody>
-            {months.map((m) => (
-              <tr key={m}><td><button type="button" className="ks-name" onClick={() => setChosen(m)}>{monthName(m, { month: "short", year: "numeric" })}</button></td>
-                {places.map(([id]) => <td key={id} className="num">{Number(cell(m, id) ?? 0) ? eur(cell(m, id)!) : "0"}</td>)}
-                {places.length > 1 && <td className="num"><b>{eur(sum(rows.filter((r) => r.month === m), "supplies"))}</b></td>}</tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <div className="ks-title"><h2>Chiffre d'affaires par mois</h2>
+        <a className="btn ghost sm" href={`/api/caisse/export/fiche-mensuelle?${scope}`}>Exporter pour Excel</a></div>
+      <MonthTable rows={rows} of="sales" />
+      <p className="muted small">Tout ce qui a été débité dans chaque lieu, repas compris et annulations déduites. C'est le chiffre à prendre pour équilibrer les comptes O.</p>
+      <h2>Dépenses par mois</h2>
+      <MonthTable rows={rows} of="supplies" />
       <p className="muted small">Les dépenses viennent de l'onglet Appros : produits achetés et « dépense sans produit ».</p>
     </>
   );
 }
 
-const Formula = () => (
-  <p className="muted small">À envoyer du compte O = ventes et repas, moins ce qui a été rechargé ou corrigé sur place. Si c'est négatif, c'est le lieu qui doit cette somme au compte O.</p>
-);
+/** Une ligne par mois, une colonne par lieu où ce montant existe. */
+function MonthTable({ rows, of }: { rows: Row[]; of: "sales" | "supplies" }) {
+  const used = rows.filter((r) => Number(r[of]) !== 0);
+  const months = [...new Set(used.map((r) => r.month!))];
+  const places = [...new Map(used.map((r) => [r.id, r.name]))];
+  const cell = (m: string, id: number) => used.find((r) => r.month === m && r.id === id)?.[of];
+  if (!used.length) return <Empty>Rien pour l'instant.</Empty>;
+  return (
+    <div className="ks-table-box">
+      <table className="ks-table ks-sheet">
+        <thead><tr><th>Mois</th>{places.map(([id, name]) => <th key={id} className="num">{name}</th>)}{places.length > 1 && <th className="num">Total</th>}</tr></thead>
+        <tbody>
+          {months.map((m) => (
+            <tr key={m}><td>{monthName(m)}</td>
+              {places.map(([id]) => <td key={id} className="num">{eur(cell(m, id) ?? "0")}</td>)}
+              {places.length > 1 && <td className="num"><b>{eur(sum(used.filter((r) => r.month === m), of))}</b></td>}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 function SheetTable({ rows, caption }: { rows: Row[]; caption: string }) {
   return (
@@ -93,7 +92,7 @@ function SheetTable({ rows, caption }: { rows: Row[]; caption: string }) {
           {rows.map((r) => (
             <tr key={r.id}><td>{r.name}</td>
               {COLUMNS.map(([k]) => <td key={k} className="num" title={k === "topups" ? r.methods.map((m) => `${m.label} : ${eur(m.amount)}`).join("\n") : undefined}>
-                {k === "owed" || k === "profit" ? <b><Money value={r[k]} /></b> : eur(r[k])}</td>)}</tr>
+                {k === "profit" ? <b><Money value={r[k]} /></b> : eur(r[k])}</td>)}</tr>
           ))}
         </tbody>
         {rows.length > 1 && <tfoot><tr><td>Total</td>{COLUMNS.map(([k]) => <td key={k} className="num">{eur(sum(rows, k))}</td>)}</tr></tfoot>}
@@ -115,7 +114,7 @@ function Range() {
       <Exports query={query} />
       {error && <p className="error">{error}</p>}
       {data && !rows.length && <Empty>Aucun mouvement sur cette période.</Empty>}
-      {rows.length > 0 && <><SheetTable rows={rows} caption="Recettes et dépenses" /><Formula /></>}
+      {rows.length > 0 && <SheetTable rows={rows} caption="Recettes et dépenses" />}
     </>
   );
 }
