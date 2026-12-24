@@ -1194,9 +1194,9 @@ Choix de Rézal dans la liste du designer. **Remplace** ce qui précède sur la 
 - Compte : Nom et Prénom modifiables (`custom_first_name`/`custom_last_name`, priment sur niki dans Kinapp) ; choisir Toutes ou Épinglées
   active les notifications de l'appareil. Auteur affiché partout « Bucque Nom fam's » (notifications comprises).
 - Migrations `content/0014`, `0015` (premiers tags), `accounts/0012`.
-Vérifié : 336 tests, `tsc`, build, parcours complet dans un navigateur (publier, filtrer, valider, page de boquette), captures téléphone et ordi.
+Vérifié : 378 tests (avec la PR #53), `tsc`, build, parcours complet dans un navigateur (publier, filtrer, valider, page de boquette), captures téléphone et ordi.
 Pas testé en vrai : activation des notifications, PDF dans l'appli installée sur iPhone.
-Reste à faire : déployer (`migrate`, avec la PR #52) ; les Zidents remplissent leur page ; relire la liste des tags.
+Reste à faire : déployer (`migrate`, avec les PR #52 et #53) ; les Zidents remplissent leur page ; relire la liste des tags.
 
 ## Votes et élections (2026-12-24, branche `claude/project-thread-w2i6fj`)
 
