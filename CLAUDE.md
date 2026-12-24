@@ -1167,4 +1167,6 @@ Demande de Rézal. Détail, sécurité et limites : `docs/votes.md`.
 - Tout ce qui écrit dans l'urne passe par `votes/ballot.py` ; jamais de date dans `Participation` ni `Ballot`.
 - `KINAPP_VOTE_DAYS` (30) : effacement des présents et votants par `purge_profils`.
 Vérifié : 351 tests (16 pour les votes), 120 votants simultanés sous PostgreSQL, parcours complet dans un navigateur.
-Reste à faire : `migrate` en prod, donner la permission aux organisateurs, faire un vote d'essai en vrai.
+En prod le 2026-12-24 (PR #51, `KINAPP_TAG=5c3cf67`, sauvegarde `2026-12-24_0929`), par la console Proxmox.
+Corrigé juste après : un double clic sur « Créer la séance » en créait deux (pages `Votes` et `VotesManage`).
+Reste à faire : donner la permission aux organisateurs, faire un vote d'essai en vrai.
