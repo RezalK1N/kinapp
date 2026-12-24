@@ -3,10 +3,10 @@ import { fmtDay } from "../format";
 import { errorText, eur, find, norm, parseAmount, post, useCaisse, usePoll, type Catalog, type Product } from "./lib";
 import { Empty, Suggest } from "./ui";
 
-type Supply = { id: number; date: string; supplier: string; total: string; operator: string; lines: { label: string; quantity: number; total: string }[] };
+type Supply = { id: number; date: string; supplier: string; total: string | null; operator: string; lines: { label: string; quantity: number }[] };
 
 export default function Supplies() {
-  const { entity, say } = useCaisse();
+  const { entity, say, can } = useCaisse();
   const catalog = usePoll<Catalog>(`produits?entity=${entity.id}`);
   const past = usePoll<Supply[]>(`appros?entity=${entity.id}`);
   const [supplier, setSupplier] = useState("");
@@ -44,7 +44,7 @@ export default function Supplies() {
   return (
     <>
       <h1>Appros</h1>
-      <form className="form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      {can("products") && <form className="form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <div className="ks-two">
           <label>Fournisseur ou motif<input maxLength={80} value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder="Metro" /></label>
           <label>TVA à ajouter (%)<input inputMode="decimal" value={vat} onChange={(e) => setVat(e.target.value)} /></label>
@@ -71,20 +71,20 @@ export default function Supplies() {
           </div>
         )}
         <label>Dépense sans produit (€, facultatif)<input inputMode="decimal" value={expense} onChange={(e) => setExpense(e.target.value)} /></label>
-        <label className="check"><input type="checkbox" checked={reprice} onChange={(e) => setReprice(e.target.checked)} />Recalculer aussi les prix de vente</label>
+        {can("treasury") && <label className="check"><input type="checkbox" checked={reprice} onChange={(e) => setReprice(e.target.checked)} />Recalculer aussi les prix de vente</label>}
         {reprice && (
           <label>Marge (%)<input inputMode="decimal" value={margin} onChange={(e) => setMargin(e.target.value)} />
             <span className="muted small">Moyenne entre le stock restant à l'ancien prix et l'arrivage au nouveau, comme sur l'ancien site.</span></label>
         )}
         <button className="btn" disabled={busy || !entity.can_write || (!lines.length && !parseAmount(expense))}>{busy ? "…" : `Enregistrer l'appro (${eur(sum)})`}</button>
-      </form>
+      </form>}
       <h2>Derniers appros</h2>
       {past.data?.length === 0 && <Empty>Aucun appro pour l'instant.</Empty>}
       <ul className="ks-tickets">
         {past.data?.map((s) => (
           <li key={s.id}><div className="ks-grow"><b>{s.supplier || "Appro"}</b>
             <span className="ks-what">{s.lines.map((l) => `${l.label} ×${l.quantity}`).join(", ") || "Dépense sans produit"}</span>
-            <span className="muted small">{fmtDay(s.date)}, {s.operator}</span></div><span className="ks-money">{eur(s.total)}</span></li>
+            <span className="muted small">{fmtDay(s.date)}, {s.operator}</span></div>{s.total !== null && <span className="ks-money">{eur(s.total)}</span>}</li>
         ))}
       </ul>
     </>

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import exports, views
 
 urlpatterns = [
     path("caisse/session", views.session),
@@ -17,7 +17,11 @@ urlpatterns = [
     path("caisse/operations/<uuid:pk>/annuler", views.cancel),
     path("caisse/groupe", views.group),
     path("caisse/groupe/debucquer", views.group_sale),
-    path("caisse/repas", views.meal),
+    path("caisse/repas", views.meals),
+    path("caisse/repas/<uuid:pk>", views.meal),
+    path("caisse/repas/<uuid:pk>/inscrits", views.meal_guests),
+    path("caisse/repas/<uuid:pk>/inscrits/<int:account>", views.meal_guest),
+    path("caisse/repas/<uuid:pk>/cloturer", views.meal_close),
     path("caisse/lots", views.batches),
     path("caisse/lots/<uuid:batch>/annuler", views.cancel_batch),
     path("caisse/livraisons", views.deliveries),
@@ -34,9 +38,15 @@ urlpatterns = [
     path("caisse/appros", views.supplies),
     path("caisse/droits", views.rights),
     path("caisse/droits/<int:pk>", views.right),
+    path("caisse/degres", views.levels),
+    path("caisse/codes", views.old_products),
     path("caisse/comptes", views.users),
     path("caisse/journal", views.journal),
     path("caisse/stats", views.stats),
     path("caisse/bilan", views.accounting),
-    path("caisse/export/<str:what>", views.export),
+    path("caisse/mois", views.monthly),
+    path("caisse/export", exports.exports),
+    path("caisse/export/<str:what>", exports.export),
+    path("caisse/cles", exports.keys),
+    path("caisse/cles/<int:pk>", exports.key),
 ]

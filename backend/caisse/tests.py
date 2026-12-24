@@ -18,9 +18,9 @@ from accounts.backends import sync_user
 from accounts.providers.base import Identity
 from kfet import db
 
-from . import importer, ledger, market
+from . import exports, importer, ledger, market
 from .management.commands.caisse_verif import problems
-from .models import (Account, Category, Delivery, Entity, LedgerError, Line, Market, Product, Right, Ticket)
+from .models import (Account, ApiKey, AuditLog, Category, Delivery, Entity, LedgerError, Line, Market, Product, Right, Ticket)
 
 U = "/api/caisse/"
 
@@ -109,7 +109,7 @@ class AccessTests(Base):
         c = self.client_for(self.vp)
         for p in urlpatterns:
             route = str(p.pattern).replace("<int:pk>", "1").replace("<uuid:pk>", str(uuid.uuid4()))
-            route = route.replace("<uuid:batch>", str(uuid.uuid4())).replace("<str:what>", "pg")
+            route = route.replace("<uuid:batch>", str(uuid.uuid4())).replace("<str:what>", "pg").replace("<int:account>", "1")
             self.assertNotIn("<", route)
             codes = {getattr(c, m)("/api/" + route, {}, format="json").status_code for m in ("get", "post", "patch", "delete")}
             self.assertLessEqual(codes, {403, 405}, route)
@@ -136,7 +136,7 @@ class AccessTests(Base):
         right.save()
         self.assertEqual(self.sell(client=away).status_code, 201)
 
-    def test_grips_see_everything_and_change_nothing(self):
+    def test_grips_see_everything_and_run_only_the_treasury(self):
         from content.audiences import _KEY
 
         cache.set(_KEY, {"grip'sso": {"vp"}}, 60)
@@ -146,7 +146,7 @@ class AccessTests(Base):
         c = self.client_for(self.vp, "192.0.2.5")
         self.assertTrue(c.get("/api/me").data["can_caisse"])
         session = c.get(U + "session").data
-        self.assertEqual([e["perms"] for e in session["entities"]], [["stats"], ["stats"]])
+        self.assertEqual([e["perms"] for e in session["entities"]], [["stats", "treasury"]] * 2)
         self.assertFalse(session["is_admin"])
         k = self.kfet.pk
         for path in ("pg", f"pg/{self.a.pk}", f"produits?entity={k}", f"stats?entity={k}", "operations", "histoire",
@@ -158,7 +158,7 @@ class AccessTests(Base):
         before = Ticket.objects.count()
         for p in urlpatterns:
             route = str(p.pattern).replace("<int:pk>", "1").replace("<uuid:pk>", str(uuid.uuid4()))
-            route = route.replace("<uuid:batch>", str(uuid.uuid4())).replace("<str:what>", "pg")
+            route = route.replace("<uuid:batch>", str(uuid.uuid4())).replace("<str:what>", "pg").replace("<int:account>", "1")
             for m in ("post", "patch", "delete"):
                 self.assertGreaterEqual(getattr(c, m)("/api/" + route, {"entity": k}, format="json").status_code, 400, (m, route))
         self.assertEqual(self.sell(client=c).status_code, 403)
@@ -285,18 +285,15 @@ class GroupTests(Base):
         for total, n in ((D("0.07"), 7), (D("123.45"), 46), (D("99.99"), 77)):
             self.assertEqual(sum(ledger.split(total, n)), total)
 
-    def test_group_credit_meal_and_cancel(self):
+    def test_group_credit_and_cancel(self):
         key = str(uuid.uuid4())
         for _ in range(2):  # renvoyé deux fois : crédité une fois
             r = self.post("groupe", key=key, accounts=self.ids(), amount="10", reason="Reste soirée")
             self.assertEqual((r.status_code, r.data["count"], r.data["total"]), (201, 2, "20.00"))
-        r = self.post("repas", accounts=self.ids(), total="7,01", title="Raclette")
-        self.assertEqual((self.balance(self.a), self.balance(self.b)), (D("6.49"), D("6.50")))
-        rows = self.c.get(U + "lots").data
-        self.assertEqual([x["kind"] for x in rows], ["meal", "adjust"])
-        self.assertEqual(self.post(f"lots/{r.data['batch']}/annuler").data["count"], 2)
-        self.assertEqual(self.post(f"lots/{r.data['batch']}/annuler").status_code, 400)
         self.assertEqual(self.balance(self.a), D("10.00"))
+        self.assertEqual(self.post(f"lots/{key}/annuler").data["count"], 2)
+        self.assertEqual(self.post(f"lots/{key}/annuler").status_code, 400)
+        self.assertEqual(self.balance(self.a), D("0.00"))
         self.assertTrue(self.c.get(U + "lots").data[0]["cancelled"])
 
     def test_group_sale_all_or_nothing(self):
@@ -315,6 +312,173 @@ class GroupTests(Base):
         self.assertEqual(self.post("groupe", accounts=[self.a.pk, self.a.pk], amount="1", reason="x").status_code, 400)
 
 
+class Open(Base):
+    """Comme après l'ouverture : entre qui a un droit de caisse."""
+
+    def setUp(self):
+        super().setUp()
+        opened = mock.patch.dict("django.conf.settings.CAISSE", {"ACCESS_GROUPS": []})
+        opened.start()
+        self.addCleanup(opened.stop)
+
+
+class MealTests(Open):
+    """Le trésorier ouvre et clôture ; les débucqueurs inscrivent pendant le repas."""
+
+    def setUp(self):
+        super().setUp()
+        self.tres, self.other = self.user("tres", []), self.user("autre", [])
+        Right.objects.create(user=self.tres, perms=["treasury"])
+        for u in (self.vp, self.other):
+            Right.objects.create(user=u, entity=self.kfet, perms=["debit"])
+        # Aucun n'est sur un PC de caisse : un repas se gère à table.
+        self.t, self.o, self.o2 = (self.client_for(u) for u in (self.tres, self.vp, self.other))
+        self.top(20)
+        self.top(3, self.b)
+        self.url = f"repas/{self.open(self.t).data['id']}"
+
+    def open(self, client, **kw):
+        return self.post("repas", client, **{"title": "Raclette", "total": "7,01", "min_balance": "5", **kw})
+
+    def edit(self, client, **data):
+        return client.patch(U + self.url, data, format="json")
+
+    def add(self, client, *accounts):
+        return self.post(self.url + "/inscrits", client, accounts=[a.pk for a in accounts])
+
+    def remove(self, client, account):
+        return client.delete(f"{U}{self.url}/inscrits/{account.pk}")
+
+    def close(self, client, *accounts, total="7.01"):
+        return self.post(self.url + "/cloturer", client, guests=[a.pk for a in accounts], total=total)
+
+    def test_only_a_treasurer_opens_edits_and_closes(self):
+        self.assertEqual(self.open(self.o).status_code, 403)
+        self.add(self.o, self.a)
+        self.assertEqual(self.edit(self.o, total="1").status_code, 403)
+        self.assertEqual(self.o.delete(U + self.url).status_code, 403)
+        self.assertEqual(self.close(self.o, self.a).status_code, 403)
+        self.assertEqual(self.edit(self.t, total="1500").data["total"], "1500.00")
+        for bad in ({"title": " "}, {"total": "0"}, {"total": "-3"}, {"min_balance": "-1"}):
+            self.assertEqual(self.edit(self.t, **bad).status_code, 400, bad)
+        self.assertEqual(self.balance(self.a), D("20.00"))  # rien n'est débité avant la clôture
+
+    def test_balance_rule_and_treasurer_override(self):
+        self.assertEqual(self.add(self.o, self.a).status_code, 201)
+        r = self.add(self.o, self.b)
+        self.assertEqual((r.status_code, r.data["code"]), (400, "negative"))
+        self.assertIn("Zorro", r.data["detail"])
+        self.assertEqual(self.add(self.t, self.b).data["count"], 2)
+        self.assertEqual(self.add(self.o, self.a).data["count"], 2)  # déjà inscrit : rien ne change
+        # Un débucqueur retire seulement ceux qu'il a inscrits, le trésorier n'importe qui.
+        self.assertEqual(self.remove(self.o2, self.a).status_code, 403)
+        self.assertEqual(self.remove(self.o, self.b).status_code, 403)
+        self.assertEqual(self.remove(self.o, self.a).data["count"], 1)
+        self.assertEqual(self.remove(self.t, self.b).data["count"], 0)
+        self.assertEqual(self.close(self.t).status_code, 400)  # personne
+
+    def test_close_debits_everyone_once(self):
+        self.add(self.o, self.a)
+        self.assertEqual(self.close(self.t, self.a, self.b).data["code"], "changed")
+        self.add(self.t, self.b)
+        self.assertEqual(self.close(self.t, self.a, self.b, total="8").data["code"], "changed")
+        shares = [g["share"] for g in self.t.get(U + self.url).data["guests"]]
+        self.assertEqual(shares, ["3.51", "3.50"])
+        for _ in range(2):  # renvoyée : débitée une fois
+            r = self.close(self.t, self.a, self.b)
+            self.assertEqual((r.status_code, r.data["status"]), (200, "closed"), r.data)
+        self.assertEqual([g["share"] for g in r.data["guests"]], shares)
+        # Zorro passe en négat's : le trésorier l'a inscrit en le sachant.
+        self.assertEqual((self.balance(self.a), self.balance(self.b)), (D("16.49"), D("-0.50")))
+        for again in (self.add(self.t, self.a), self.t.delete(U + self.url), self.edit(self.t, total="1")):
+            self.assertEqual(again.data["code"], "closed")
+        batch = self.url.split("/")[1]
+        self.assertEqual(self.post(f"lots/{batch}/annuler", self.o).status_code, 403)
+        self.assertEqual(self.post(f"lots/{batch}/annuler", self.t).data["count"], 2)
+        self.assertEqual((self.balance(self.a), self.balance(self.b)), (D("20.00"), D("3.00")))
+        self.assertTrue(self.t.get(f"{U}repas?entity={self.kfet.pk}").data[0]["cancelled"])
+
+    def test_blocked_and_dropped(self):
+        self.add(self.t, self.a, self.b)
+        Account.objects.filter(pk=self.b.pk).update(debitable=False)
+        self.assertEqual(self.close(self.t, self.a, self.b).data["code"], "blocked")
+        self.assertEqual(self.t.delete(U + self.url).data["status"], "dropped")
+        self.assertEqual(self.close(self.t, self.a, self.b).data["code"], "closed")
+        self.assertEqual(self.balance(self.a), D("20.00"))
+        # Un trésorier d'un autre lieu ne voit pas ce repas.
+        Right.objects.filter(user=self.other).update(entity=self.cvis, perms=["treasury"])
+        self.assertEqual(self.o2.get(U + self.url).status_code, 404)
+        self.assertEqual(self.add(self.o2, self.a).data["code"], "missing")
+
+
+class LevelTests(Open):
+    def setUp(self):
+        super().setUp()
+        self.right = Right.objects.create(user=self.vp, perms=["debit", "products"], level=1, remote=True)
+        self.v = self.client_for(self.vp)
+        self.top(50)
+
+    def give(self, **kw):
+        for k, x in kw.items():
+            setattr(self.right, k, x)
+        self.right.save()
+
+    def test_special_products(self):
+        Product.objects.filter(pk=self.beer.pk).update(level=2)
+        self.assertEqual(self.sell(client=self.v).status_code, 403)
+        self.assertEqual(self.post("groupe/debucquer", self.v, accounts=[self.a.pk], product=self.beer.pk).status_code, 403)
+        url = f"{U}produits/{self.beer.pk}"
+        self.assertEqual(self.v.patch(url, {"level": 0}, format="json").status_code, 403)  # sinon il suffirait de le baisser
+        self.give(level=2)
+        self.assertEqual(self.sell(client=self.v).status_code, 201)
+        self.assertEqual(self.v.patch(url, {"level": 3}, format="json").status_code, 403)
+        self.assertEqual(self.v.patch(url, {"level": 1}, format="json").data["level"], 1)
+
+    def test_balance_actions_open_with_the_level(self):
+        def codes():
+            return [self.post("recharger", self.v, account=self.a.pk, amount="1", method="cash").status_code,
+                    self.post("don", self.v, account=self.a.pk, to=self.b.pk, amount="1").status_code,
+                    self.post("corriger", self.v, account=self.a.pk, amount="1", reason="x").status_code,
+                    self.post("groupe", self.v, accounts=[self.a.pk], amount="1", reason="x").status_code]
+
+        self.assertEqual(codes(), [403] * 4)
+        self.give(level=2)
+        self.assertEqual(codes(), [201, 403, 403, 403])
+        self.give(level=3)
+        self.assertEqual(codes(), [201] * 4)
+        self.assertEqual(self.v.patch(U + "degres", {"topup": 0}, format="json").status_code, 403)
+        r = self.c.patch(U + "degres", {"topup": 4, "gift": 3}, format="json")
+        self.assertEqual([x["level"] for x in r.data], [4, 3, 3])
+        self.assertEqual(codes(), [403, 201, 201, 201])
+        self.assertEqual(self.c.patch(U + "degres", {"topup": 9}, format="json").status_code, 400)
+        self.give(perms=["stats"])  # le degré ne donne rien à quelqu'un qui ne débucque pas
+        self.assertEqual(codes(), [403] * 4)
+
+    def test_cost_and_margin_are_for_treasurers(self):
+        self.give(perms=["debit", "products", "stats"])
+        k = f"entity={self.kfet.pk}"
+        self.sell()
+        self.post("appros", lines=[{"product": self.beer.pk, "quantity": 7, "total": "14"}])
+
+        def seen():
+            get = lambda path: self.v.get(f"{U}{path}?{k}")  # noqa: E731
+            product = next(p for p in get("produits").data["products"] if p["id"] == self.beer.pk)
+            files = [b"".join(get(f"export/{x}").streaming_content).decode() for x in ("produits", "ventes")]
+            return (product["cost"], get("stats").data["margin"], get("appros").data[0]["total"], "revient" in files[0], "Marge" in files[1],
+                    *(get(x).status_code for x in ("bilan", "mois", "export/appros", "export/fiche-mensuelle")))
+
+        self.assertEqual(seen(), (None, None, None, False, False, 403, 403, 403, 403))
+        url = f"{U}produits/{self.beer.pk}"
+        self.assertEqual(self.v.patch(url, {"cost": "1"}, format="json").status_code, 403)
+        self.assertIsNone(self.v.patch(url, {"name": "Pinte"}, format="json").data["cost"])
+        lines = [{"product": self.beer.pk, "quantity": 1, "total": "2"}]
+        self.assertEqual(self.post("appros", self.v, margin="10", lines=lines).status_code, 403)
+        self.give(perms=["stats", "products", "treasury"])
+        self.assertEqual(seen(), ("2.00", "1.50", "14.00", True, True, 200, 200, 200, 200))
+        self.give(perms=["admin"])
+        self.assertIn("treasury", self.v.get(U + "session").data["entities"][0]["perms"])
+
+
 class ProductTests(Base):
     def test_supply_with_vat_and_margin(self):
         r = self.post("appros", supplier="Metro", vat="20", margin="10",
@@ -328,7 +492,7 @@ class ProductTests(Base):
     def test_product_form(self):
         r = self.post("produits", category=self.cat.pk, name="Demi", code="b16", price="1,50", stock="")
         self.assertEqual((r.status_code, r.data["code"], r.data["price"], r.data["stock"]), (201, "B16", "1.50", None))
-        for bad in ({"code": "16"}, {"code": "B1"}, {"price": "-1"}, {"stock": -4}, {"name": ""}):
+        for bad in ({"code": "16"}, {"code": "B 1"}, {"code": "B1"}, {"level": 6}, {"price": "-1"}, {"stock": -4}, {"name": ""}):
             self.assertEqual(self.c.patch(f"{U}produits/{r.data['id']}", bad, format="json").status_code, 400, bad)
 
     def test_account_form(self):
@@ -415,21 +579,74 @@ class StatsTests(Base):
         self.assertEqual(s["by_proms"][0]["accounts"][0]["name"], "Clio")
         self.assertEqual(sum(D(h["amount"]) for h in s["per_hour"]), D(5))
         e = next(x for x in self.c.get(U + "bilan").data["entities"] if x["name"] == "Kfet")
-        self.assertEqual((D(e["sales"]), D(e["topups"]), D(e["profit"]), D(e["owed"])), (D(5), D(20), D(2), D(-15)))
+        self.assertEqual((D(e["sales"]), D(e["topups"]), D(e["profit"])), (D(5), D(20), D(2)))
         self.assertEqual(self.c.get(U + "stats?from=2020-01-01&to=2026-01-01").status_code, 400)
         self.assertEqual(self.c.get(f"{U}pg/{self.a.pk}/stats").status_code, 200)
+
+    def meal(self, total):
+        url = f"repas/{self.post('repas', title='Raclette', total=total).data['id']}"
+        self.post(f"{url}/inscrits", accounts=[self.a.pk])
+        self.assertEqual(self.post(f"{url}/cloturer", guests=[self.a.pk], total=total).status_code, 200)
+
+    def test_month_sheet(self):
+        self.top(20)
+        self.sell()
+        self.post("corriger", account=self.a.pk, amount="2", reason="x")
+        self.post("appros", lines=[], expense="3")
+        self.meal("4")
+        old = timezone.now() - timedelta(days=62)
+        with mock.patch("django.utils.timezone.now", return_value=old):
+            self.post("appros", lines=[], expense="1500")
+            self.sell()
+        rows = [r for r in self.c.get(U + "mois").data["rows"] if r["id"] == self.kfet.pk]
+        self.assertEqual([r["month"] for r in rows], [timezone.localtime(d).strftime("%Y-%m") for d in (timezone.now(), old)])
+        now = {k: D(rows[0][k]) for k in ("sales", "meals", "topups", "adjustments", "supplies", "profit")}
+        self.assertEqual(now, {"sales": D("6.5"), "meals": D(4), "topups": D(20), "adjustments": D(2), "supplies": D(3),
+                               "profit": D("3.5")})
+        self.assertEqual((D(rows[1]["supplies"]), D(rows[1]["sales"])), (D(1500), D("2.5")))
+        month = rows[0]["month"]
+        only = self.c.get(f"{U}mois?from={month}&to={month}&entity={self.kfet.pk}").data["rows"]
+        self.assertEqual(only, rows[:1])
+        self.assertEqual(self.c.get(U + "mois?from=2010-01").status_code, 400)
 
     def test_exports(self):
         self.a.bucque = "=cmd()"
         self.a.save()
         self.top(20)
         self.sell()
-        for what in ("historique", "pg", "produits"):
+        self.post("appros", lines=[{"product": self.beer.pk, "quantity": 7, "total": "14"}], expense="3")
+        self.meal("4")
+        self.assertEqual({x["key"] for x in self.c.get(U + "export").data}, set(exports.EXPORTS))
+        for what in exports.EXPORTS:
             r = self.c.get(f"{U}export/{what}")
-            text = b"".join(r.streaming_content).decode()
-            self.assertGreater(len(list(csv.reader(io.StringIO(text), delimiter=";"))), 1)
-            self.assertNotIn(";=cmd", text)
+            self.assertEqual(r.status_code, 200, what)
+            rows = list(csv.reader(io.StringIO(b"".join(r.streaming_content).decode()), delimiter=";"))
+            self.assertGreaterEqual(len(rows), 1 if what == "negats" else 2, what)
+            self.assertEqual({len(x) for x in rows}, {len(rows[0])}, what)
+            self.assertFalse(any(c.startswith("=") for x in rows for c in x), what)
+            self.assertEqual(len(self.c.get(f"{U}export/{what}?sortie=json").json()), len(rows) - 1, what)
         self.assertEqual(self.c.get(U + "export/x").status_code, 404)
+        self.assertIn(";1;2,50;1,00;1,50", b"".join(self.c.get(U + "export/ventes").streaming_content).decode())
+        self.assertEqual(self.c.get(U + "export/ventes?sortie=json").json()[0]["Montant"], 2.5)
+
+    def test_export_keys(self):
+        made = self.post("cles", name="Compta").data
+        self.assertNotIn("value", self.c.get(U + "cles").data[0])
+        self.assertNotIn(made["value"], str(ApiKey.objects.values()))
+        script = APIClient(HTTP_AUTHORIZATION=f"Bearer {made['value']}")
+        self.assertIn("B1", [p["Code"] for p in script.get(U + "export/produits?sortie=json").json()])
+        self.assertIn("Compta", AuditLog.objects.first().detail)
+        self.assertIsNotNone(self.c.get(U + "cles").data[0]["used_at"])
+        for path in ("session", "pg", "cles", "export", "mois"):  # elle ne sert qu'à lire les exports
+            self.assertIn(script.get(U + path).status_code, (401, 403), path)
+        self.assertEqual(script.post(U + "export/pg").status_code, 405)
+        self.assertIn(self.post("debucquer", script, account=self.a.pk).status_code, (401, 403))
+        self.assertIn(APIClient(HTTP_AUTHORIZATION="Bearer faux").get(U + "export/pg").status_code, (401, 403))
+        with mock.patch("caisse.access._in_groups", return_value=False):  # son propriétaire n'a plus de droits
+            self.assertEqual(script.get(U + "export/pg").status_code, 403)
+        self.assertEqual(self.c.delete(f"{U}cles/{made['id']}").status_code, 204)
+        self.assertIn(script.get(U + "export/pg").status_code, (401, 403))
+        self.assertEqual(self.post("cles", name=" ").status_code, 400)
 
     def test_stories(self):
         r = self.post("histoire", title="2002", body="Le premier programme")
@@ -458,11 +675,41 @@ class ImportTests(Base):
         self.assertEqual(Product.objects.get(legacy_id=2).code, "")
         self.assertTrue(Product.objects.get(legacy_id=2).category.kitchen)
         div = Product.objects.get(legacy_id=4)
-        self.assertEqual((div.price, div.restricted), (None, True))
+        self.assertEqual((div.price, div.level), (None, 2))
         z = Account.objects.get(bucque="Zorro")
         self.assertEqual((z.balance, z.debitable, z.negative_since.year, z.chrono), (D("-4.50"), False, 2023, D("12.50")))
         self.assertFalse(Entity.objects.get(name="Wallstreet").active)
         self.assertFalse(Delivery.objects.exists() or Line.objects.exists())
+
+    def test_codes_without_erasing_anything(self):
+        """Copie faite sans les GRANT, puis codes et degrés repris une fois les GRANT donnés."""
+        with connection.cursor() as cur:
+            make_old_kfet(cur)
+            cur.execute("INSERT INTO produits VALUES (6, 'Sirop', 1, 1, -1, 0, 'b1', 1, 0), (7, 'Seven', 1, 1, -1, 0, '7up', 1, 0)")
+        hidden = {"ref", "prix_fixe", "admin_level", "infos"}
+        real = importer._readable
+        with mock.patch.object(db, "TEST_ALIAS", "default"):
+            with mock.patch.object(importer, "_readable", lambda t, cols: [c for c in real(t, cols) if c not in hidden]):
+                importer.run(ledger.actor(self.team), reset=True)
+                self.assertFalse(self.c.get(U + "codes").data["readable"]["codes"])
+            self.assertEqual(set(Product.objects.values_list("code", flat=True)), {""})
+            clio = Account.objects.get(bucque="Clio")
+            self.beer = Product.objects.get(name="Pinte")
+            self.assertEqual(self.sell(account=clio, entity=self.beer.category.entity_id).status_code, 201)
+            Product.objects.filter(name="Seven").update(code="S7")
+            look = self.c.get(U + "codes").data
+            self.assertEqual((look["codes"], look["levels"], look["free"], look["kitchen"], look["hidden"]), (2, 1, 1, 1, 1))
+            self.assertEqual({r["product"] for r in look["refused"]}, {"Croque", "Sirop"})
+            self.assertEqual(Product.objects.exclude(code="").count(), 1)  # l'aperçu n'écrit rien
+            self.assertEqual(self.c.post(U + "codes").status_code, 200)
+            self.assertEqual(self.c.post(U + "codes").data["codes"], 0)
+        codes = dict(Product.objects.values_list("name", "code"))
+        self.assertEqual((codes["Pinte"], codes["Seven"], codes["Divers"]), ("B1", "S7", "D"))
+        div = Product.objects.get(name="Divers")
+        self.assertEqual((div.price, div.level), (None, 2))
+        self.assertFalse(Product.objects.get(name="Liquide").active)  # une recharge, pas un produit
+        self.beer.refresh_from_db()
+        self.assertEqual((self.balance(clio), self.beer.stock), (D("9.80"), 2))
 
     @mock.patch.dict("django.conf.settings.CAISSE", {"TEST_MODE": False})
     def test_no_copy_once_live(self):
@@ -481,7 +728,8 @@ class AdminSiteTests(Base):
     def test_database_screens(self):
         self.top(5)
         self.sell()
-        for m in ("account", "ticket", "line", "entity", "category", "product", "supply", "market", "right", "story", "auditlog"):
+        for m in ("account", "ticket", "line", "entity", "category", "product", "supply", "market", "right", "story", "auditlog",
+                  "meal", "config", "apikey"):
             self.assertEqual(self.client.get(f"/admin/caisse/{m}/").status_code, 200, m)
             self.assertEqual(self.client.get(f"/admin/caisse/{m}/?q=x").status_code, 200, m)
         t = Ticket.objects.first()
@@ -499,7 +747,7 @@ class AdminSiteTests(Base):
         self.top(5)
         url = f"/admin/caisse/product/{self.beer.pk}/change/"
         data = {"category": self.cat.pk, "name": "Pinte bio", "code": "B1", "price": "2.50", "cost": "1.0000", "stock": "3",
-                "low_stock": "5", "active": "on"}
+                "low_stock": "5", "level": "0", "active": "on"}
         self.assertEqual(self.client.post(url, data).status_code, 302)
         self.beer.refresh_from_db()
         self.assertEqual(self.beer.name, "Pinte bio")
@@ -541,6 +789,9 @@ class ConcurrencyTests(TransactionTestCase):
 
             def at_register(self, _):
                 return True
+
+            def level(self, _):
+                return 5
 
         def one(i):
             try:

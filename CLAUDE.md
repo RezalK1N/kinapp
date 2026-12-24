@@ -496,10 +496,9 @@ Mise à jour du 2026-12-11 : PR #26 à #30 et #18 fusionnées dans `main` (616c4
 fusionnées en local car GitHub voyait un faux conflit, deux bases de fusion ; #17 fermée, reprise
 ici), déployées (`KINAPP_TAG=616c4f8`, sauvegarde `2026-12-11_2024` juste avant). Migrations
 `content` 0004 à 0009 et `fams.0001` appliquées, health OK, front public = build local, connexion
-testée (réponse normale de niki à un faux compte). **Constat** : la crontab de `rezal` sur la VM
-est vide, aucune sauvegarde automatique depuis le 2026-12-06 ; remettre
-`15 4 * * * /opt/kinapp/deploy/kinapp/backup.sh >> /var/backups/kinapp/backup.log 2>&1`
-(refusé par les garde-fous de Claude sans accord explicite de Rézal).
+testée (réponse normale de niki à un faux compte). Sauvegarde
+automatique remise le 2026-12-22 (accord de Rézal) : crontab de `rezal`, `15 3 * * *` car la VM est en
+UTC (4h15 à Paris l'hiver, 5h15 l'été), journal `/var/backups/kinapp/backup.log`, essayée une fois.
 
 Mise à jour automatique de la PWA (2026-12-11, PR #31, déployée `ba316f9`) : l'appli installée gardait
 l'ancien code car la page ouverte en arrière-plan ne se rechargeait jamais. `frontend/src/pwa.ts`
@@ -1031,20 +1030,38 @@ Claude Doc « Cahier des charges du site Kfet ».
 - Commandes : `caisse_import [--apply] [--reset]`, `caisse_verif` (soldes = somme des tickets).
 - Grip'ss O (2026-12-22, Rézal : « pour qu'ils puissent le voir ») : groupe niki `Grip'ssO` =
   `CAISSE_VIEW_GROUPS` (valeur par défaut), entre et consulte tout (droit « stats » partout, exports
-  compris), aucune écriture. L'onglet Administration peut leur donner plus. Comme `team_rezal`, lu en
+  compris). Depuis le 2026-12-24, ils ont aussi la trésorerie. L'onglet Administration peut leur donner plus. Comme `team_rezal`, lu en
   direct dans le LDAP : un changement de groupe dans niki s'applique en 5 min au plus. À l'inverse,
   les rôles Kinapp (admin, ZiO, comm, « Base de données ») ne sont relus qu'à la connexion.
+- Retours des trésoriers (2026-12-24, Rézal), détail dans `docs/caisse.md` :
+  - **Repas** (`Meal`, `MealGuest`, `ledger.meal_*`) : le trésorier ouvre (total, solde minimum), on inscrit
+    pendant le repas, il clôture et ça débite. Sous le minimum, seul un trésorier inscrit.
+  - **Degré 0 à 5** sur l'article et sur la personne (`Product.level`, `Right.level`, remplace `restricted`).
+    Recharger, donner du solde et corriger ne sont plus des cases : ils s'ouvrent à partir d'un degré réglé dans
+    Administration (`Config`, `access.BY_LEVEL`).
+  - **Droit « Trésorerie »** (`CAISSE_TREASURER_GROUPS`, Grip'ssO par défaut, donc plus en lecture seule) :
+    repas, revient et marge (**jamais envoyés aux autres par l'API**, à garder pour tout nouvel écran), onglet
+    Trésorerie (chiffre d'affaires et dépenses de chaque lieu par mois, exports, clés d'export ; Rézal, 2026-12-24 :
+    le CA par mois suffit pour équilibrer les comptes O, donc pas de somme « à envoyer »).
+  - Exports dans `exports.py`, lisibles par un script avec une clé (`ApiKey`).
+  - Codes : `importer.refresh_products` (`caisse_codes`, bouton dans Administration) les reprend sans refaire la copie.
+    GRANT `produits(ref, prix_fixe, admin_level)` et `categories(color, infos)` fait avec Rézal le 2026-12-24 pour les
+    deux hôtes ; 216 des 391 produits à la carte y ont un code reprenable.
+  - Biffute : onglet renommé « À servir », avec son explication.
+  - Vérifié : 361 tests (10 nouveaux), `caisse` aussi sous PostgreSQL, migration avec des données, essai dans un
+    navigateur avec un débucqueur, un trésorier et un admin fictifs.
 Vérifié : 265 tests (31 nouveaux), test de 25 ventes simultanées sous PostgreSQL, `tsc`, build, essai
 dans un navigateur ordi et téléphone avec de faux PG.
-PR #44 (PWA) déployée le même jour (`1336748`, sauvegarde `2026-12-22_1137`).
+PR #44 (PWA) puis #45 (grip'ss O) déployées le même jour (`c137cbe`, sauvegarde `2026-12-22_1256`) ;
+vérifié sur la VM : le groupe est lu, ses membres entrent avec le seul droit « stats ».
 En prod le 2026-12-22 (PR #43, `KINAPP_TAG=17ec4cf`, sauvegarde `2026-12-22_1056` juste avant) :
 migration appliquée, première copie faite (19 lieux, 107 catégories, 368 produits, 790 PG), `caisse_verif` = 0
 écart. « Ce poste » montre bien l'adresse du navigateur et pas celle d'un proxy (vu de l'extérieur ;
 à revérifier depuis un PC de caisse).
 Déploiement possible sans Touille : console Proxmox d'archi, puis SSH vers la VM depuis le
 conteneur `ssh-rebond-temp` (Rézal tape le mot de passe).
-Reste à faire : GRANT facultatifs (sans eux : aucun code court, aucune catégorie biffute, pas de prix
-libres, PG bloqués ni chronos), puis refaire la copie ; déclarer les PC de caisse. Pour la bascule : HelloAsso et l'onglet Kfet à brancher sur la nouvelle base.
+Reste à faire : mettre en ligne la PR 53 puis `caisse_codes --apply` ; GRANT facultatif sur `users` (PG bloqués,
+chronos) ; déclarer les PC de caisse. Pour la bascule : HelloAsso et l'onglet Kfet à brancher sur la nouvelle base.
 
 ## Page Administration des rôles, façon Discord (2026-12-23, branche `claude/project-thread-dhxc2e`)
 
