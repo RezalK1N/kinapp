@@ -15,10 +15,15 @@ export default function Kitchen() {
   const serve = (o: Order) => post(`livraisons/${o.id}`).then(orders.reload).catch((e) => say(errorText(e), true));
   return (
     <>
-      <h1>Biffute</h1>
-      <p className="muted">Commandes payées à servir. Touche un nom quand c'est servi.</p>
+      <h1>À servir</h1>
+      <p className="muted">La liste de ce qui est déjà payé mais pas encore donné, par exemple les croques qui cuisent en biffute. Elle s'affiche sur l'écran de ceux qui préparent.</p>
+      <ol className="ks-steps muted">
+        <li>À la caisse, quelqu'un paie un croque : son nom arrive ici tout seul.</li>
+        <li>En biffute, on prépare en suivant la liste, du plus ancien au plus récent.</li>
+        <li>Quand c'est donné, on touche son nom : il sort de la liste. Ça ne débite rien de plus.</li>
+      </ol>
       {orders.error && <p className="error">{orders.error}</p>}
-      {orders.data?.length === 0 && <Empty>Rien à servir. Les catégories « se prépare en biffute » et les paniers « à servir plus tard » arrivent ici.</Empty>}
+      {orders.data?.length === 0 && <Empty>Rien à servir. Pour qu'un produit arrive ici, coche « Se prépare en biffute » sur sa catégorie (onglet Produits), ou « À servir plus tard » dans le panier.</Empty>}
       <div className="ks-cards">
         {[...groups].map(([product, list]) => (
           <section key={product} className="card">

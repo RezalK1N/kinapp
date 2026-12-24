@@ -230,8 +230,10 @@ CAISSE = {
     # Groupes LDAP qui peuvent ouvrir le site. Vide = tous ceux qui ont un droit de caisse
     # (à faire le jour de l'ouverture).
     "ACCESS_GROUPS": [g.strip().lower() for g in env.list("CAISSE_ACCESS_GROUPS", default=["team_rezal"]) if g.strip()],
-    # Groupes LDAP qui consultent tout le site sans rien modifier (« Grip'ssO » dans niki).
+    # Groupes LDAP qui consultent tout le site (« Grip'ssO » dans niki).
     "VIEW_GROUPS": [g.strip().lower() for g in env.list("CAISSE_VIEW_GROUPS", default=["Grip'ssO"]) if g.strip()],
+    # Groupes LDAP des trésoriers : droit « Trésorerie » partout (repas, revient et marge, fiche du mois).
+    "TREASURER_GROUPS": [g.strip().lower() for g in env.list("CAISSE_TREASURER_GROUPS", default=["Grip'ssO"]) if g.strip()],
     # Groupes LDAP qui ont tous les droits de caisse.
     "ADMIN_GROUPS": [g.strip().lower() for g in env.list("CAISSE_ADMIN_GROUPS", default=["team_rezal"]) if g.strip()],
     # true = la copie de l'ancienne Kfet peut être refaite (efface toutes les opérations).

@@ -10,11 +10,16 @@ import uuid
 from decimal import Decimal
 
 from django.conf import settings
-from django.core.validators import RegexValidator
+from django.core.validators import MaxValueValidator, RegexValidator
 from django.db import models
 from django.db.models import Q
 
 MONEY = {"max_digits": 10, "decimal_places": 2}
+MAX_LEVEL = 5  # degrés de 0 à 5, comme l'ancien site
+
+
+def level_field(label, default=0, **kw):
+    return models.PositiveSmallIntegerField(label, default=default, validators=[MaxValueValidator(MAX_LEVEL)], **kw)
 
 
 class Entity(models.Model):
@@ -61,7 +66,7 @@ class Product(models.Model):
     cost = models.DecimalField("prix de revient", max_digits=10, decimal_places=4, null=True, blank=True)
     stock = models.IntegerField("stock", null=True, blank=True, help_text="Vide = stock non suivi.")
     low_stock = models.PositiveIntegerField("stock critique", default=5)
-    restricted = models.BooleanField("vente réservée", default=False)
+    level = level_field("degré pour vendre", help_text="Degré minimum du débucqueur, de 0 (tout le monde) à 5.")
     active = models.BooleanField("à la carte", default=True)
     legacy_id = models.PositiveIntegerField("id GestionKIN", null=True, blank=True, unique=True)
 
@@ -275,6 +280,7 @@ class Right(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="PG", on_delete=models.CASCADE, related_name="caisse_rights")
     entity = models.ForeignKey(Entity, verbose_name="point de vente", on_delete=models.CASCADE, null=True, blank=True, related_name="+")
     perms = models.JSONField(default=list)
+    level = level_field("degré", help_text="De 0 à 5 : articles spéciaux, recharges, dons de solde, corrections.")
     remote = models.BooleanField("hors des caisses", default=False,
                                  help_text="Peut débucquer et recharger depuis n'importe où, pas seulement un PC de caisse.")
     active = models.BooleanField(default=True)
@@ -286,6 +292,86 @@ class Right(models.Model):
             models.UniqueConstraint(fields=["user", "entity"], name="caisse_droit_unique"),
             models.UniqueConstraint(fields=["user"], condition=Q(entity__isnull=True), name="caisse_droit_global_unique"),
         ]
+
+
+class Config(models.Model):
+    """Degré minimum pour toucher aux soldes, réglé dans l'onglet Administration (une seule ligne)."""
+
+    topup_level = level_field("recharger", 2)
+    gift_level = level_field("donner du solde", 3)
+    adjust_level = level_field("corriger, créditer en groupe, tout annuler", 3)
+
+    class Meta:
+        verbose_name = "réglage des degrés"
+        verbose_name_plural = "réglage des degrés"
+
+    def __str__(self):
+        return "Degrés"
+
+
+class Meal(models.Model):
+    """Repas partagé. Le trésorier fixe le total et le solde minimum, la liste se remplit pendant
+    le repas, et rien n'est débité avant la clôture. `id` sert aussi de n° de lot des tickets."""
+
+    class Status(models.TextChoices):
+        OPEN = "open", "ouvert"
+        CLOSED = "closed", "clôturé"
+        DROPPED = "dropped", "abandonné"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    entity = models.ForeignKey(Entity, verbose_name="point de vente", on_delete=models.PROTECT, related_name="meals")
+    title = models.CharField("nom", max_length=120)
+    total = models.DecimalField("montant à répartir", **MONEY)
+    min_balance = models.DecimalField("solde minimum pour participer", default=0, **MONEY)
+    status = models.CharField("état", max_length=8, choices=Status.choices, default=Status.OPEN)
+    created_by = models.CharField("ouvert par", max_length=150, blank=True)
+    created_at = models.DateTimeField("ouvert le", auto_now_add=True)
+    closed_by = models.CharField("clôturé par", max_length=150, blank=True)
+    closed_at = models.DateTimeField("clôturé le", null=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "repas"
+        verbose_name_plural = "repas"
+
+    def __str__(self):
+        return self.title
+
+
+class MealGuest(models.Model):
+    """Participant d'un repas."""
+
+    meal = models.ForeignKey(Meal, verbose_name="repas", on_delete=models.CASCADE, related_name="guests")
+    account = models.ForeignKey(Account, verbose_name="compte PG", on_delete=models.CASCADE, related_name="+")
+    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="ajouté par", on_delete=models.SET_NULL, null=True, related_name="+")
+    added_by_name = models.CharField("ajouté par", max_length=150, blank=True)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "participant"
+        constraints = [models.UniqueConstraint(fields=["meal", "account"], name="caisse_repas_pg_unique")]
+
+    def __str__(self):
+        return self.account.name
+
+
+class ApiKey(models.Model):
+    """Clé d'un trésorier pour lire les exports depuis Excel ou un script. Seule l'empreinte est
+    gardée. La clé n'a que les droits d'export du moment de son propriétaire."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="PG", on_delete=models.CASCADE, related_name="caisse_keys")
+    name = models.CharField("nom", max_length=60)
+    digest = models.CharField(max_length=64, unique=True, editable=False)
+    created_at = models.DateTimeField("créée le", auto_now_add=True)
+    used_at = models.DateTimeField("dernier usage", null=True)
+
+    class Meta:
+        ordering = ["-id"]
+        verbose_name = "clé d'export"
+        verbose_name_plural = "clés d'export"
+
+    def __str__(self):
+        return self.name
 
 
 class Market(models.Model):

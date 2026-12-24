@@ -12,19 +12,17 @@ from django.urls import reverse
 from django.utils.html import format_html
 
 from . import access, ledger
-from .models import (Account, AuditLog, Category, Entity, Line, Market, MarketItem, Product, Right, Story, Supply,
-                     SupplyLine, Ticket)
+from .models import (Account, ApiKey, AuditLog, Category, Config, Entity, Line, Market, MarketItem, Meal, MealGuest, Product,
+                     Right, Story, Supply, SupplyLine, Ticket)
 
 
 @admin.action(description="Exporter la sélection en CSV (Excel)")
 def export_csv(modeladmin, request, queryset):
-    from .views import _fr, csv_response
+    from .exports import csv_response
 
     fields = modeladmin.model._meta.fields
-    decimals = {f.name for f in fields if f.get_internal_type() == "DecimalField"}
     return csv_response(modeladmin.model._meta.model_name, [str(f.verbose_name) for f in fields], (
-        [_fr(getattr(o, f.name)) if f.name in decimals else
-         str(getattr(o, f.name) if getattr(o, f.name) is not None else "") for f in fields]
+        [getattr(o, f.name) for f in fields]
         for o in queryset.select_related(*[f.name for f in fields if f.many_to_one or f.one_to_one])))
 
 
@@ -124,8 +122,8 @@ class CategoryAdmin(Base):
 
 @admin.register(Product)
 class ProductAdmin(Base):
-    list_display = ("name", "code", "category", "price", "cost", "stock", "low_stock", "restricted", "active")
-    list_filter = ("active", "category__entity", "restricted", "category")
+    list_display = ("name", "code", "category", "price", "cost", "stock", "low_stock", "level", "active")
+    list_filter = ("active", "category__entity", "level", "category")
     list_select_related = ("category",)
     search_fields = ("name", "code")
     readonly_fields = ("legacy_id",)
@@ -153,6 +151,34 @@ class MarketAdmin(ReadOnly):
     inlines = [MarketItemInline]
 
 
+class MealGuestInline(ReadOnlyInline):
+    model = MealGuest
+
+
+@admin.register(Meal)
+class MealAdmin(ReadOnly):
+    list_display = ("title", "entity", "total", "min_balance", "status", "created_by", "created_at", "closed_by", "closed_at")
+    list_filter = ("status", "entity")
+    search_fields = ("title", "guests__account__bucque")
+    inlines = [MealGuestInline]
+
+
+@admin.register(Config)
+class ConfigAdmin(ReadOnly):
+    """Se règle dans l'onglet Administration du site."""
+
+    list_display = ("__str__", "topup_level", "gift_level", "adjust_level")
+
+
+@admin.register(ApiKey)
+class ApiKeyAdmin(ReadOnly):
+    list_display = ("name", "user", "created_at", "used_at")
+    exclude = ("digest",)
+
+    def has_delete_permission(self, request, obj=None):
+        return admin.ModelAdmin.has_delete_permission(self, request, obj)
+
+
 class RightForm(ModelForm):
     perms = MultipleChoiceField(label="droits", choices=list(access.PERMS.items()), widget=CheckboxSelectMultiple)
 
@@ -166,7 +192,7 @@ class RightForm(ModelForm):
 @admin.register(Right)
 class RightAdmin(Base):
     form = RightForm
-    list_display = ("user", "entity", "summary", "remote", "active")
+    list_display = ("user", "entity", "level", "summary", "remote", "active")
     list_filter = ("entity", "active")
     search_fields = ("user__username", "user__first_name", "user__last_name")
 

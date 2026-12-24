@@ -1,6 +1,6 @@
 """API du nouveau site Kfet (`/api/caisse/…`). Chaque vue passe par `caisse_view`, qui
 refuse quiconque n'est pas autorisé à entrer (team Rézal pendant les tests)."""
-import csv
+import hashlib
 import ipaddress
 import re
 from datetime import datetime, time, timedelta
@@ -10,11 +10,12 @@ from functools import wraps
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
-from django.db.models import Avg, Count, F, Max, Q, Sum
+from django.db.models import Avg, Count, DateTimeField, F, Max, Q, Sum, Value
 from django.db.models.functions import ExtractHour, TruncDate, TruncMonth
-from django.http import StreamingHttpResponse
 from django.utils import timezone
-from rest_framework.decorators import api_view
+from rest_framework.authentication import BaseAuthentication, SessionAuthentication
+from rest_framework.decorators import api_view, authentication_classes
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.response import Response
 
 from accounts.roles import display_name
@@ -22,8 +23,8 @@ from accounts.roles import display_name
 from . import access as A
 from . import importer, ledger, market
 from .ledger import Refused
-from .models import (Account, AuditLog, Category, Delivery, Entity, ImportState, Line, Market, MarketItem, Product, Right,
-                     Story, Supply, Ticket)
+from .models import (MAX_LEVEL, Account, ApiKey, AuditLog, Category, Config, Delivery, Entity, ImportState, Line, Market,
+                     MarketItem, Meal, Product, Right, Story, Supply, Ticket)
 
 PAGE = 40
 FORBIDDEN = {"forbidden"}
@@ -40,9 +41,31 @@ def client_ip(request) -> str | None:
         return None
 
 
-def caisse_view(*methods):
+class KeyAuthentication(BaseAuthentication):
+    """`Authorization: Bearer <clé>` : seulement pour lire les exports (Excel, script)."""
+
+    def authenticate(self, request):
+        kind, _, value = request.META.get("HTTP_AUTHORIZATION", "").partition(" ")
+        if kind.lower() != "bearer":
+            return None
+        key = ApiKey.objects.select_related("user").filter(digest=key_digest(value.strip()), user__is_active=True).first()
+        if not key:
+            raise AuthenticationFailed("Clé d'export inconnue ou supprimée.")
+        ApiKey.objects.filter(pk=key.pk).update(used_at=timezone.now())
+        return key.user, key
+
+    def authenticate_header(self, request):
+        return "Bearer"
+
+
+def key_digest(value) -> str:
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def caisse_view(*methods, auth=(SessionAuthentication,)):
     def deco(fn):
         @api_view(list(methods))
+        @authentication_classes(auth)
         @wraps(fn)
         def wrapper(request, *args, **kwargs):
             from accounts.models import Profile
@@ -96,11 +119,13 @@ def account_row(a) -> dict:
             "chrono": str(a.chrono) if a.chrono is not None else None}
 
 
-def product_row(p) -> dict:
+def product_row(p, rights) -> dict:
+    """Le prix de revient ne part que chez les trésoriers et les admins (Rézal, 2026-12-24)."""
+    cost = rights.has(A.TREASURY, p.category.entity_id) and p.cost is not None
     return {"id": p.pk, "name": p.name, "code": p.code, "category": p.category_id, "category_name": p.category.name,
             "entity": p.category.entity_id, "price": str(p.price) if p.price is not None else None,
-            "cost": str(p.cost.quantize(ledger.CENT)) if p.cost is not None else None,
-            "stock": p.stock, "low_stock": p.low_stock, "restricted": p.restricted, "active": p.active}
+            "cost": str(p.cost.quantize(ledger.CENT)) if cost else None,
+            "stock": p.stock, "low_stock": p.low_stock, "level": p.level, "active": p.active}
 
 
 def ticket_label(t) -> str:
@@ -150,14 +175,15 @@ def visible_tickets(request):
 @caisse_view("GET")
 def session(request):
     ip = request.who["ip"]
-    entities = [{"id": e.pk, "name": e.name, "perms": sorted(request.rights.on(e.pk)), "register_ips": e.register_ips,
+    entities = [{"id": e.pk, "name": e.name, "perms": sorted(request.rights.on(e.pk)),
+                 "level": request.rights.level(e.pk), "register_ips": e.register_ips,
                  # Ce poste est une caisse de ce lieu : on l'ouvre d'office.
                  "here": A.ip_matches(ip, e.register_ips), "can_write": request.rights.at_register(e)}
                 for e in Entity.objects.filter(active=True) if request.rights.sees(e.pk)]
     state = ImportState.objects.filter(pk=1).first()
     return Response({
-        "entities": entities, "perms": sorted(p for p in A.PERMS if request.rights.anywhere(p)),
-        "is_admin": request.rights.everywhere(A.ADMIN), "perm_labels": A.PERMS, "operator": request.who["name"], "ip": ip,
+        "entities": entities, "is_admin": request.rights.everywhere(A.ADMIN), "perm_labels": A.PERMS,
+        "sees_all_stats": request.rights.everywhere(A.STATS), "treasurer": request.rights.everywhere(A.TREASURY), "operator": request.who["name"], "ip": ip,
         "test_mode": settings.CAISSE["TEST_MODE"],
         # Interface graphique de la base (/admin), pour qui y a accès.
         "database_url": "/admin/caisse/" if request.user.is_staff and request.user.has_perm("caisse.view_ticket") else None,
@@ -360,12 +386,6 @@ def group(request):
 
 
 @caisse_view("POST")
-def meal(request):
-    d = request.data
-    return _group_done(ledger.meal(total=d.get("total"), title=str(d.get("title") or ""), **_group_common(request)))
-
-
-@caisse_view("POST")
 def group_sale(request):
     d = request.data
     return _group_done(ledger.group_sale(product_id=num(d.get("product"), 0), price=d.get("price"), **_group_common(request)))
@@ -390,6 +410,81 @@ def batches(request):
 @caisse_view("POST")
 def cancel_batch(request, batch):
     return Response({"count": ledger.cancel_batch(batch=batch, rights=request.rights, who=request.who)})
+
+
+# --- Repas ---------------------------------------------------------------------------
+
+
+def meal_row(m, request, full=False) -> dict:
+    guests = list(m.guests.select_related("account"))
+    out = {"id": str(m.pk), "title": m.title, "total": str(m.total), "min_balance": str(m.min_balance), "status": m.status,
+           "count": len(guests), "created_by": m.created_by, "created_at": m.created_at.isoformat(), "closed_by": m.closed_by,
+           "closed_at": m.closed_at.isoformat() if m.closed_at else None, "cancelled": False}
+    paid = {}
+    if m.status == Meal.Status.CLOSED:
+        tickets = list(Ticket.objects.filter(batch=m.pk, kind=Ticket.Kind.MEAL).select_related("cancelled_by"))
+        out["cancelled"] = all(hasattr(t, "cancelled_by") for t in tickets)
+        paid = {t.account_id: -t.amount for t in tickets}
+    if full:
+        # La part de chacun telle qu'elle sera débitée (au centime, dans l'ordre d'inscription).
+        parts = ledger.split(m.total, len(guests)) if guests and not paid else []
+        treasurer = request.rights.has(A.TREASURY, m.entity_id)
+        out["guests"] = [{
+            "id": g.account_id, "name": g.account.name, "fams": g.account.fams, "proms": g.account.proms,
+            "balance": str(g.account.balance), "debitable": g.account.debitable, "added_by": g.added_by_name,
+            "share": str(paid.get(g.account_id, parts[i] if parts else 0)),
+            "can_remove": m.status == Meal.Status.OPEN and (treasurer or (
+                g.added_by_id == request.user.pk and request.rights.has(A.DEBIT, m.entity_id))),
+        } for i, g in enumerate(guests)]
+    return out
+
+
+@caisse_view("GET", "POST")
+def meals(request):
+    if request.method == "POST":
+        entity = get_entity(request, request.data.get("entity"))
+        m = ledger.meal_open(key=ledger.parse_key(request.data.get("key")), entity=entity, data=request.data,
+                             rights=request.rights, who=request.who)
+        audit(request, "repas ouvert", f"{m.title}, {m.total} €, {entity.name}")
+        return Response(meal_row(m, request, full=True), status=201)
+    entity = get_entity(request, request.query_params.get("entity"))
+    qs = Meal.objects.filter(entity=entity)
+    return Response([meal_row(m, request) for m in [*qs.filter(status=Meal.Status.OPEN), *qs.exclude(status=Meal.Status.OPEN)[:20]]])
+
+
+@caisse_view("GET", "PATCH", "DELETE")
+def meal(request, pk):
+    if request.method == "GET":
+        m = Meal.objects.filter(pk=pk).first()
+        if not m or not request.rights.sees(m.entity_id):
+            return Response({"detail": "Repas introuvable."}, status=404)
+    elif request.method == "PATCH":
+        m = ledger.meal_edit(pk=pk, data=request.data, rights=request.rights)
+        audit(request, "repas modifié", f"{m.title} : {m.total} €, solde minimum {m.min_balance} €")
+    else:
+        m = ledger.meal_drop(pk=pk, rights=request.rights, who=request.who)
+        audit(request, "repas abandonné", m.title)
+    return Response(meal_row(m, request, full=True))
+
+
+@caisse_view("POST")
+def meal_guests(request, pk):
+    m = ledger.meal_add(pk=pk, account_ids=request.data.get("accounts"), rights=request.rights, who=request.who)
+    return Response(meal_row(m, request, full=True), status=201)
+
+
+@caisse_view("DELETE")
+def meal_guest(request, pk, account):
+    m = ledger.meal_remove(pk=pk, account_id=account, rights=request.rights, who=request.who)
+    return Response(meal_row(m, request, full=True))
+
+
+@caisse_view("POST")
+def meal_close(request, pk):
+    m = ledger.meal_close(pk=pk, guests=request.data.get("guests"), total=request.data.get("total"), rights=request.rights,
+                          who=request.who)
+    audit(request, "repas clôturé", f"{m.title} : {m.total} €, {m.guests.count()} PG")
+    return Response(meal_row(m, request, full=True))
 
 
 @caisse_view("GET")
@@ -565,13 +660,13 @@ def products(request):
     if request.method == "POST":
         p = Product()
         _save_product(request, p)
-        return Response(product_row(p), status=201)
+        return Response(product_row(p, request.rights), status=201)
     entity = get_entity(request, request.query_params.get("entity"))
     qs = Product.objects.select_related("category").filter(category__entity=entity)
     if request.query_params.get("all") != "1":
         qs = qs.filter(active=True)
     quotes = market.current_prices(entity)
-    rows = [product_row(p) for p in qs]
+    rows = [product_row(p, request.rights) for p in qs]
     for r in rows:
         r["quote"] = str(quotes[r["id"]]) if r["id"] in quotes else None  # cours de la Bourse
     return Response({
@@ -589,7 +684,7 @@ def product(request, pk):
         if not p or not request.rights.sees(p.category.entity_id):
             return Response({"detail": "Produit introuvable."}, status=404)
         _save_product(request, p)
-    return Response(product_row(p))
+    return Response(product_row(p, request.rights))
 
 
 def _save_product(request, p):
@@ -608,10 +703,16 @@ def _save_product(request, p):
             raise Refused("Donne un nom (120 caractères au plus).")
     if "code" in d:
         p.code = str(d["code"] or "").strip().upper()
-        if p.code and not re.fullmatch(r"[A-Z][A-Z0-9]{0,11}", p.code):
-            raise Refused("Code : une lettre puis des lettres ou chiffres (B16), sinon il se confond avec un montant.")
+        if p.code and not importer.CODE.fullmatch(p.code):
+            raise Refused("Code : 12 caractères au plus, sans espace, avec au moins une lettre (B16), sinon il se confond avec un montant.")
         if p.code and Product.objects.filter(category__entity=p.category.entity_id, code=p.code, active=True).exclude(pk=p.pk).exists():
             raise Refused(f"Le code {p.code} est déjà pris.")
+    if "cost" in d:
+        need(request.rights.has(A.TREASURY, p.category.entity_id), "Le prix de revient est réservé aux trésoriers.")
+    if "level" in d:
+        level, mine = ledger._whole(d["level"], 0, MAX_LEVEL, "Degré entre 0 et 5."), request.rights.level(p.category.entity_id)
+        need(max(level, p.level) <= mine or level == p.level, f"Ton degré est {mine} : tu ne peux pas régler un article au-dessus.")
+        p.level = level
     for f in ("price", "cost"):
         if f in d:
             setattr(p, f, None if d[f] in (None, "") else ledger.money(d[f]))
@@ -619,16 +720,15 @@ def _save_product(request, p):
         p.stock = None if d["stock"] in (None, "") else ledger._whole(d["stock"], 0, 100000, "Stock invalide.")
     if "low_stock" in d:
         p.low_stock = ledger._whole(d["low_stock"], 0, 100000, "Stock critique invalide.")
-    for f in ("restricted", "active"):
-        if f in d:
-            if not isinstance(d[f], bool):
-                raise Refused("Valeur invalide.")
-            setattr(p, f, d[f])
+    if "active" in d:
+        if not isinstance(d["active"], bool):
+            raise Refused("Valeur invalide.")
+        p.active = d["active"]
     created = not p.pk
     p.save()
     audit(request, "produit ajouté" if created else "produit modifié",
           f"{p.name} (n° {p.pk}) : " + ", ".join(f"{k}={d[k]}" for k in d if k in
-                                               ("name", "code", "price", "cost", "stock", "restricted", "active")))
+                                               ("name", "code", "price", "cost", "stock", "level", "active")))
 
 
 @caisse_view("POST")
@@ -683,11 +783,11 @@ def supplies(request):
                           margin=d.get("margin"), expense=d.get("expense"), rights=request.rights, who=request.who)
         return Response({"id": s.pk, "total": str(s.total)}, status=201)
     entity = get_entity(request, request.query_params.get("entity"))
-    need(request.rights.has(A.PRODUCTS, entity.pk))
+    need(request.rights.has(A.PRODUCTS, entity.pk) or request.rights.has(A.TREASURY, entity.pk))
+    costs = request.rights.has(A.TREASURY, entity.pk)
     return Response([
-        {"id": s.pk, "date": s.created_at.isoformat(), "supplier": s.supplier, "total": str(s.total),
-         "operator": s.operator_name,
-         "lines": [{"label": x.label, "quantity": x.quantity, "total": str(x.total)} for x in s.lines.all()]}
+        {"id": s.pk, "date": s.created_at.isoformat(), "supplier": s.supplier, "total": str(s.total) if costs else None,
+         "operator": s.operator_name, "lines": [{"label": x.label, "quantity": x.quantity} for x in s.lines.all()]}
         for s in Supply.objects.filter(entity=entity).prefetch_related("lines")[:30]
     ])
 
@@ -699,7 +799,7 @@ def right_row(r) -> dict:
     return {"id": r.pk, "username": r.user.get_username(), "name": display_name(r.user),
             "full_name": f"{r.user.first_name} {r.user.last_name}".strip(), "entity": r.entity_id,
             "entity_name": r.entity.name if r.entity else "Partout", "perms": [p for p in A.PERMS if p in r.perms],
-            "active": r.active, "remote": r.remote}
+            "level": r.level, "active": r.active, "remote": r.remote}
 
 
 @caisse_view("PATCH")
@@ -758,13 +858,39 @@ def _save_right(request, r, status):
         if A.ADMIN in perms and r.entity_id:
             raise Refused("L'administration se donne pour tous les points de vente.")
         r.perms = sorted(set(perms))
+    if "level" in d:
+        r.level = ledger._whole(d["level"], 0, MAX_LEVEL, "Degré entre 0 et 5.")
     for f in ("active", "remote"):
         if f in d:
             setattr(r, f, d[f] is True)
     r.save()
-    audit(request, "droits enregistrés", f"{r.user.get_username()}, {r.entity or 'partout'} : {', '.join(r.perms)}"
+    audit(request, "droits enregistrés", f"{r.user.get_username()}, {r.entity or 'partout'} : degré {r.level}, {', '.join(r.perms)}"
           + (" (hors des caisses)" if r.remote else "") + ("" if r.active else " (désactivés)"))
     return Response(right_row(r), status=status)
+
+
+@caisse_view("GET", "PATCH")
+def levels(request):
+    """Degré minimum pour recharger, donner du solde, corriger."""
+    need(request.rights.everywhere(A.ADMIN))
+    config = Config.objects.filter(pk=1).first() or Config(pk=1)
+    if request.method == "PATCH":
+        for p in A.BY_LEVEL:
+            if p in request.data:
+                setattr(config, f"{p}_level", ledger._whole(request.data[p], 0, MAX_LEVEL, "Degré entre 0 et 5."))
+        config.save()
+        audit(request, "degrés réglés", ", ".join(f"{label} : {getattr(config, f'{p}_level')}" for p, label in A.BY_LEVEL.items()))
+    return Response([{"key": p, "label": label, "level": getattr(config, f"{p}_level")} for p, label in A.BY_LEVEL.items()])
+
+
+@caisse_view("GET", "POST")
+def old_products(request):
+    """Reprise des codes et degrés de l'ancien site, sans rien effacer. GET = aperçu."""
+    need(request.rights.everywhere(A.ADMIN))
+    out = importer.refresh_products(apply=request.method == "POST")
+    if request.method == "POST":
+        audit(request, "codes repris de l'ancien site", f"{out['codes']} codes, {out['levels']} degrés")
+    return Response(out)
 
 
 @caisse_view("GET")
@@ -843,7 +969,9 @@ def stats(request):
     per_hour = {r["h"]: r["s"] for r in lines.annotate(h=ExtractHour("ticket__created_at")).order_by().values("h").annotate(s=Sum("total"))}
     totals = lines.aggregate(s=Sum("total"), n=Count("ticket", distinct=True), q=Sum("quantity"))
     # Marge : seulement sur les lignes dont on connaît le prix de revient.
-    known = lines.filter(unit_cost__isnull=False).aggregate(s=Sum("total"), c=Sum(F("unit_cost") * F("quantity")))
+    treasurer = request.rights.has(A.TREASURY, entity.pk) if entity else request.rights.everywhere(A.TREASURY)
+    known = (lines.filter(unit_cost__isnull=False) if treasurer else lines.none()).aggregate(
+        s=Sum("total"), c=Sum(F("unit_cost") * F("quantity")))
     open_accounts = Account.objects.filter(archived=False)
     who = ("ticket__account", "ticket__account__bucque", "ticket__account__first_name", "ticket__account__last_name",
            "ticket__account__proms")
@@ -875,64 +1003,80 @@ def stats(request):
     })
 
 
+def money_rows(entities, tickets, supplies, by_month=False) -> list[dict]:
+    """Recettes et dépenses par lieu (et par mois). `tickets` et `supplies` sont déjà bornés dans le
+    temps. « À envoyer » : ventes moins ce qui a été rechargé ou corrigé sur place, comme la colonne
+    « Dû au Cercle » de l'ancien site, au signe près."""
+    zero = Decimal("0.00")
+    month = TruncMonth("created_at") if by_month else Value(None, output_field=DateTimeField())
+    live = tickets.filter(cancelled_by__isnull=True, entity__in=entities).annotate(m=month).order_by()
+    sums: dict = {}
+    for m, e, kind, n in live.values_list("m", "entity", "kind").annotate(s=Sum("amount")):
+        sums[m, e, kind] = n
+    methods: dict = {}
+    for m, e, method, n in live.filter(kind=Ticket.Kind.TOPUP).values_list("m", "entity", "method").annotate(s=Sum("amount")):
+        methods.setdefault((m, e), []).append({"label": Ticket.Method(method).label, "amount": str(n)})
+    bought = {(m, e): n for m, e, n in supplies.filter(entity__in=entities).annotate(m=month).order_by()
+              .values_list("m", "entity").annotate(s=Sum("total"))}
+    months = sorted({k[0] for k in [*sums, *bought]}, reverse=True) if by_month else [None]
+    rows = []
+    for m in months:
+        for e in entities:
+            get = lambda kind: sums.get((m, e.pk, kind)) or zero  # noqa: B023, E731
+            meals, sales, topups, fixes = -get("meal"), -get("sale"), get("topup"), get("adjust")
+            spent = bought.get((m, e.pk)) or zero
+            rows.append({
+                "month": timezone.localtime(m).strftime("%Y-%m") if m else None, "id": e.pk, "name": e.name,
+                "sales": str(sales + meals), "meals": str(meals), "topups": str(topups), "adjustments": str(fixes),
+                "methods": methods.get((m, e.pk), []), "supplies": str(spent), "profit": str(sales + meals - spent),
+                "owed": str(sales + meals - topups - fixes),
+            })
+    return rows
+
+
 @caisse_view("GET")
 def accounting(request):
     """Recettes et dépenses, lieu par lieu : ce qui est entré, ce qui a été vendu, ce qui a été acheté."""
-    entity = _stats_entity(request)
+    entity = _treasury_entity(request)
     first, last = _period(request, 7)
-    live = _between(Ticket.objects.filter(cancelled_by__isnull=True), "created_at", first, last)
-    zero, rows = Decimal("0.00"), []
-    for e in [entity] if entity else Entity.objects.filter(active=True):
-        kinds = dict(live.filter(entity=e).order_by().values_list("kind").annotate(s=Sum("amount")))
-        methods = live.filter(entity=e, kind=Ticket.Kind.TOPUP).order_by().values("method").annotate(s=Sum("amount"))
-        sales = -(kinds.get(Ticket.Kind.SALE) or zero) - (kinds.get(Ticket.Kind.MEAL) or zero)
-        topups, fixes = kinds.get(Ticket.Kind.TOPUP) or zero, kinds.get(Ticket.Kind.ADJUST) or zero
-        bought = _between(Supply.objects.filter(entity=e), "created_at", first, last).aggregate(s=Sum("total"))["s"] or zero
-        rows.append({
-            "id": e.pk, "name": e.name, "sales": str(sales), "topups": str(topups), "adjustments": str(fixes),
-            "methods": [{"label": Ticket.Method(m["method"]).label, "amount": str(m["s"])} for m in methods],
-            "supplies": str(bought), "profit": str(sales - bought),
-            # Vendu mais payé avec des soldes rechargés ailleurs : ce que le Cercle doit à ce lieu.
-            "owed": str(sales - topups - fixes),
-        })
+    rows = money_rows([entity] if entity else list(Entity.objects.filter(active=True)),
+                      _between(Ticket.objects.all(), "created_at", first, last),
+                      _between(Supply.objects.all(), "created_at", first, last))
     return Response({"from": first.isoformat(), "to": last.isoformat(), "entities": rows})
 
 
-class _Echo:
-    def write(self, value):
-        return value
+def _treasury_entity(request):
+    """Point de vente demandé (vide = tous), avec le droit « Trésorerie »."""
+    if request.query_params.get("entity"):
+        entity = get_entity(request, request.query_params["entity"])
+        need(request.rights.has(A.TREASURY, entity.pk), "Réservé aux trésoriers.")
+        return entity
+    need(request.rights.everywhere(A.TREASURY), "Réservé aux trésoriers.")
+    return None
 
 
-def _cell(v):
-    """Un texte qui commence par = + - @ serait lu comme une formule par Excel."""
-    if v is None:
-        return ""
-    if isinstance(v, str) and v[:1] in "=+-@\t\r" and v:
-        return "'" + v
-    return str(v)
+def monthly_rows(request) -> list[dict]:
+    """Fiche du mois : `from` et `to` en AAAA-MM (12 derniers mois par défaut, 36 au plus)."""
+    entity = _treasury_entity(request)
+    today = timezone.localdate()
+    last = _month(request.query_params.get("to"), today.replace(day=1))
+    year_before = (last - timedelta(days=330)).replace(day=1)  # le 1er, 11 mois plus tôt
+    first = _month(request.query_params.get("from"), year_before)
+    if not 0 <= (last.year - first.year) * 12 + last.month - first.month < 36:
+        raise Refused("Choisis une période de 36 mois au plus.")
+    end = (last.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+    entities = [entity] if entity else list(Entity.objects.filter(active=True))
+    return money_rows(entities, _between(Ticket.objects.all(), "created_at", first, end),
+                      _between(Supply.objects.all(), "created_at", first, end), by_month=True)
 
 
-def _fr(v):
-    """Montant avec une virgule, comme Excel en français l'attend (jamais une formule)."""
-    return _Num(str(v).replace(".", ",")) if v is not None else ""
+@caisse_view("GET")
+def monthly(request):
+    return Response({"rows": monthly_rows(request)})
 
 
-class _Num(str):
-    pass
-
-
-def csv_response(name, header, rows):
-    writer = csv.writer(_Echo(), delimiter=";")
-
-    def stream():
-        yield "\ufeff" + writer.writerow(header)
-        for r in rows:
-            yield writer.writerow([str(c) if isinstance(c, _Num) else _cell(c) for c in r])
-
-    res = StreamingHttpResponse(stream(), content_type="text/csv; charset=utf-8")
-    res["Content-Disposition"] = f'attachment; filename="{name}-{timezone.localdate().isoformat()}.csv"'
-    res["Cache-Control"] = "no-store"
-    return res
+def _month(value, default):
+    return _day(f"{value}-01", default) if value else default
 
 
 def _day(value, default):
@@ -940,43 +1084,3 @@ def _day(value, default):
         return datetime.strptime(value or "", "%Y-%m-%d").date()
     except ValueError:
         return default
-
-
-@caisse_view("GET")
-def export(request, what):
-    entity = get_entity(request, request.query_params["entity"]) if request.query_params.get("entity") else None
-    need(request.rights.has(A.STATS, entity.pk) if entity else request.rights.everywhere(A.STATS))
-    if what == "historique":
-        today = timezone.localdate()
-        start = _day(request.query_params.get("from"), today - timedelta(days=30))
-        end = _day(request.query_params.get("to"), today)
-        qs = visible_tickets(request).filter(
-            created_at__gte=timezone.make_aware(datetime.combine(start, time.min)),
-            created_at__lt=timezone.make_aware(datetime.combine(end + timedelta(days=1), time.min)))
-        if entity:
-            qs = qs.filter(entity=entity)
-        audit(request, "export historique", f"{start} au {end}, {entity or 'partout'}")
-        return csv_response("historique", ["N°", "Date", "Point de vente", "PG", "Opération", "Détail", "Motif", "Montant",
-                                           "Solde après", "Par", "Annulée"], (
-            [t.seq, timezone.localtime(t.created_at).strftime("%d/%m/%Y %H:%M:%S"), t.entity.name if t.entity else "",
-             t.account.name, t.get_kind_display(), ticket_label(t), t.reason, _fr(t.amount), _fr(t.balance_after),
-             t.operator_name, "oui" if hasattr(t, "cancelled_by") else ""]
-            for t in qs.iterator(chunk_size=500)))
-    if what == "pg":
-        need(request.rights.everywhere(A.STATS))
-        audit(request, "export PG")
-        return csv_response("pg", ["Bucque", "Fam's", "Prom's", "Prénom", "Nom", "Solde", "En négat's depuis", "Débucquable"], (
-            [a.bucque, a.fams, a.proms, a.first_name, a.last_name, _fr(a.balance),
-             timezone.localtime(a.negative_since).strftime("%d/%m/%Y") if a.negative_since else "",
-             "oui" if a.debitable else "non"]
-            for a in Account.objects.filter(archived=False).iterator()))
-    if what == "produits":
-        audit(request, "export produits", str(entity or "partout"))
-        qs = Product.objects.select_related("category__entity").filter(active=True)
-        if entity:
-            qs = qs.filter(category__entity=entity)
-        return csv_response("produits", ["Point de vente", "Catégorie", "Code", "Produit", "Prix", "Prix de revient", "Stock",
-                                         "Stock critique"], (
-            [p.category.entity.name, p.category.name, p.code, p.name, _fr(p.price), _fr(p.cost), p.stock, p.low_stock]
-            for p in qs.order_by("category__entity", "category__name", "name").iterator()))
-    return Response({"detail": "Export inconnu."}, status=404)

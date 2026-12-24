@@ -16,10 +16,13 @@ from django.utils import timezone
 from kfet import cvis, db
 
 from .ledger import CENT, Refused, _lock
-from .models import (Account, Category, Delivery, Entity, ImportState, Line, Market, Product, Supply, SupplyLine,
-                     Ticket)
+from .models import (MAX_LEVEL, Account, Category, Delivery, Entity, ImportState, Line, Market, Meal, Product, Supply,
+                     SupplyLine, Ticket)
 
-CODE = re.compile(r"[A-Z][A-Z0-9]{0,11}")
+# Au moins une lettre : un code « 16 » se confondrait avec un montant à recharger.
+CODE = re.compile(r"(?=.*[^\W\d_])[^\s;]{1,12}")
+
+NOT_PRODUCTS = ("remise_argent", "ChronoPlax")  # catégories de recharges et de chronos
 
 
 def _txt(value, size) -> str:
@@ -29,6 +32,10 @@ def _txt(value, size) -> str:
 def _color(value) -> str:
     value = str(value or "").strip()
     return value if re.fullmatch(r"#[0-9a-fA-F]{6}", value) else ""
+
+
+def _level(row) -> int:
+    return min(max(int(row.get("admin_level") or 0), 0), MAX_LEVEL)
 
 
 def _dec(value) -> Decimal:
@@ -73,6 +80,58 @@ def read() -> dict:
         raise Refused("L'ancienne Kfet est injoignable pour l'instant.") from None
 
 
+def refresh_products(apply=False) -> dict:
+    """Reprend de l'ancien site ce qui manque aux produits d'ici : codes, degrés, prix libres,
+    catégories qui se préparent en biffute, et retire les fausses entrées de recharge. Ne touche ni aux soldes, ni aux opérations, ni à ce
+    qui a déjà été réglé ici. `readable` dit ce que `kinapp_ro` a le droit de lire."""
+    data = read()
+    seen = set(data["products"][0]) if data["products"] else set()
+    out = {"readable": {"codes": "ref" in seen, "levels": "admin_level" in seen, "free": "prix_fixe" in seen,
+                        "kitchen": bool(data["categories"]) and "infos" in data["categories"][0]},
+           "codes": 0, "levels": 0, "free": 0, "kitchen": 0, "hidden": 0, "refused": []}
+    topups = {r["id"] for r in data["categories"] if r.get("infos") in NOT_PRODUCTS}
+    with transaction.atomic():
+        _lock()
+        ours = {p.legacy_id: p for p in Product.objects.select_related("category").filter(legacy_id__isnull=False)}
+        taken = {(e, c) for e, c in Product.objects.filter(active=True).exclude(code="").values_list("category__entity", "code")}
+        for r in data["products"]:
+            p, code, changed = ours.get(r["id"]), _txt(r.get("ref"), 60).upper(), []
+            if not p:
+                continue
+            if r["categorie_id"] in topups:  # « Liquide », « Chèque »… copiés avant de savoir que c'étaient des recharges
+                out["hidden"] += p.active
+                if p.active and apply:
+                    p.active = False
+                    p.save(update_fields=["active"])
+                continue
+            slot = (p.category.entity_id, code)
+            if code and not p.code:
+                if CODE.fullmatch(code) and slot not in taken:
+                    p.code = code
+                    taken.add(slot)
+                    changed.append("code")
+                    out["codes"] += 1
+                elif p.active:
+                    why = "déjà pris" if CODE.fullmatch(code) else "que des chiffres, ou trop long"
+                    out["refused"].append({"product": p.name, "code": code, "why": why})
+            if _level(r) and not p.level:
+                p.level = _level(r)
+                changed.append("level")
+                out["levels"] += 1
+            if p.price is not None and not r.get("prix_fixe", 1) and p.price == _dec(r["prix"]):
+                p.price = None
+                changed.append("price")
+                out["free"] += 1
+            if changed and apply:
+                p.save(update_fields=changed)
+        wanted = [r["id"] for r in data["categories"] if r.get("infos") == "se_prepare_en_biffute"]
+        kitchen = Category.objects.filter(legacy_id__in=wanted, kitchen=False)
+        out["kitchen"] = kitchen.count()
+        if apply:
+            kitchen.update(kitchen=True)
+    return out
+
+
 def run(who, reset=False) -> dict:
     data = read()
     with transaction.atomic():
@@ -91,6 +150,7 @@ def run(who, reset=False) -> dict:
 
 def _wipe():
     Market.objects.all().delete()
+    Meal.objects.all().delete()
     Delivery.objects.all().delete()
     SupplyLine.objects.all().delete()
     Supply.objects.all().delete()
@@ -110,7 +170,7 @@ def _load(data, counter, who) -> dict:
     categories = {}
     for r in data["categories"]:
         entity, infos = entities.get(r["entity_id"]), r.get("infos") or ""
-        if infos == "remise_argent" or infos == "ChronoPlax":
+        if infos in NOT_PRODUCTS:
             continue  # rechargements et chronos : ce ne sont pas des produits ici
         if entity:
             # Deux catégories du même nom au même endroit n'en font plus qu'une.
@@ -133,7 +193,7 @@ def _load(data, counter, who) -> dict:
             category=category, name=_txt(r["name"], 120) or f"Produit {r['id']}", legacy_id=r["id"],
             # Prix libre dans l'ancien site : le prix se tape à la vente.
             price=price if price and r.get("prix_fixe", 1) else None, code=code,
-            restricted=int(r.get("admin_level") or 0) >= 1,
+            level=_level(r),
             stock=int(stock) if stock is not None and stock >= 0 else None,
         ))
     Product.objects.bulk_create(products)

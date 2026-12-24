@@ -16,11 +16,12 @@ from accounts.roles import display_name
 
 from . import access as A
 from . import market
-from .models import Account, Counter, Delivery, Line, Product, Supply, SupplyLine, Ticket
+from .models import Account, Counter, Delivery, Line, Meal, MealGuest, Product, Supply, SupplyLine, Ticket
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
 MAX_QUANTITY = 999
+BIG = 20000  # plafond d'un repas ou d'un appro (€), au-dessus de celui d'une opération de caisse
 NS = uuid.UUID("77464677-4646-4677-8677-467746774677")
 
 
@@ -32,16 +33,17 @@ class Refused(Exception):
         self.code = code
 
 
-def money(value, allow_negative=False) -> Decimal:
+def money(value, allow_negative=False, limit=None) -> Decimal:
     """Montant saisi (« 5 », « 5,20 ») -> Decimal au centime, dans les limites."""
+    limit = limit or settings.CAISSE["MAX_AMOUNT"]
     if isinstance(value, bool) or isinstance(value, float):
         value = str(value)
     try:
         d = Decimal(str(value).strip().replace(",", "."))
     except InvalidOperation:
         raise Refused("Montant invalide.", "amount") from None
-    if not d.is_finite() or abs(d) > settings.CAISSE["MAX_AMOUNT"]:
-        raise Refused(f"Montant invalide ({settings.CAISSE['MAX_AMOUNT']} € au plus).", "amount")
+    if not d.is_finite() or abs(d) > limit:
+        raise Refused(f"Montant invalide ({limit} € au plus).", "amount")
     if d != d.quantize(CENT):
         raise Refused("Montant au centime près.", "amount")
     if not allow_negative and d < 0:
@@ -119,9 +121,14 @@ def _too_low(account, total, rights, entity) -> bool:
 
 def _entity_ok(rights, perm, entity):
     if not rights.has(perm, entity.pk):
-        raise Refused(f"Tu n'as pas le droit « {A.PERMS[perm]} » ici.", "forbidden")
+        raise Refused(f"Tu n'as pas le droit « {A.LABELS[perm]} » ici.", "forbidden")
     if not rights.at_register(entity):
         raise Refused(f"Ce poste n'est pas une caisse déclarée pour {entity.name}.", "forbidden")
+
+
+def _level_ok(rights, product, entity):
+    if rights.level(entity.pk) < product.level:
+        raise Refused(f"{product.name} : il faut le degré {product.level} pour le vendre.", "forbidden")
 
 
 @transaction.atomic
@@ -150,8 +157,7 @@ def sale(*, key, account_id, entity, items, rights, who, consumer_id=None, deliv
         p = products.get(int(i["product"]))
         if not p:
             raise Refused("Un produit du panier n'est plus à la carte.", "product")
-        if p.restricted:
-            _entity_ok(rights, A.RESTRICTED, entity)
+        _level_ok(rights, p, entity)
         qty = _whole(i.get("quantity", 1), 1, MAX_QUANTITY, f"Quantité invalide pour {p.name}.")
         price = quotes.get(p.pk, p.price)
         if price is not None and i.get("price") not in (None, "") and money(i["price"]) != price:
@@ -206,8 +212,7 @@ def group_sale(*, key, account_ids, entity, product_id, price, rights, who) -> l
          .filter(pk=product_id, active=True, category__entity=entity).first())
     if not p:
         raise Refused("Choisis un produit.", "product")
-    if p.restricted:
-        _entity_ok(rights, A.RESTRICTED, entity)
+    _level_ok(rights, p, entity)
     unit = market.current_prices(entity).get(p.pk, p.price)
     if unit is None:
         unit = money(price)
@@ -254,7 +259,7 @@ def topup(*, key, account_id, entity, amount, method, rights, who, reason="") ->
 @transaction.atomic
 def adjust(*, key, account_id, entity, amount, reason, rights, who) -> Ticket:
     """Correction de solde, dans un sens ou dans l'autre. Motif obligatoire."""
-    _entity_ok(rights, A.TOPUP, entity)
+    _entity_ok(rights, A.ADJUST, entity)
     counter = _lock()
     account = _account(account_id)
     done = _already(key, Ticket.Kind.ADJUST, account.pk)
@@ -271,7 +276,7 @@ def adjust(*, key, account_id, entity, amount, reason, rights, who) -> Ticket:
 @transaction.atomic
 def transfer(*, key, account_id, to_id, entity, amount, rights, who, reason="") -> Ticket:
     """Don de solde d'un PG à un autre : deux tickets, ou aucun. Jamais en négat's."""
-    _entity_ok(rights, A.TOPUP, entity)
+    _entity_ok(rights, A.GIFT, entity)
     counter = _lock()
     giver = _account(account_id)
     done = _already(key, Ticket.Kind.TRANSFER, giver.pk)
@@ -326,7 +331,7 @@ def _batch_done(key, kind) -> list[Ticket]:
 @transaction.atomic
 def group(*, key, account_ids, entity, amount, reason, rights, who) -> list[Ticket]:
     """Même montant pour tout un groupe : positif = crédit ou remboursement, négatif = débit."""
-    _entity_ok(rights, A.TOPUP, entity)
+    _entity_ok(rights, A.ADJUST, entity)
     counter = _lock()
     done = _batch_done(key, Ticket.Kind.ADJUST)
     if done:
@@ -347,27 +352,132 @@ def split(total: Decimal, n: int) -> list[Decimal]:
     """Parts égales au centime : les premiers paient le centime qui reste (10 € à 3 = 3,34 + 3,33 + 3,33)."""
     cents = int(total * 100)
     base, extra = divmod(cents, n)
-    return [Decimal(base + (1 if i < extra else 0)) / 100 for i in range(n)]
+    return [(Decimal(base + (1 if i < extra else 0)) / 100).quantize(CENT) for i in range(n)]
+
+
+def treasurer_ok(rights, entity):
+    """Un repas se gère à table : ces actions ne demandent pas d'être sur un PC de caisse."""
+    if not rights.has(A.TREASURY, entity.pk):
+        raise Refused("Réservé aux trésoriers.", "forbidden")
+
+
+def _meal(pk, rights, *, still_open=True) -> Meal:
+    m = Meal.objects.select_for_update(of=("self",)).select_related("entity").filter(pk=pk).first()
+    if not m or not rights.sees(m.entity_id):
+        raise Refused("Repas introuvable.", "missing")
+    if still_open and m.status != Meal.Status.OPEN:
+        raise Refused("Ce repas est déjà terminé.", "closed")
+    return m
+
+
+def _meal_fields(meal, data):
+    if "title" in data or meal._state.adding:
+        meal.title = str(data.get("title") or "").strip()[:120]
+        if not meal.title:
+            raise Refused("Donne un nom au repas.")
+    if "total" in data or meal._state.adding:
+        meal.total = money(data.get("total"), limit=BIG)
+        if meal.total == 0:
+            raise Refused("Donne le montant à répartir.", "amount")
+    if "min_balance" in data:
+        meal.min_balance = money(data["min_balance"] or 0)
+
+
+def meal_open(*, key, entity, data, rights, who) -> Meal:
+    treasurer_ok(rights, entity)
+    done = Meal.objects.filter(pk=key).first()
+    if done:
+        return done
+    meal = Meal(id=key, entity=entity, created_by=who["name"])
+    _meal_fields(meal, data)
+    meal.save()
+    return meal
 
 
 @transaction.atomic
-def meal(*, key, account_ids, entity, total, title, rights, who) -> list[Ticket]:
-    """Repas partagé : le coût total est réparti entre les participants."""
-    _entity_ok(rights, A.TOPUP, entity)
-    counter = _lock()
-    done = _batch_done(key, Ticket.Kind.MEAL)
-    if done:
-        return done
+def meal_edit(*, pk, data, rights) -> Meal:
+    meal = _meal(pk, rights)
+    treasurer_ok(rights, meal.entity)
+    _meal_fields(meal, data)
+    meal.save()
+    return meal
+
+
+@transaction.atomic
+def meal_drop(*, pk, rights, who) -> Meal:
+    """Repas abandonné : personne n'est débité."""
+    meal = _meal(pk, rights)
+    treasurer_ok(rights, meal.entity)
+    meal.status, meal.closed_by, meal.closed_at = Meal.Status.DROPPED, who["name"], timezone.now()
+    meal.save()
+    return meal
+
+
+@transaction.atomic
+def meal_add(*, pk, account_ids, rights, who) -> Meal:
+    """Inscrit des PG. Il faut le solde minimum du repas, sauf si c'est un trésorier qui inscrit."""
+    meal = _meal(pk, rights)
+    treasurer = rights.has(A.TREASURY, meal.entity_id)
+    if not treasurer and not rights.has(A.DEBIT, meal.entity_id):
+        raise Refused("Tu n'as pas le droit d'inscrire des PG ici.", "forbidden")
     accounts = _group(account_ids)
-    total = money(total)
-    if total * 100 < len(accounts):
-        raise Refused("Coût total trop petit pour ce nombre de participants.", "amount")
-    if not title.strip():
-        raise Refused("Donne un nom au repas.")
-    shares = list(zip(accounts, split(total, len(accounts))))
-    _check_debits(shares, rights, entity)
-    return [_write(counter, a, Ticket.Kind.MEAL, -part, who, id=uuid.uuid5(NS, f"{key}:{a.pk}"), entity=entity,
-                   batch=key, reason=title.strip()[:200]) for a, part in shares]
+    blocked = [a.name for a in accounts if not a.debitable]
+    if blocked:
+        raise Refused("Pas débucquable : " + ", ".join(blocked[:10]) + ".", "blocked")
+    short = [a.name for a in accounts if a.balance < meal.min_balance]
+    if short and not treasurer:
+        raise Refused(f"Il faut au moins {meal.min_balance} € sur son compte : ".replace(".", ",") + ", ".join(short[:10])
+                      + ". Seul un trésorier peut passer outre.", "negative")
+    known = set(meal.guests.values_list("account_id", flat=True))
+    MealGuest.objects.bulk_create(MealGuest(meal=meal, account=a, added_by=who["user"], added_by_name=who["name"])
+                                  for a in accounts if a.pk not in known)
+    return meal
+
+
+@transaction.atomic
+def meal_remove(*, pk, account_id, rights, who) -> Meal:
+    """Un trésorier retire n'importe qui ; un autre, seulement quelqu'un qu'il a inscrit."""
+    meal = _meal(pk, rights)
+    guest = meal.guests.filter(account=account_id).first()
+    if not guest:
+        return meal
+    mine = guest.added_by_id == who["user"].pk and rights.has(A.DEBIT, meal.entity_id)
+    if not mine and not rights.has(A.TREASURY, meal.entity_id):
+        raise Refused("Seul un trésorier retire quelqu'un inscrit par un autre.", "forbidden")
+    guest.delete()
+    return meal
+
+
+@transaction.atomic
+def meal_close(*, pk, guests, total, rights, who) -> Meal:
+    """Clôture : le total est réparti et débité à tous les inscrits, même à ceux qui passent en
+    négat's (le trésorier l'a vu avant de valider). `guests` et `total` : ce qu'il avait à l'écran."""
+    counter = _lock()
+    meal = _meal(pk, rights, still_open=False)
+    treasurer_ok(rights, meal.entity)
+    if meal.status == Meal.Status.CLOSED:
+        return meal  # demande renvoyée : déjà débité
+    if meal.status != Meal.Status.OPEN:
+        raise Refused("Ce repas est déjà terminé.", "closed")
+    ids = list(meal.guests.values_list("account_id", flat=True))
+    if not ids:
+        raise Refused("Personne n'est inscrit à ce repas.")
+    if not isinstance(guests, list) or set(ids) != {str(g).isdigit() and int(g) for g in guests}:
+        raise Refused("La liste a changé pendant que tu validais : relis-la.", "changed")
+    if money(total, limit=BIG) != meal.total:
+        raise Refused("Le montant a changé pendant que tu validais : relis-le.", "changed")
+    if meal.total * 100 < len(ids):
+        raise Refused("Montant trop petit pour ce nombre de participants.", "amount")
+    accounts = _group(ids)
+    blocked = [a.name for a in accounts if not a.debitable]
+    if blocked:
+        raise Refused("Pas débucquable, à retirer ou à débloquer : " + ", ".join(blocked[:10]) + ".", "blocked")
+    for a, part in zip(accounts, split(meal.total, len(accounts))):
+        _write(counter, a, Ticket.Kind.MEAL, -part, who, id=uuid.uuid5(NS, f"{meal.pk}:{a.pk}"), entity=meal.entity,
+               batch=meal.pk, reason=meal.title)
+    meal.status, meal.closed_by, meal.closed_at = Meal.Status.CLOSED, who["name"], timezone.now()
+    meal.save()
+    return meal
 
 
 @transaction.atomic
@@ -377,7 +487,8 @@ def cancel_batch(*, batch, rights, who) -> int:
     tickets = list(Ticket.objects.select_related("entity").filter(batch=batch, cancelled_by__isnull=True))
     if not tickets:
         raise Refused("Lot introuvable ou déjà annulé.", "missing")
-    _entity_ok(rights, A.TOPUP, tickets[0].entity)
+    if not (tickets[0].kind == Ticket.Kind.MEAL and rights.has(A.TREASURY, tickets[0].entity_id)):
+        _entity_ok(rights, A.ADJUST, tickets[0].entity)
     for t in tickets:
         _reverse(counter, t, who)
     return len(tickets)
@@ -401,9 +512,11 @@ def cancel_refusal(ticket, rights, user) -> str:
         return "Cette opération ne s'annule pas."
     if hasattr(ticket, "cancelled_by"):
         return "Déjà annulée."
+    if ticket.kind == Ticket.Kind.MEAL and rights.has(A.TREASURY, ticket.entity_id):
+        return ""
     if not rights.at_register(ticket.entity):
         return "Ce poste n'est pas une caisse déclarée."
-    if rights.has(A.TOPUP, ticket.entity_id):
+    if rights.has(A.ADJUST, ticket.entity_id):
         return ""
     minutes = settings.CAISSE["CANCEL_MINUTES"]
     recent = (timezone.now() - ticket.created_at).total_seconds() < minutes * 60
@@ -435,9 +548,11 @@ def supply(*, entity, supplier, lines, rights, who, vat=0, margin=None, expense=
     _lock()
     vat = _percent(vat, "TVA")
     margin = None if margin in (None, "") else _percent(margin, "Marge")
+    if margin is not None and not rights.has(A.TREASURY, entity.pk):
+        raise Refused("Seul un trésorier recalcule les prix avec une marge.", "forbidden")
     ttc = 1 + vat / 100
     lines = lines or []
-    extra = money(expense) if expense not in (None, "") else ZERO
+    extra = money(expense, limit=BIG) if expense not in (None, "") else ZERO
     if not isinstance(lines, list) or len(lines) > 200 or not all(isinstance(x, dict) for x in lines):
         raise Refused("Liste de produits invalide.")
     if not lines and not extra:
@@ -449,7 +564,7 @@ def supply(*, entity, supplier, lines, rights, who, vat=0, margin=None, expense=
         if not p:
             raise Refused("Produit introuvable.")
         qty = _whole(x.get("quantity"), 1, 100000, f"Quantité invalide pour {p.name}.")
-        cost = (money(x.get("total")) * ttc).quantize(CENT, ROUND_HALF_UP)
+        cost = (money(x.get("total"), limit=BIG) * ttc).quantize(CENT, ROUND_HALF_UP)
         left = max(p.stock or 0, 0)
         if cost:
             unit = cost / qty

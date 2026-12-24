@@ -1030,9 +1030,24 @@ Claude Doc « Cahier des charges du site Kfet ».
 - Commandes : `caisse_import [--apply] [--reset]`, `caisse_verif` (soldes = somme des tickets).
 - Grip'ss O (2026-12-22, Rézal : « pour qu'ils puissent le voir ») : groupe niki `Grip'ssO` =
   `CAISSE_VIEW_GROUPS` (valeur par défaut), entre et consulte tout (droit « stats » partout, exports
-  compris), aucune écriture. L'onglet Administration peut leur donner plus. Comme `team_rezal`, lu en
+  compris). Depuis le 2026-12-24, ils ont aussi la trésorerie. L'onglet Administration peut leur donner plus. Comme `team_rezal`, lu en
   direct dans le LDAP : un changement de groupe dans niki s'applique en 5 min au plus. À l'inverse,
   les rôles Kinapp (admin, ZiO, comm, « Base de données ») ne sont relus qu'à la connexion.
+- Retours des trésoriers (2026-12-24, Rézal), détail dans `docs/caisse.md` :
+  - **Repas** (`Meal`, `MealGuest`, `ledger.meal_*`) : le trésorier ouvre (total, solde minimum), on inscrit
+    pendant le repas, il clôture et ça débite. Sous le minimum, seul un trésorier inscrit.
+  - **Degré 0 à 5** sur l'article et sur la personne (`Product.level`, `Right.level`, remplace `restricted`).
+    Recharger, donner du solde et corriger ne sont plus des cases : ils s'ouvrent à partir d'un degré réglé dans
+    Administration (`Config`, `access.BY_LEVEL`).
+  - **Droit « Trésorerie »** (`CAISSE_TREASURER_GROUPS`, Grip'ssO par défaut, donc plus en lecture seule) :
+    repas, revient et marge (**jamais envoyés aux autres par l'API**, à garder pour tout nouvel écran), onglet
+    Trésorerie (fiche du mois, « à envoyer du compte O », exports, clés d'export).
+  - Exports dans `exports.py`, lisibles par un script avec une clé (`ApiKey`).
+  - Codes : `importer.refresh_products` (`caisse_codes`, bouton dans Administration) les reprend sans refaire la copie.
+    **Il faut d'abord le GRANT sur `produits.ref`.**
+  - Biffute : onglet renommé « À servir », avec son explication.
+  - Vérifié : 361 tests (10 nouveaux), `caisse` aussi sous PostgreSQL, migration avec des données, essai dans un
+    navigateur avec un débucqueur, un trésorier et un admin fictifs.
 Vérifié : 265 tests (31 nouveaux), test de 25 ventes simultanées sous PostgreSQL, `tsc`, build, essai
 dans un navigateur ordi et téléphone avec de faux PG.
 PR #44 (PWA) puis #45 (grip'ss O) déployées le même jour (`c137cbe`, sauvegarde `2026-12-22_1256`) ;
@@ -1044,7 +1059,7 @@ migration appliquée, première copie faite (19 lieux, 107 catégories, 368 prod
 Déploiement possible sans Touille : console Proxmox d'archi, puis SSH vers la VM depuis le
 conteneur `ssh-rebond-temp` (Rézal tape le mot de passe).
 Reste à faire : GRANT facultatifs (sans eux : aucun code court, aucune catégorie biffute, pas de prix
-libres, PG bloqués ni chronos), puis refaire la copie ; déclarer les PC de caisse. Pour la bascule : HelloAsso et l'onglet Kfet à brancher sur la nouvelle base.
+libres, PG bloqués ni chronos), puis `caisse_codes --apply` ; faire confirmer la règle « à envoyer du compte O » ; déclarer les PC de caisse. Pour la bascule : HelloAsso et l'onglet Kfet à brancher sur la nouvelle base.
 
 ## Page Administration des rôles, façon Discord (2026-12-23, branche `claude/project-thread-dhxc2e`)
 
