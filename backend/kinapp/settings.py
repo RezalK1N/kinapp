@@ -434,6 +434,9 @@ KINAPP_INFOS = {
     "IMAGE_MAX_MB": env.int("KINAPP_INFO_IMAGE_MAX_MB", default=8),
     "IMAGE_PX": env.int("KINAPP_INFO_IMAGE_PX", default=2048),
     "IMAGE_QUALITY": env.int("KINAPP_INFO_IMAGE_QUALITY", default=80),
+    # PDF joints à une info (content/documents.py).
+    "DOCS_MAX": env.int("KINAPP_INFO_DOCS_MAX", default=5),
+    "DOC_MAX_MB": env.int("KINAPP_INFO_DOC_MAX_MB", default=10),
 }
 # Journal de l'administration des rôles : durée de conservation (purge_profils).
 KINAPP_LOG_DAYS = env.int("KINAPP_LOG_DAYS", default=365)

@@ -128,7 +128,7 @@ class DeliveryTests(TestCase):
         self.assertEqual(self.endpoints(wp), ["zikfet"])
         data = wp.call_args.args[1]
         self.assertIn('"[Coupure d\'eau]"', data)
-        self.assertIn("Camille Martin", data)
+        self.assertIn("Kom' Martin 87", data)
         self.assertIn('"important": false', data)
 
     def test_pinned_info_also_goes_to_level_pinned(self):
@@ -209,7 +209,7 @@ class AudienceDeliveryTests(TestCase):
         c, _ = client_for("pg")
         with mock.patch("content.audiences.ldap_groups", return_value={"com_int": {"pg"}, "team_cercle": {"zikfet"}}), \
                 mock.patch("pywebpush.webpush") as wp, self.captureOnCommitCallbacks(execute=True):
-            r = c.post("/api/news", {"title": "225 et Cercle", "audiences": ["225", "cercle"]}, format="json")
+            r = c.post("/api/news", {"title": "224 et 225", "audiences": ["224", "225"]}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         sent = sorted(call.args[0]["endpoint"].rsplit("/", 1)[1] for call in wp.call_args_list)
         self.assertEqual(sent, ["admin", "zikfet"])  # pas l'auteur, pas la 226

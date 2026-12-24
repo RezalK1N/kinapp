@@ -3,7 +3,18 @@ from django.contrib import admin
 from django.db import models
 
 from . import log
-from .models import Audience, Bool, Event, News, NewsImage, PublishRole, RoleRight
+from .models import (
+    AssociationPage,
+    Audience,
+    Bool,
+    Event,
+    News,
+    NewsDocument,
+    NewsImage,
+    PublishRole,
+    RoleRight,
+    Tag,
+)
 
 
 class LoggedAdmin(admin.ModelAdmin):
@@ -47,13 +58,36 @@ class NewsImageInline(admin.TabularInline):
         return False
 
 
+class NewsDocumentInline(admin.TabularInline):
+    """PDF joints : on peut en retirer, pas en ajouter (l'ajout, contrôlé, passe par la publication)."""
+
+    model = NewsDocument
+    extra = 0
+    fields = readonly_fields = ("name", "size")
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Tag)
+class TagAdmin(admin.ModelAdmin):
+    list_display = ("label", "audience", "order")
+
+
+@admin.register(AssociationPage)
+class AssociationPageAdmin(admin.ModelAdmin):
+    list_display = ("audience", "tagline", "published", "updated_at", "updated_by")
+    list_filter = ("published",)
+    exclude = ("logo", "cover")  # images recompressées : elles passent par la page de la boquette
+
+
 @admin.register(News)
 class NewsAdmin(AudienceFilteredAdmin):
-    inlines = [NewsImageInline]
+    inlines = [NewsImageInline, NewsDocumentInline]
     list_display = ("title", "status", "pinned_until", "author", "created_at")
     list_filter = ("status", "audiences")
     search_fields = ("title", "body")
-    filter_horizontal = ("audiences",)
+    filter_horizontal = ("audiences", "tags")
 
 
 class ChannelRightInline(admin.TabularInline):
@@ -182,6 +216,6 @@ class PublishRoleAdmin(LoggedAdmin):
 class EventAdmin(AudienceFilteredAdmin):
     list_display = ("title", "start", "end", "location", "source", "status", "author")
     list_filter = ("source", "status", "audiences")
-    filter_horizontal = ("audiences",)
+    filter_horizontal = ("audiences", "tags")
     date_hierarchy = "start"
     search_fields = ("title", "location")

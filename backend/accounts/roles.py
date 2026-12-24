@@ -93,4 +93,5 @@ def display_name(user) -> str:
     profile = getattr(user, "profile", None)
     if profile and profile.effective_bucque:
         return profile.effective_bucque
-    return f"{user.first_name} {user.last_name}".strip() or user.get_username()
+    first, last = (profile.effective_first_name, profile.effective_last_name) if profile else (user.first_name, user.last_name)
+    return f"{first} {last}".strip() or user.get_username()

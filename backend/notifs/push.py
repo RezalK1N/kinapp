@@ -57,13 +57,15 @@ def allowed_endpoint(endpoint: str) -> bool:
 # --- Contenu ---------------------------------------------------------------
 
 def author_line(user) -> str:
-    """Prénom Nom "Bucque Fams", comme sur WhatsApp."""
+    """« Bucque Nom fam's » (sans le prénom, demandé par Rézal) ; sans bucque : « Prénom Nom fam's »."""
     if user is None:
         return ""
     profile = getattr(user, "profile", None)
-    name = f"{user.first_name} {user.last_name}".strip() or user.get_username()
-    tag = " ".join(x for x in ((profile.effective_bucque, profile.effective_fams) if profile else ()) if x)
-    return f'{name} "{tag}"' if tag else name
+    if profile is None:
+        return f"{user.first_name} {user.last_name}".strip() or user.get_username()
+    first = profile.effective_bucque or profile.effective_first_name
+    name = " ".join(x for x in (first, profile.effective_last_name) if x) or user.get_username()
+    return f"{name} {profile.effective_fams}".strip()
 
 
 def payload(info, pinned: bool) -> dict:

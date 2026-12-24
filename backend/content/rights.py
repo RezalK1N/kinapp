@@ -288,7 +288,8 @@ def short_name(user) -> str:
         return ""
     profile = getattr(user, "profile", None)
     bucque = profile.effective_bucque if profile else ""
-    return (bucque or user.last_name or user.first_name or user.get_username()).strip()
+    last = profile.effective_last_name if profile else user.last_name
+    return (bucque or last or user.first_name or user.get_username()).strip()
 
 
 def on_behalf_of(author, obj) -> list:

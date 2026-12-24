@@ -53,9 +53,9 @@ TYPE_LABELS = {
     "TP": "TP",
     "TRAVAIL_AUTONOME": "Travail autonome",
     "PROJET": "Projet",
-    "EXAMEN": "Examen",
-    "TEST": "Contrôle",
-    "TEST_OH": "Contrôle",
+    "EXAMEN": "Merdoy'ss",  # vocabulaire de la rez pour un contrôle
+    "TEST": "Merdoy'ss",
+    "TEST_OH": "Merdoy'ss",
     "MANIF": "Événement",
     "INDISP": "Indisponible",  # vacances, fermetures
 }

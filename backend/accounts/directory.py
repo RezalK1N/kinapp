@@ -152,7 +152,9 @@ def _entries():
         p["user__username"]: p
         for p in Profile.objects.filter(
             Q(hide_phone=True) | ~Q(custom_bucque="") | ~Q(kgibs="") | ~Q(custom_fams="") | ~Q(custom_proms="")
-        ).values("user__username", "hide_phone", "custom_bucque", "kgibs", "custom_fams", "custom_proms")
+            | ~Q(custom_first_name="") | ~Q(custom_last_name="")
+        ).values("user__username", "hide_phone", "custom_bucque", "kgibs", "custom_fams", "custom_proms",
+                 "custom_first_name", "custom_last_name")
     }
     if not overrides:
         return data
@@ -171,8 +173,12 @@ def _entries():
                 e["fams"] = o["custom_fams"]
             if o["custom_proms"]:
                 e["proms"] = o["custom_proms"]
+            if o["custom_first_name"]:
+                e["first_name"] = o["custom_first_name"]
+            if o["custom_last_name"]:
+                e["last_name"] = o["custom_last_name"]
             _with_name(e)
         out.append(e)
-    if any(o["custom_bucque"] for o in overrides.values()):
+    if any(o["custom_bucque"] or o["custom_first_name"] or o["custom_last_name"] for o in overrides.values()):
         out.sort(key=lambda e: e["name"].casefold())
     return out
