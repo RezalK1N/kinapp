@@ -20,6 +20,7 @@ urlpatterns = [
     path("api/", include("fams.urls")),
     path("api/", include("drive.urls")),
     path("api/", include("caisse.urls")),
+    path("api/", include("votes.urls")),
 ]
 
 if settings.DEBUG:

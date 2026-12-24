@@ -33,7 +33,7 @@ export type Me = {
   /** « Publier pour » de l'agenda, quand un rôle sépare infos et événements. */
   event_audiences: Audience[];
   event_everyone_mode: "publish" | "propose" | null;
-  /** Page Administration : permissions (pin, suspend, channels, log, roles), associations dont je suis Zident. */
+  /** Page Administration : permissions (pin, suspend, channels, log, roles, votes), associations dont je suis Zident. */
   admin_perms: string[];
   managed_associations: { key: string; label: string }[];
   /** Publications suspendues par un admin. */

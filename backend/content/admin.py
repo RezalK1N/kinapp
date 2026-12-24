@@ -119,7 +119,8 @@ class PublishRoleAdmin(LoggedAdmin):
                            "Kinapp les lit en direct : un changement compte en 5 minutes, sans reconnexion.",
         }),
         ("Droits", {
-            "fields": ("can_pin", "can_suspend", "can_manage_channels", "can_view_log", "can_manage_roles"),
+            "fields": ("can_pin", "can_suspend", "can_manage_channels", "can_view_log", "can_manage_roles",
+                       "can_manage_votes"),
             "description": "Droits par canal ci-dessous : aucun, proposer (soumis à validation), publier, "
                            "ou valider (publier + accepter les propositions + modifier ou retirer les "
                            "publications des autres). Un droit sur un canal précis remplace, pour ce rôle, "

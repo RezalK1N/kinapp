@@ -14,6 +14,7 @@
 | Bool'ss | permission « Gérer les associations et les canaux » (tous), Zident (ceux de son association, jamais le sien) | accepter, refuser, retirer ; la couleur d'une boquette (admins). Un bool'ss ne donne aucun droit |
 | Mon association | Zident, pour la sienne | quels membres publient ou proposent |
 | À valider | qui valide au moins un canal | accepter, refuser |
+| (page `/votes`) | permission « Organiser les votes » | séances, présents, votes, résultats (`docs/votes.md`) |
 | Journal | permission « Voir le journal » | qui a changé quoi, gardé `KINAPP_LOG_DAYS` jours |
 
 Niveaux : Rien < Proposer < Publier < Valider. Un PG garde le plus fort de ses rôles ; dans un rôle, une
