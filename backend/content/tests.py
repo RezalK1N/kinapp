@@ -307,7 +307,7 @@ class ZtBoquetteTests(TestCase):
         c = client_for("pg")
         r = c.post("/api/events", {"title": "Réu Elec", "start": start, "audiences": ["elec"]}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
-        self.assertEqual(r.json()["audiences"], [{"key": "elec", "label": "Elec"}])
+        self.assertEqual(r.json()["audiences"], [{"key": "elec", "label": "Elec", "kind": "group"}])
         self.assertTrue(r.json()["can_edit"])
         seen = lambda u: [e["title"] for e in client_for(u).get("/api/events").json()]  # noqa: E731
         self.assertEqual(seen("zikfet"), ["Réu Elec"])
@@ -635,7 +635,7 @@ class ProposalTests(TestCase):
         self.assertEqual(me["everyone_mode"], "propose")
         self.assertEqual(me["channel_rights"][0], {"key": "tous", "label": "Tout le monde", "level": "propose",
                                                    "event_level": "propose", "by": "Zidents"})
-        self.assertIn({"key": "225", "label": "Prom's 225", "mode": "propose"}, me["info_audiences"])
+        self.assertIn({"key": "225", "label": "Prom's 225", "kind": "proms", "mode": "propose"}, me["info_audiences"])
         self.assertEqual(client_for("comm").get("/api/me").json()["other_groups"], ["com_int"])
         member = client_for("zikfet").get("/api/me").json()["associations"]
         self.assertEqual(member, [{"key": "elec", "label": "Elec", "role": "Membre", "level": None}])

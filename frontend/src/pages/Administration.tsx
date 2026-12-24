@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   api, type AdminChannel, type AdminLevel, type AdminOverview, type AdminPg, type AdminRight, type AdminRole,
   type AssociationPage, type BoolRow, type JournalPage,
 } from "../api";
 import { useAuth, useMe } from "../auth";
 import { CertBadge, RolePill } from "../components/Cert";
+import Levels from "../components/Levels";
 import PersonPicker from "../components/PersonPicker";
+import ReviewQueue from "../components/ReviewQueue";
+import { TagChip, useTagList } from "../components/Tags";
 import { useApi } from "../hooks";
-import { ReviewQueue } from "./Publish";
 
 /** Page Administration, façon modération Discord : rôles, PG, canaux, propositions, journal.
- *  Chacun ne voit que les onglets de ses permissions ; un Zident n'a que son association. */
+ *  Chacun ne voit que les onglets de ses permissions. Un Zident règle ses membres sur la page de sa
+ *  boquette (`Boquettes.tsx`) et n'a ici que les bool'ss et les propositions. */
 
-const LEVELS = ["Rien", "Proposer", "Publier", "Valider"] as const;
 const GENERAL: { target: AdminRight["target"]; label: string; hint: string }[] = [
   { target: "all", label: "Tout le monde", hint: "Tous les PG connectés" },
   { target: "proms", label: "Toutes les prom's", hint: "Chaque canal de prom's" },
@@ -41,12 +43,12 @@ export default function Administration() {
   const has = (p: string) => me.admin_perms.includes(p);
 
   const tabs = [
-    ...me.managed_associations.map((a) => ({ key: `asso-${a.key}`, label: a.label })),
     ...(has("roles") ? [{ key: "roles", label: "Rôles" }] : []),
     ...(has("roles") || has("channels") || has("suspend") ? [{ key: "pg", label: "PG" }] : []),
     ...(has("channels") ? [{ key: "canaux", label: "Canaux et associations" }] : []),
     ...(has("channels") || me.managed_associations.length
       ? [{ key: "boolss", label: `Bool'ss${me.boolss_to_review ? ` (${me.boolss_to_review})` : ""}` }] : []),
+    ...(has("channels") ? [{ key: "tags", label: "Tags" }] : []),
     ...(me.can_review ? [{ key: "valider", label: "À valider" }] : []),
     ...(has("log") ? [{ key: "journal", label: "Journal" }] : []),
   ];
@@ -70,7 +72,12 @@ export default function Administration() {
 
   return (
     <div className="page ad">
-      <h1>{me.admin_perms.length || me.managed_associations.length !== 1 ? "Administration" : "Ma Boquette"}</h1>
+      <h1>Administration</h1>
+      {me.managed_associations.length > 0 && (
+        <p className="small">Pages dont tu es Zident : {me.managed_associations.map((a, i) => (
+          <span key={a.key}>{i > 0 && ", "}<Link to={`/boquettes/${a.key}`} className="lien">{a.label}</Link></span>
+        ))}</p>
+      )}
       {tabs.length > 1 && (
         <div className="ad-tabs no-swipe" role="tablist">
           {tabs.map((t) => (
@@ -84,9 +91,9 @@ export default function Administration() {
       {data && tab === "pg" && <People />}
       {data && tab === "canaux" && <Channels data={data} onChange={changed} />}
       {tab === "boolss" && <Boolss onChange={refresh} />}
+      {tab === "tags" && <Topics />}
       {tab === "valider" && <ReviewQueue onChange={() => undefined} />}
       {tab === "journal" && <Journal />}
-      {tab?.startsWith("asso-") && <Association key={tab} channel={tab.slice(5)} own />}
     </div>
   );
 }
@@ -350,22 +357,6 @@ function LevelRow({ label, hint, right, split, disabled, onSet, onRemove }: {
   );
 }
 
-/** Rien · Proposer · Publier · Valider. */
-function Levels({ name, caption, value, max = 3, disabled, onSet }: {
-  name: string; caption?: string; value: number; max?: number; disabled?: boolean; onSet: (v: AdminLevel) => void;
-}) {
-  return (
-    <div className="ad-level-line">
-      {caption && <span className="muted small">{caption}</span>}
-      <div className="ad-level" role="group" aria-label={name}>
-        {LEVELS.slice(0, max + 1).map((l, i) => (
-          <button key={l} type="button" data-level={i} aria-pressed={value === i} disabled={disabled} onClick={() => onSet(i as AdminLevel)}>{l}</button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 // --- PG ----------------------------------------------------------------------------
 
 function People() {
@@ -584,8 +575,8 @@ function NewChannel({ data, onDone }: { data: AdminOverview; onDone: () => void 
   );
 }
 
-/** Qui publie pour une association : la page du Zident, reprise dans la fiche du canal. */
-function Association({ channel, own }: { channel: string; own?: boolean }) {
+/** Qui publie pour une association, dans la fiche du canal. */
+function Association({ channel }: { channel: string }) {
   const { data: loaded, error } = useApi<AssociationPage>(`administration/associations/${channel}`);
   const [fresh, setFresh] = useState<AssociationPage | null>(null);
   const [q, setQ] = useState("");
@@ -607,8 +598,7 @@ function Association({ channel, own }: { channel: string; own?: boolean }) {
     .filter((m) => `${m.name} ${m.sub}`.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => (order.get(a.username) ?? 999) - (order.get(b.username) ?? 999));
   return (
-    <section className={own ? "ad-narrow" : undefined}>
-      {own && <p className="muted">Tu es Zident de {data.label} : tu choisis quels membres publient ou proposent pour elle.</p>}
+    <section>
       <h3>Qui publie pour {data.label}</h3>
       {data.members.length > 12 && (
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un membre" aria-label="Chercher un membre" />
@@ -623,6 +613,49 @@ function Association({ channel, own }: { channel: string; own?: boolean }) {
       {fail && <p className="error" role="alert">{fail}</p>}
       <p className="muted small">La liste vient du groupe {data.group}, géré dans niki. Un membre qui propose attend la validation d'un Zident.</p>
     </section>
+  );
+}
+
+// --- Tags -----------------------------------------------------------------------------
+
+/** Les sujets proposés à qui publie ; chaque association a déjà son tag. */
+function Topics() {
+  const [version, setVersion] = useState(0);
+  return <TopicList key={version} onChange={() => setVersion(version + 1)} />;
+}
+
+function TopicList({ onChange }: { onChange: () => void }) {
+  const list = useTagList();
+  const [label, setLabel] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const send = async (path: string, method: string, json?: object) => {
+    setError(null);
+    try {
+      await api(`administration/tags${path}`, { method, json });
+      onChange();
+    } catch (e) {
+      setError(errorOf(e));
+    }
+  };
+  if (!list) return <p className="muted">Chargement…</p>;
+  return (
+    <div className="ad-narrow">
+      <p className="muted small">Chaque infal'ss et chaque événement porte un à cinq tags, et chacun filtre ce qui l'intéresse. Les boquettes ont déjà le leur.</p>
+      {list.topics.map((t) => (
+        <div key={t.key} className="ad-row">
+          <span><TagChip tag={t} /></span>
+          <span className="mine-actions">
+            <button type="button" className="link" onClick={() => { const v = window.prompt("Nouveau nom :", t.label); if (v?.trim()) send(`/${t.key}`, "PATCH", { label: v }); }}>Renommer</button>
+            <button type="button" className="link danger" onClick={() => window.confirm(`Supprimer le tag « ${t.label} » ? Il disparaît des publications qui le portent.`) && send(`/${t.key}`, "DELETE")}>Supprimer</button>
+          </span>
+        </div>
+      ))}
+      <form className="ad-inline" onSubmit={(e) => { e.preventDefault(); send("", "POST", { label }); }}>
+        <label>Ajouter un tag<input value={label} maxLength={46} required onChange={(e) => setLabel(e.target.value)} placeholder="Musique" /></label>
+        <button className="btn sm">Ajouter</button>
+      </form>
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
   );
 }
 

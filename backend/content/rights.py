@@ -355,7 +355,7 @@ def _targets(rights, kind):
     everyone = rights.everyone_level(kind)
     return (
         LEVEL_NAMES[min(everyone, Level.PUBLISH)] if everyone else None,
-        [{"key": a.key, "label": a.label, "mode": LEVEL_NAMES[min(rights.level(a, kind), Level.PUBLISH)]}
+        [{"key": a.key, "label": a.label, "kind": a.kind, "mode": LEVEL_NAMES[min(rights.level(a, kind), Level.PUBLISH)]}
          for a in rights.channels(kind=kind)],
     )
 

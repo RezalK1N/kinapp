@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { Link, useParams } from "react-router-dom";
 import { api, type PhotoAlbumPage, type PhotoAlbums, type PhotoFolder, type PhotoItem } from "../api";
 import Icon from "../components/Icon";
+import SearchBox from "../components/SearchBox";
 import { useApi } from "../hooks";
+import { matches } from "../text";
 
 // Pastels de la charte : chaque album et chaque dossier garde la sienne.
 const TINTS = ["#8fc8f0", "#ffcc33", "#ff9d7a", "#4be39a", "#c3a6ff", "#6cc4ff", "#ffb3d1", "#d7e86b", "#e8d5b0"];
@@ -21,8 +23,11 @@ export default function Photos() {
   const here = folders.find((f) => f.id === folderId) ?? null;
   const trail: PhotoFolder[] = [];
   for (let f = here; f && !trail.includes(f); f = folders.find((x) => x.id === f!.parent) ?? null) trail.unshift(f);
-  const subs = folders.filter((f) => f.parent === folderId);
-  const albums = (data?.albums ?? []).filter((a) => (folderId === null ? a.folder === null || !folders.some((f) => f.id === a.folder) : a.folder === folderId));
+  // Une recherche regarde dans tous les dossiers, pas seulement celui qui est ouvert.
+  const [q, setQ] = useState("");
+  const all = q.trim() !== "";
+  const subs = folders.filter((f) => (all ? matches(q, f.title) : f.parent === folderId));
+  const albums = (data?.albums ?? []).filter((a) => all ? matches(q, a.title, fmtDate(a.date)) : (folderId === null ? a.folder === null || !folders.some((f) => f.id === a.folder) : a.folder === folderId));
   const lost = data && folderId !== null && !here;
   return (
     <div className="page">
@@ -41,11 +46,12 @@ export default function Photos() {
       {folderId === null && (
         <p className="muted small">Les albums des phot'ss, réservés aux PG connectés. Ne les republie pas ailleurs sans l'accord des personnes.</p>
       )}
+      {!!data?.albums.length && <SearchBox value={q} onChange={setQ} placeholder="Chercher un album" />}
       {error && <p className="error">{error}</p>}
       {data && !data.available && <p className="cv-note small">L'onglet Photos n'est pas encore branché.</p>}
       {lost && <p className="cv-note small">Ce dossier n'existe plus ou ne contient rien pour toi. <Link to="/photos">Retour aux photos</Link></p>}
       {data && data.available && !lost && subs.length === 0 && albums.length === 0 && (
-        <p className="cv-note small">Aucun album publié pour l'instant.</p>
+        <p className="cv-note small">{all ? "Aucun album à ce nom." : "Aucun album publié pour l'instant."}</p>
       )}
       {subs.length > 0 && (
         <ul className="ph-folders">

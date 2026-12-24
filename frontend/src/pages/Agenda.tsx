@@ -1,23 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, type Edt, type EventItem } from "../api";
-import { BLOCK, DAY_END, DAY_START, eventClass, eventEnd, isAllDay, layoutDay } from "../agenda";
+import { BLOCK, COURSES, DAY_END, DAY_START, eventClass, eventEnd, isAllDay, layoutDay, legendKey } from "../agenda";
 import { useMe } from "../auth";
 import { useSwipe } from "../swipe";
+import { Legend, SlotText, useHiddenKinds } from "../components/AgendaBits";
+import { EventForm } from "../components/Compose";
 import EventRow from "../components/EventRow";
-import { EventForm } from "./Publish";
-import { addDays, fmtTime, isoDate, mondayOf } from "../format";
-import { useApi } from "../hooks";
+import SearchBox from "../components/SearchBox";
+import { addDays, fmtDay, fmtTime, isoDate, mondayOf } from "../format";
+import { useApi, useDebounced } from "../hooks";
+import { matches } from "../text";
 
 const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
-/** Légende : la rez, puis les cours par type (une couleur par famille). */
-const LEGEND: [string, string][] = [
-  ["kinapp", "Rez"], ["cm", "CM"], ["ed", "ED"], ["tp", "TP"], ["exam", "Contrôles"], ["autre", "Autres cours"],
-];
-const KIND_COLORS = new Set(["cm", "ed", "tp", "exam"]);
-const SHOW_COURSES_KEY = "kinapp.agenda.cours";
-const legendKey = (e: EventItem) =>
-  e.source !== "ecole" ? "kinapp" : e.kind_class && KIND_COLORS.has(e.kind_class) ? e.kind_class : "autre";
 const HOURS = (DAY_END - DAY_START) / 60;
 const LABELS = Array.from({ length: Math.ceil((DAY_END - DAY_START) / BLOCK) }, (_, i) => DAY_START + i * BLOCK);
 
@@ -61,13 +56,10 @@ export default function Agenda() {
   // Cours Lise : seulement si le PG a saisi son identifiant (une fois, dans son profil).
   const me = useMe();
   const edt = useApi<Edt>(me.lise_id ? `edt?${range}` : null);
-  const [showCourses, setShowCourses] = useState(() => localStorage.getItem(SHOW_COURSES_KEY) !== "0");
-  const toggleCourses = (on: boolean) => {
-    setShowCourses(on);
-    localStorage.setItem(SHOW_COURSES_KEY, on ? "1" : "0");
-    setSelected(null);
-  };
-  const loading = rezLoading || (!!me.lise_id && showCourses && edt.loading);
+  const kinds = useHiddenKinds();
+  const anyCourse = COURSES.some((k) => !kinds.hidden.includes(k));
+  const loading = rezLoading || (!!me.lise_id && anyCourse && edt.loading);
+  const [q, setQ] = useState("");
   // Ajout d'un événement : le mode affiche samedi et dimanche, un toucher sur la grille fixe le début.
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState<string | undefined>();
@@ -83,8 +75,8 @@ export default function Agenda() {
     form.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
   const data = useMemo(
-    () => [...(rez ?? []), ...(me.lise_id && showCourses ? edt.data?.events ?? [] : [])],
-    [rez, edt.data, me.lise_id, showCourses],
+    () => [...(rez ?? []), ...(me.lise_id ? edt.data?.events ?? [] : [])].filter(kinds.visible),
+    [rez, edt.data, me.lise_id, kinds.hidden], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const days = useMemo(
@@ -110,7 +102,6 @@ export default function Agenda() {
     setParams({}, { replace: true });
   }, [wanted, data, setParams]);
   const hasAllDay = days.some((d) => d.allDay.length > 0);
-  const shown = new Set<string>(data.map(legendKey));
   const today = isoDate(now);
   const nowMin = now.getHours() * 60 + now.getMinutes();
 
@@ -120,6 +111,13 @@ export default function Agenda() {
     setDir(target > monday ? "next" : target < monday ? "prev" : null);
     setMonday(target);
     setSelected(null);
+  };
+  // Un résultat de recherche : on va à sa semaine, sur sa fiche.
+  const openFound = (e: EventItem) => {
+    setQ("");
+    setDir(null);
+    setMonday(mondayOf(new Date(e.start)));
+    setSelected(e);
   };
   // Balayer change de semaine seulement sur la bande du haut (semaine affichée + ligne des
   // jours, marquées `data-swipe="local"`) ; ailleurs dans l'agenda, on change d'onglet.
@@ -136,6 +134,8 @@ export default function Agenda() {
           </button>
         )}
       </div>
+      <SearchBox value={q} onChange={setQ} placeholder="Chercher un événement, un cours, un lieu" />
+      {q.trim() && <Found q={q.trim()} onPick={openFound} />}
       <div className="week-head" data-swipe="local">
         <button className="week-go" onClick={() => move(-1)} aria-label="Semaine précédente">‹</button>
         <div className="week-title">
@@ -147,7 +147,8 @@ export default function Agenda() {
         <button className="week-go" onClick={() => move(1)} aria-label="Semaine suivante">›</button>
       </div>
       {error && <p className="error">{error}</p>}
-      <CoursesStatus edt={me.lise_id ? edt.data : null} liseId={me.lise_id} show={showCourses} onToggle={toggleCourses} />
+      <CoursesStatus edt={me.lise_id ? edt.data : null} liseId={me.lise_id} show={anyCourse} onToggle={(on) => { kinds.showCourses(on); setSelected(null); }} />
+      <Legend kinds={kinds} courses={!!me.lise_id} />
 
       <div key={isoDate(monday)} className={`wk${hasAllDay ? " has-allday" : ""}${dir ? ` wk-anim from-${dir}` : ""}`} style={{ "--hours": HOURS, "--days": days.length } as CSSProperties} aria-busy={loading}>
         <div className="wk-corner" data-swipe="local" />
@@ -206,10 +207,7 @@ export default function Agenda() {
                   onClick={() => setSelected(selected?.id === s.e.id ? null : s.e)}
                   aria-label={`${s.e.title}, ${fmtTime(s.e.start)}${s.e.end ? ` à ${fmtTime(s.e.end)}` : ""}${s.e.location ? `, ${s.e.location}` : ""}`}
                 >
-                  <span className="wk-time">{fmtTime(s.e.start)}{s.e.kind && ` ${s.e.kind}`}</span>
-                  <span className="wk-title">{s.e.title}</span>
-                  {s.e.details && <span className="wk-loc wk-details">{s.e.details.split("\n")[0]}</span>}
-                  {s.e.location && <span className="wk-loc">{s.e.location}</span>}
+                  <SlotText e={s.e} />
                 </button>
               );
             })}
@@ -222,18 +220,9 @@ export default function Agenda() {
 
       {adding && (
         <div className="card wk-add" ref={form}>
-          <p className="small muted">Touche la grille à l'endroit voulu pour fixer le début, puis complète.{!me.can_publish && " Cet événement sera visible par toi seul."}</p>
-          <EventForm initial={null} defaultStart={draft} everyone={me.event_everyone_mode ?? null} audiences={me.event_audiences ?? []}
-            onDone={() => { closeAdd(); reload(); }} onCancel={closeAdd} />
+          <p className="small muted">Touche la grille à l'endroit voulu pour fixer le début, puis complète.</p>
+          <EventForm initial={null} defaultStart={draft} onDone={() => { closeAdd(); reload(); }} onCancel={closeAdd} />
         </div>
-      )}
-
-      {shown.size > 1 && (
-        <p className="wk-legend small muted">
-          {LEGEND.filter(([k]) => shown.has(k)).map(([k, label]) => (
-            <span key={k} className={`wl-${k}`}>{label}</span>
-          ))}
-        </p>
       )}
 
       {selected ? (
@@ -256,6 +245,37 @@ export default function Agenda() {
           </p>
         )
       )}
+    </div>
+  );
+}
+
+/** Résultats de la recherche : événements de la rez (à venir et passés) et cours Lise des quatre mois à venir. */
+function Found({ q, onPick }: { q: string; onPick: (e: EventItem) => void }) {
+  const me = useMe();
+  const query = useDebounced(q);
+  const now = new Date();
+  const lise = (from: number, to: number) => (me.lise_id ? `edt?from=${isoDate(addDays(now, from))}&to=${isoDate(addDays(now, to))}` : null);
+  const rez = useApi<EventItem[]>(`events?from=2020-01-01&q=${encodeURIComponent(query)}`);
+  const soon = useApi<Edt>(lise(0, 60)); // 62 jours au plus par lecture
+  const later = useApi<Edt>(lise(61, 121));
+  const courses = [...(soon.data?.events ?? []), ...(later.data?.events ?? [])]
+    .filter((e) => matches(query, e.title, e.location, e.kind, e.description));
+  // Des vacances à cheval sur les deux lectures de Lise reviennent deux fois.
+  const all = [...new Map([...(rez.data ?? []), ...courses].map((e) => [e.id, e])).values()];
+  const next = all.filter((e) => eventEnd(e) >= now).sort((a, b) => a.start.localeCompare(b.start)).slice(0, 30);
+  const past = all.filter((e) => eventEnd(e) < now).sort((a, b) => b.start.localeCompare(a.start)).slice(0, 15);
+  const row = (e: EventItem) => (
+    <button key={e.id} type="button" className={`trouve c-${legendKey(e)}`} onClick={() => onPick(e)}>
+      <b>{e.title}</b>
+      <span className="muted small">{[fmtDay(e.start), fmtTime(e.start), e.kind, e.location].filter(Boolean).join(" · ")}</span>
+    </button>
+  );
+  if (rez.error) return <p className="error">{rez.error}</p>;
+  return (
+    <div className="card trouves">
+      {next.map(row)}
+      {past.length > 0 && <><p className="aud-h">Déjà passés</p>{past.map(row)}</>}
+      {!all.length && <p className="muted small">{rez.loading || soon.loading ? "Recherche…" : "Rien à ce nom."}</p>}
     </div>
   );
 }

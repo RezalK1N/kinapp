@@ -207,15 +207,6 @@ textarea { resize: vertical; }
 .wk-loc { display: none; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wk-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--red); z-index: 3; pointer-events: none; }
 .wk-now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
-.wk-legend { display: flex; gap: 14px; margin: 0 0 10px; }
-.wk-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; background: var(--red-fill); vertical-align: -1px; }
-.wk-legend { flex-wrap: wrap; row-gap: 4px; }
-.wk-legend .wl-cm::before { background: var(--ev-cm); }
-.wk-legend .wl-ed::before { background: var(--ev-ed); }
-.wk-legend .wl-tp::before { background: var(--ev-tp); }
-.wk-legend .wl-kinapp::before { background: var(--ev-rez); }
-.wk-legend .wl-exam::before { background: var(--red-fill); }
-.wk-legend .wl-autre::before { background: var(--ev-ecole); }
 .wk-status { margin: 0 0 8px; }
 .wk-status p { margin: 2px 0 0; }
 .wk-detail { display: flex; flex-direction: column; align-items: flex-start; scroll-margin-bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom)); }
@@ -306,18 +297,13 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 
 /* --- Recharger (HelloAsso) --- */
 .rc-h { font-size: 15px; margin: 0 0 10px; }
-.rc-me { width: 100%; margin-bottom: 10px; }
-.rc-me { width: 100%; margin-bottom: 10px; }
-.rc-target { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .rc-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
 .rc-preset {
   font: 600 16px inherit; font-family: inherit; color: var(--ink); background: var(--bg); cursor: pointer;
   border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 0;
 }
-.rc-preset.on { border-color: var(--ink); color: var(--ink); background: var(--panel); }
 .rc-note { border-left: 3px solid var(--ink); background: var(--panel); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; font-size: 14px; }
 .rc-note p { margin: 4px 0 0; color: var(--mute); }
-.rc-pay { width: 100%; margin-bottom: 16px; }
 .rc-recent { margin: 8px 0 12px; }
 .rc-credited { border-color: var(--ok); color: var(--ok); }
 .rc-failed { border-color: var(--red); color: var(--red); }
@@ -340,7 +326,6 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 /* --- Infos --- */
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .page-head .btn { text-decoration: none; }
-.pin-box { border: 1px dashed var(--line); border-radius: var(--radius); padding: 8px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 
 /* --- Notifications --- */
 .notif-veil {
@@ -450,7 +435,6 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 .pm-tools button.on { background: #fff; color: #000; }
 
 /* « Publier pour » (audiences d'une info) */
-.aud-box legend { font-weight: 600; font-size: 14px; padding: 0 4px; }
 .info-for { margin: -2px 0 6px; }
 
 /* --- Îlots en haut de l'écran (profil à compléter, identifiant Lise) --- */
@@ -521,9 +505,6 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 .ft-list .linkish { border: 0; background: none; color: var(--ink); padding: 0; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 
 /* Publication : photos choisies (aperçus, × pour retirer). */
-.photo-box { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px 10px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
-.photo-box legend { padding: 0 4px; font-size: 14px; }
-.photo-box p { margin: 0; }
 .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
 .photo-grid figure { position: relative; margin: 0; aspect-ratio: 1; }
 .photo-grid img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; display: block; }
@@ -540,8 +521,6 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 
 
 /* Droits de publication : propositions, validation, « Mes droits » (2026-12-16) */
-.aud-tag { font-size: 11px; border: 1px solid var(--slate); color: var(--slate); border-radius: 20px; padding: 0 7px; margin-left: 4px; }
-.aud-propose { margin: 0; padding: 6px 10px; border-radius: var(--radius); background: var(--soft, rgba(127,127,127,.12)); }
 .pub-notice { margin: 8px 0 0; padding: 8px 12px; border-radius: var(--radius); border: 1px solid var(--line); font-size: 14px; }
 .pub-status { font-size: 13px; }
 .pub-status.pending { color: var(--slate); font-style: italic; }
@@ -569,7 +548,6 @@ select { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg
 .wk-col.adding { cursor: crosshair; }
 .wk-draft { position: absolute; left: 2px; right: 2px; border: 2px dashed var(--ink); border-radius: 6px; background: color-mix(in srgb, var(--ink) 8%, transparent); pointer-events: none; z-index: 2; }
 .wk-add { margin-top: 12px; }
-.wk-add .form.card { box-shadow: none; border: 0; padding: 0; }
 
 /* --- Drive (dossiers d'équipe du NAS) --- */
 .linklike { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
@@ -734,3 +712,4 @@ label.ad-perm { flex-direction: row; align-items: center; justify-content: space
 .mo-groups > div { display: flex; flex-direction: column; }
 .mo-groups b { font-size: 22px; font-variant-numeric: tabular-nums; }
 .mo-links > li { padding: 10px 0; border-top: 1px solid var(--line); }
+.pin-box { border: 1px dashed var(--line); border-radius: var(--radius); padding: 8px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; }

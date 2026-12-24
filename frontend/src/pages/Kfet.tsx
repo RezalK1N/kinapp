@@ -5,7 +5,10 @@ import { useMe } from "../auth";
 import Avatar from "../components/Avatar";
 import Columns from "../components/Columns";
 import Pie from "../components/Pie";
+import { RechargeBubble } from "../components/Recharge";
+import SearchBox from "../components/SearchBox";
 import { useApi } from "../hooks";
+import { matches } from "../text";
 
 const euros = (v: string) =>
   Number(v).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
@@ -87,9 +90,11 @@ export function KfetHistory() {
 }
 
 export function KfetGeneralStats() {
+  const me = useApi<KfetMe>("kfet/me?light=1").data;
   return (
     <div className="page narrow">
       <Head on="stats" />
+      {me && (!me.linked || me.can_see_others) && <TopSearch myId={me.linked ? me.id : undefined} />}
       <GeneralStats />
     </div>
   );
@@ -120,7 +125,7 @@ function Who({ avatar, title, sub, fams, proms }: { avatar: ReactNode; title: st
 /** Solde, bouton Recharger (ce compte est déjà choisi) et accès à l'historique. */
 function Balance({ value, history, target }: { value: string | null; history: string; target?: KfetPgPage }) {
   const negative = value !== null && Number(value) < 0;
-  const { id, bucque, fams, proms } = target ?? {};
+  const [charging, setCharging] = useState(false);
   return (
     <section className="card solde">
       <div>
@@ -129,9 +134,10 @@ function Balance({ value, history, target }: { value: string | null; history: st
         {negative && <span className="small neg">En negat's.</span>}
       </div>
       <div>
-        <Link to="/recharger" className="rech" state={target ? { target: { id, bucque, fams, proms, name: target.name } } : { mine: true }}>+ Recharger</Link>
+        <button type="button" className="rech" onClick={() => setCharging(true)}>+ Recharger</button>
         <Link to={history} className="lien">Voir l'historique ›</Link>
       </div>
+      {charging && <RechargeBubble target={target} onClose={() => setCharging(false)} />}
     </section>
   );
 }
@@ -176,6 +182,7 @@ function originColor(i: KfetItem): string {
 
 function History({ base }: { base: string }) {
   const [items, setItems] = useState<KfetItem[]>([]);
+  const [q, setQ] = useState("");
   const [more, setMore] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -199,10 +206,12 @@ function History({ base }: { base: string }) {
     load();
   }, [base]);
 
+  const shown = items.filter((i) => matches(q, i.label, i.entity, i.for));
   return (
     <>
+      <SearchBox value={q} onChange={setQ} placeholder="Chercher un produit, un lieu" />
       <ul className="hist origine">
-        {items.map((i) => (
+        {shown.map((i) => (
           <li key={i.id} style={{ borderLeftColor: originColor(i) }}>
             <div>
               <div>{i.quantity > 1 && `${i.quantity} × `}{i.label}</div>
@@ -216,6 +225,7 @@ function History({ base }: { base: string }) {
       </ul>
       {error && <p className="error">{error}</p>}
       {items.length === 0 && !error && <p className="muted">{busy ? "Chargement…" : "Rien pour l'instant."}</p>}
+      {q.trim() && items.length > 0 && !shown.length && <p className="muted">Rien à ce nom dans les consos déjà chargées.</p>}
       {more && items.length > 0 && (
         <button className="btn ghost" disabled={busy} onClick={() => load(items[items.length - 1].date)}>
           {busy ? "Chargement…" : "Plus ancien"}

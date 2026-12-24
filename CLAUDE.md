@@ -1153,6 +1153,34 @@ En prod le 2026-12-24 (PR #50, `KINAPP_TAG=cc53211`, sauvegarde `2026-12-24_0845
 Proxmox : migrations appliquées, health OK ; Accueil, K'fet, Phot'ss et Services vus sur ordi avec un vrai compte.
 Reste à faire : donner une couleur à chaque boquette (Administration → Canaux) ; retours de Rézal sur téléphone.
 
+### Retour du designer (2026-12-24, même branche)
+
+Choix de Rézal dans la liste du designer. **Remplace** ce qui précède sur la page Publier, « Publier pour » et la légende.
+- **Publier** = bulle (`components/Compose.tsx`, `Bubble.tsx`) ouverte par l'adresse : `/infos?publier=info|evenement`,
+  `?modifier=<id>[&evenement=1]`, `?mes=1` (mes publications). `/publier` redirige (anciennes notifications). « À valider »
+  en tête (`ReviewQueue.tsx`). `EventForm` sert aussi dans l'Agenda.
+- « Publier pour » : **« Moi seul » coché par défaut**, « Tout le monde » seul ; prom's cumulables entre elles, boquettes
+  entre elles, jamais les deux (refus 400 côté serveur aussi).
+- **Tags** (`content/tags.py`, `Tag`) : 1 à 5 par publication, sujets gérés dans Administration → Tags, plus un tag par
+  association (`asso-<clé>`, créé à la 1re utilisation, mis d'office). Un tag ne change pas qui voit. Le filtre des infal'ss est
+  retenu sur l'appareil ; `?tag=a,b` et `?q=` marchent sur `/api/news` et `/api/events`.
+- **PDF** (`content/documents.py`, `NewsDocument`) : 5 par info, 10 Mo (`KINAPP_INFO_DOCS_MAX`, `KINAPP_INFO_DOC_MAX_MB`), servis par
+  Django à qui voit l'info, jamais par `/media`. Vidéos : pas faites (poids, pas de conversion).
+- Recherche partout : `SearchBox.tsx`, `text.ts` (sans accents, tous les mots). Agenda : événements de la rez + 4 mois de cours.
+- **Boquettes** (`content/boquettes.py`, `pages/Boquettes.tsx`, `/boquettes[/<clé>]`, `AssociationPage`, `AssociationMember`) : page écrite
+  par le Zident (invisible tant qu'elle n'est pas publiée), membres = groupe LDAP ∩ annuaire, rôle affiché, masquer, qui
+  publie. **Ajouter ou retirer un membre se fait dans niki.** Un membre peut se masquer lui-même. Remplace l'onglet du Zident dans `/gestion`.
+- Services : Recharger retiré, Votes si permission « votes » (les autres passent par le bandeau d'accueil), `http://son.kin` si admin.
+- Recharger = bulle (`components/Recharge.tsx`) ; la page `/recharger` reste pour les retours HelloAsso.
+- Agenda et accueil : `AgendaBits.tsx` (légende = filtres, retenus sur l'appareil ; rez : heure, lieu, titre). « Contrôle » s'appelle
+  « Merdoy'ss ». L'accueil montre toujours la journée heure par heure.
+- Compte : Nom et Prénom modifiables (`custom_first_name`/`custom_last_name`, priment sur niki dans Kinapp) ; choisir Toutes ou Épinglées
+  active les notifications de l'appareil. Auteur affiché partout « Bucque Nom fam's » (notifications comprises).
+- Migrations `content/0014`, `0015` (premiers tags), `accounts/0012`.
+Vérifié : 336 tests, `tsc`, build, parcours complet dans un navigateur (publier, filtrer, valider, page de boquette), captures téléphone et ordi.
+Pas testé en vrai : activation des notifications, PDF dans l'appli installée sur iPhone.
+Reste à faire : déployer (`migrate`, avec la PR #52) ; les Zidents remplissent leur page ; relire la liste des tags.
+
 ## Votes et élections (2026-12-24, branche `claude/project-thread-w2i6fj`)
 
 Demande de Rézal. Détail, sécurité et limites : `docs/votes.md`.

@@ -7,8 +7,7 @@ import Home from "./pages/Home";
 import Agenda from "./pages/Agenda";
 import Services, { canAdminister } from "./pages/Services";
 import Profile from "./pages/Profile";
-import Publish from "./pages/Publish";
-import Infos from "./pages/Infos";
+import Infos, { OldPublish } from "./pages/Infos";
 import Annuaire from "./pages/Annuaire";
 import ArbreFams from "./pages/ArbreFams";
 import Drive from "./pages/Drive";
@@ -17,6 +16,7 @@ import Moyennes from "./pages/Moyennes";
 import { Absences, Notes } from "./pages/Scolarite";
 import Cvis from "./pages/Cvis";
 import Machines from "./pages/Machines";
+import Boquettes, { BoquettePage } from "./pages/Boquettes";
 import Votes, { VoteRoom } from "./pages/Votes";
 import Photos, { PhotoAlbum } from "./pages/Photos";
 import PhotosManage, { PhotosManageAlbum } from "./pages/PhotosManage";
@@ -79,6 +79,8 @@ export default function App() {
         <Route path="absences" element={<Absences />} />
         <Route path="cvis" element={<Cvis />} />
         <Route path="machines" element={<Machines />} />
+        <Route path="boquettes" element={<Boquettes />} />
+        <Route path="boquettes/:key" element={<BoquettePage />} />
         <Route path="votes" element={<Votes />} />
         <Route path="votes/:id" element={<VoteRoom />} />
         {me.admin_perms.includes("votes") && (
@@ -87,7 +89,7 @@ export default function App() {
         <Route path="profil" element={<Profile />} />
         <Route path="confidentialite" element={<Confidentialite />} />
         <Route path="mentions-legales" element={<MentionsLegales />} />
-        {(me.can_publish || me.can_post_info) && <Route path="publier" element={<Publish />} />}
+        <Route path="publier" element={<OldPublish />} />
         {canAdminister(me) && (
           <Route path="gestion" element={<Suspense fallback={<p className="muted">Chargement…</p>}><Administration /></Suspense>} />
         )}

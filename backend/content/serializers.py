@@ -47,7 +47,7 @@ class AudiencesMixin:
         from .models import Status
 
         data["tags"] = [tags.as_json(t) for t in obj.tags.all()]
-        data["audiences"] = [{"key": a.key, "label": a.label} for a in obj.audiences.all()]
+        data["audiences"] = [{"key": a.key, "label": a.label, "kind": a.kind} for a in obj.audiences.all()]
         data["only_author"] = obj.only_author
         data["status"] = obj.status
         data["review_note"] = obj.review_note if obj.status == Status.REFUSED else ""

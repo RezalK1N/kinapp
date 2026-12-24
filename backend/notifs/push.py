@@ -258,7 +258,7 @@ def _deliver_review(model, pk):
     data = {
         "title": f"📝 {_kind_word(obj)} à valider : [{obj.title}]",
         "body": f"Proposée par {who}" if who else "Nouvelle proposition",
-        "url": "/publier#a-valider",
+        "url": "/infos?publier=info#a-valider",
         "tag": f"review-{model}-{pk}",
         "important": False,
     }
@@ -281,7 +281,7 @@ def _deliver_decision(model, pk, accepted):
     data = {
         "title": f"{'✅' if accepted else '❌'} [{obj.title}]",
         "body": "Ta proposition a été acceptée et publiée." if accepted else f"Ta proposition a été refusée{note}.",
-        "url": "/publier",
+        "url": "/infos?mes=1",
         "tag": f"decision-{model}-{pk}",
         "important": False,
     }
