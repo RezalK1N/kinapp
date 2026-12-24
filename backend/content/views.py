@@ -1,11 +1,12 @@
 from datetime import datetime, time, timedelta
+from unicodedata import normalize
 
 from django.db.models import BooleanField, Case, Count, Exists, OuterRef, Q, Value, When
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework import viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -25,6 +26,31 @@ def reviewable_ids(model, user) -> list[int]:
     pending = model.objects.filter(status=Status.PENDING).exclude(author_id=user.pk)
     pending = pending.select_related("author__profile").prefetch_related("audiences")
     return [o.pk for o in pending if can_review(user, o)]
+
+
+def plain(text) -> str:
+    """Sans accents ni majuscules, pour chercher."""
+    return normalize("NFD", str(text or "")).encode("ascii", "ignore").decode().casefold()
+
+
+def search(qs, model, params):
+    """`?q=mots` (titre, texte, lieu, auteur, tags, canaux ; tous les mots, sans accents) et
+    `?tag=clé,clé` (au moins un des tags)."""
+    if keys := [k for k in params.get("tag", "").split(",") if k]:
+        qs = qs.filter(pk__in=model.objects.filter(tags__key__in=keys).values("pk"))
+    if words := plain(params.get("q", ""))[:177].split():
+        from notifs.push import author_line
+
+        ids = []
+        rows = model.objects.filter(pk__in=qs.values("pk")).select_related("author__profile")
+        for o in rows.prefetch_related("tags__audience", "audiences"):
+            text = [o.title, getattr(o, "body", ""), getattr(o, "description", ""), getattr(o, "location", ""),
+                    author_line(o.author), *(t.name for t in o.tags.all()), *(a.label for a in o.audiences.all())]
+            hay = plain("\n".join(text))
+            if all(w in hay for w in words):
+                ids.append(o.pk)
+        qs = qs.filter(pk__in=ids)
+    return qs
 
 
 class ReviewMixin:
@@ -97,7 +123,8 @@ class ReviewMixin:
 
 class NewsViewSet(ReviewMixin, viewsets.ModelViewSet):
     """Informations. Liste : épinglées d'abord, puis les plus récentes.
-    Filtres : ?pinned=1 (seulement celles épinglées à l'accueil), ?mine=1, ?limit=N.
+    Filtres : ?pinned=1 (seulement celles épinglées à l'accueil), ?mine=1, ?limit=N,
+    ?q=mots, ?tag=clé,clé.
     Chaque publication envoie une notification push (notifs.push).
     Une info pour des audiences (prom's, boquette) n'est visible que de leurs membres et
     de son auteur, pour toutes les actions (liste, lecture, modification)."""
@@ -108,7 +135,9 @@ class NewsViewSet(ReviewMixin, viewsets.ModelViewSet):
     model = News
 
     def get_queryset(self):
-        qs = self._base().select_related("author__profile", "boolss__audience").prefetch_related("audiences", "images")
+        qs = self._base().select_related("author__profile", "boolss__audience").prefetch_related(
+            "audiences", "images", "documents", "tags__audience"
+        )
         qs = qs.annotate(
             n_likes=Count("likes", distinct=True),
             i_like=Exists(NewsLike.objects.filter(news=OuterRef("pk"), user_id=self.request.user.pk)),
@@ -117,6 +146,7 @@ class NewsViewSet(ReviewMixin, viewsets.ModelViewSet):
             return qs
         params = self.request.query_params
         qs, _ = self._listing(qs)
+        qs = search(qs, News, params)
         if params.get("pinned") == "1":
             qs = qs.pinned()
         now = timezone.now()
@@ -146,6 +176,16 @@ class NewsViewSet(ReviewMixin, viewsets.ModelViewSet):
 
         push.schedule(info, push.NEW)  # une seule fois par info (notified_at)
 
+    @action(detail=True, url_path=r"documents/(?P<doc>\d+)")
+    def document(self, request, pk=None, doc=None):
+        """Un PDF joint, pour qui voit l'info. `?dl=1` : à enregistrer plutôt qu'à ouvrir."""
+        from . import documents
+
+        found = self.get_object().documents.filter(pk=doc).first()
+        if found is None:
+            raise NotFound("Document introuvable.")
+        return documents.response(found, request.query_params.get("dl") == "1")
+
     @action(detail=True, methods=["post", "delete"], permission_classes=[IsAuthenticated])
     def like(self, request, pk=None):
         """« J'aime » : POST l'ajoute, DELETE le retire. Pour toute info publiée que ce PG voit."""
@@ -168,7 +208,8 @@ def _day_start(value, name):
 
 class EventViewSet(ReviewMixin, viewsets.ModelViewSet):
     """Liste des événements. Par défaut : à venir (et en cours aujourd'hui).
-    Filtres : ?from=AAAA-MM-JJ&to=AAAA-MM-JJ (to inclus), ?source=kinapp|ecole, ?mine=1.
+    Filtres : ?from=AAAA-MM-JJ&to=AAAA-MM-JJ (to inclus), ?source=kinapp|ecole, ?mine=1,
+    ?q=mots, ?tag=clé,clé.
     La période garde les événements qui la chevauchent : une soirée commencée la veille
     et pas encore finie fait partie de la semaine affichée.
     Comme les infos : un événement pour une boquette n'est vu que de ses membres et de
@@ -179,11 +220,12 @@ class EventViewSet(ReviewMixin, viewsets.ModelViewSet):
     model = Event
 
     def get_queryset(self):
-        qs = self._base().select_related("author__profile").prefetch_related("audiences")
+        qs = self._base().select_related("author__profile").prefetch_related("audiences", "tags__audience")
         if self.action != "list":
             return qs
         params = self.request.query_params
         qs, special = self._listing(qs)
+        qs = search(qs, Event, params)
         if special:
             return qs.order_by("-start") if params.get("mine") == "1" else qs
         start = _day_start(params["from"], "from") if params.get("from") else timezone.localtime().replace(

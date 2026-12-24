@@ -1,14 +1,16 @@
 import type { CSSProperties } from "react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Edt, EventItem, KfetMe, Me, News } from "../api";
 import { DAY_START, eventClass, eventEnd, eventLink, isAllDay, layoutDay } from "../agenda";
 import { useMe } from "../auth";
+import { Legend, SlotText, useHiddenKinds } from "../components/AgendaBits";
 import Avatar from "../components/Avatar";
 import Band from "../components/Band";
 import Icon from "../components/Icon";
 import NextEvent from "../components/NextEvent";
-import { fmtAgo, fmtTime, isoDate } from "../format";
+import { RechargeBubble } from "../components/Recharge";
+import { fmtAgo, isoDate } from "../format";
 import { useApi } from "../hooks";
 import type { MeetingList } from "../votes";
 
@@ -70,6 +72,7 @@ function VoteBanner() {
 function Balance() {
   const { data, error } = useApi<KfetMe>("kfet/me?light=1");
   const balance = data?.linked ? data.balance : null;
+  const [charging, setCharging] = useState(false);
   return (
     <section className="montant">
       <Link to="/kfet" className="montant-txt">
@@ -79,27 +82,28 @@ function Balance() {
           : <span className="small muted">{error ?? (data ? "Relie ta fiche K'fet pour voir ton solde." : "Chargement…")}</span>}
         <span className="small lien">Ouvrir la K'fet ›</span>
       </Link>
-      <Link to="/recharger" className="rech">+ Recharger</Link>
+      <button type="button" className="rech" onClick={() => setCharging(true)}>+ Recharger</button>
+      {charging && <RechargeBubble onClose={() => setCharging(false)} />}
     </section>
   );
 }
 
-/** La journée en cours : événements de la rez et cours Lise, sur une seule colonne. */
+/** La journée en cours, toujours heure par heure : événements de la rez et cours Lise, sur une colonne. */
 function Today({ me }: { me: Me }) {
   const now = new Date();
   const key = isoDate(now);
   const range = `from=${key}&to=${key}`;
   const rez = useApi<EventItem[]>(`events?${range}`);
   const edt = useApi<Edt>(me.lise_id ? `edt?${range}` : null);
+  const kinds = useHiddenKinds();
   const { allDay, slots, hours } = useMemo(() => {
     const day = new Date(`${key}T00:00`);
-    const all = [...(rez.data ?? []), ...(edt.data?.events ?? [])];
+    const all = [...(rez.data ?? []), ...(edt.data?.events ?? [])].filter(kinds.visible);
     const allDay = all.filter((e) => isAllDay(e, day));
     const slots = layoutDay(all.filter((e) => !allDay.includes(e)), day);
     // 8 h à 20 h, plus loin seulement si la soirée est occupée.
     return { allDay, slots, hours: Math.max(12, ...slots.map((s) => Math.ceil((s.top + s.len) / 60))) };
-  }, [rez.data, edt.data, key]);
-  const loading = rez.loading || (!!me.lise_id && edt.loading);
+  }, [rez.data, edt.data, key, kinds.hidden]); // eslint-disable-line react-hooks/exhaustive-deps
   const minutes = now.getHours() * 60 + now.getMinutes() - DAY_START;
   const pct = (m: number) => `${(m / (hours * 60)) * 100}%`;
 
@@ -111,23 +115,19 @@ function Today({ me }: { me: Me }) {
           {allDay.map((e) => <Link key={e.id} to={eventLink(e, key)} className={eventClass(e, "wk-pill")}>{e.title}</Link>)}
         </div>
       )}
-      {slots.length > 0 ? (
-        <div className="day" style={{ "--hours": hours } as CSSProperties}>
-          {Array.from({ length: Math.floor(hours / 2) + 1 }, (_, i) => (
-            <span key={i} className="day-h" style={{ top: pct(i * 120) }}>{DAY_START / 60 + i * 2}h</span>
-          ))}
-          {slots.map((s) => (
-            <Link key={s.e.id} to={eventLink(s.e, key)} className={`${eventClass(s.e, "wk-ev")}${eventEnd(s.e) < now ? " past" : ""}`}
-              style={{ top: pct(s.top), height: pct(s.len), left: `${(s.lane / s.lanes) * 100}%`, width: `${100 / s.lanes}%` }}>
-              <span className="wk-title">{s.e.title}</span>
-              <span className="wk-loc">{[`${fmtTime(s.e.start)}${s.e.end ? ` – ${fmtTime(s.e.end)}` : ""}`, s.e.kind, s.e.location].filter(Boolean).join(" · ")}</span>
-            </Link>
-          ))}
-          {minutes >= 0 && minutes <= hours * 60 && <div className="wk-now" style={{ top: pct(minutes) }} aria-hidden />}
-        </div>
-      ) : (
-        !loading && !allDay.length && <p className="muted">Rien aujourd'hui.</p>
-      )}
+      <div className="day" style={{ "--hours": hours } as CSSProperties}>
+        {Array.from({ length: hours + 1 }, (_, i) => (
+          <span key={i} className="day-h" style={{ top: pct(i * 60) }}>{DAY_START / 60 + i}h</span>
+        ))}
+        {slots.map((s) => (
+          <Link key={s.e.id} to={eventLink(s.e, key)} className={`${eventClass(s.e, "wk-ev")}${eventEnd(s.e) < now ? " past" : ""}`}
+            style={{ top: pct(s.top), height: pct(s.len), left: `${(s.lane / s.lanes) * 100}%`, width: `${100 / s.lanes}%` }}>
+            <SlotText e={s.e} end />
+          </Link>
+        ))}
+        {minutes >= 0 && minutes <= hours * 60 && <div className="wk-now" style={{ top: pct(minutes) }} aria-hidden />}
+      </div>
+      <Legend kinds={kinds} courses={!!me.lise_id} />
       <Link to="/agenda" className="more lien">Tout l'agenda ›</Link>
     </>
   );

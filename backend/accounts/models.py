@@ -20,6 +20,10 @@ class Profile(models.Model):
                                   help_text="Sert seulement à retrouver la fiche Kfet.")
     # Réglages propres à Kinapp, saisis par le PG lui-même (jamais écrits dans niki).
     hide_phone = models.BooleanField("masquer mon numéro", default=False)
+    # Nom affiché dans l'annuaire et sur ses publications. Jamais utilisé pour reconnaître le PG
+    # (fiche Kfet, arbre de fam's, paiement) : là, c'est toujours le nom de niki.
+    custom_first_name = models.CharField("prénom saisi", max_length=46, blank=True)
+    custom_last_name = models.CharField("nom saisi", max_length=46, blank=True)
     custom_bucque = models.CharField("bucque saisie", max_length=46, blank=True,
                                      help_text="Prime sur la bucque de niki (souvent vide).")
     kgibs = models.CharField("kgib's", max_length=20, blank=True,
@@ -42,6 +46,14 @@ class Profile(models.Model):
     # Règles d'usage acceptées (version et date), mémorisé dans Kinapp seulement.
     terms_version = models.CharField("règles d'usage acceptées (version)", max_length=20, blank=True)
     terms_accepted_at = models.DateTimeField("règles d'usage acceptées le", null=True, blank=True)
+
+    @property
+    def effective_first_name(self) -> str:
+        return self.custom_first_name or self.user.first_name
+
+    @property
+    def effective_last_name(self) -> str:
+        return self.custom_last_name or self.user.last_name
 
     # Priorité : saisie du PG > fiche Kfet > niki.
     @property

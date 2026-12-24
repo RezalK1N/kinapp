@@ -32,7 +32,7 @@ def validate_field(field, value):
         from ecole.lise import valid_id
 
         return None if valid_id(value) else "Identifiant Lise au format 2024-1234."
-    if field in ("custom_fams", "kgibs", "custom_bucque") and any(not c.isprintable() for c in value):
+    if field in ("custom_fams", "kgibs", "custom_bucque", "custom_first_name", "custom_last_name") and any(not c.isprintable() for c in value):
         return "Caractères de contrôle interdits."
     return None
 
@@ -60,8 +60,10 @@ def serialize_me(user):
 
     return {
         "username": user.get_username(),
-        "first_name": user.first_name,
-        "last_name": user.last_name,
+        "first_name": profile.effective_first_name if profile else user.first_name,
+        "last_name": profile.effective_last_name if profile else user.last_name,
+        "niki_first_name": user.first_name,
+        "niki_last_name": user.last_name,
         "bucque": profile.effective_bucque if profile else "",
         "niki_bucque": profile.default_bucque if profile else "",
         "kgibs": profile.kgibs if profile else "",
@@ -203,7 +205,7 @@ def logout_view(request):
 @api_view(["GET", "PATCH"])
 def me(request):
     """GET : le PG connecté. PATCH : ses propres infos (hide_phone, notif_level, custom_bucque,
-    kgibs, custom_fams, custom_proms, lise_id), stockées dans Kinapp uniquement : rien n'est écrit dans niki."""
+    custom_first_name, custom_last_name, kgibs, custom_fams, custom_proms, lise_id), stockées dans Kinapp uniquement : rien n'est écrit dans niki."""
     if request.method == "PATCH":
         from .models import Profile
 
@@ -219,7 +221,8 @@ def me(request):
             profile.notif_level = level
             changed.append("notif_level")
         old_lise_id = profile.lise_id
-        for field in ("custom_bucque", "kgibs", "custom_fams", "custom_proms", "lise_id"):
+        for field in ("custom_bucque", "custom_first_name", "custom_last_name", "kgibs", "custom_fams",
+                      "custom_proms", "lise_id"):
             if field in request.data:
                 value = str(request.data[field] or "").strip()
                 max_len = Profile._meta.get_field(field).max_length
@@ -324,6 +327,12 @@ def delete_kinapp_user(user):
     profile = getattr(user, "profile", None)
     if profile:
         forget(profile.lise_id)
+    # Pages des boquettes : ce qu'un Zident a écrit sur lui part ; « masqué » reste masqué.
+    from content.models import AssociationMember
+
+    on_pages = AssociationMember.objects.filter(username__iexact=user.get_username())
+    on_pages.filter(hidden=False).delete()
+    on_pages.update(title="")
     uid = str(user.pk)
     for s in Session.objects.all().iterator():
         if s.get_decoded().get("_auth_user_id") == uid:

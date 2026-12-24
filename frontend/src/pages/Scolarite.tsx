@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api, ApiError, type LiseAbsence, type LiseAbsences, type LiseNote, type LiseNotes, type LiseState, type LiseUe } from "../api";
+import SearchBox from "../components/SearchBox";
+import { matches } from "../text";
 import { formatLiseId } from "./Profile";
 
 /** Onglets Notes et Absences : lus dans Lise avec le compte du PG. La dernière copie
@@ -200,16 +202,19 @@ function NotesList({ page }: { page: LiseNotes }) {
     .sort((a, b) => semNumber(b) - semNumber(a));
   const [semester, setSemester] = useState("");
   const [sort, setSort] = useState<NoteSort>("date");
+  const [q, setQ] = useState("");
   if (page.items.length === 0) return <p className="muted">Aucune note sur Lise pour l'instant.</p>;
-  const shown = page.items.filter((n) => !semester || n.semester === semester);
+  const shown = page.items.filter((n) => (!semester || n.semester === semester) && matches(q, n.title, n.code, n.ue_name, n.teachers));
   return (
     <>
+      <SearchBox value={q} onChange={setQ} placeholder="Chercher une matière" />
       <Choice label="Trier par" value={sort} onChange={setSort}
         options={[["date", "Date"], ["ue", "Matière"], ["semester", "Semestre"]]} />
       {semesters.length > 1 && (
         <Choice label="Afficher" value={semester} onChange={setSemester}
           options={["", ...semesters].map((s) => [s, s || "Toutes"])} />
       )}
+      {!shown.length && <p className="muted">Aucune note à ce nom.</p>}
       {groupNotes(shown, sort).map(([title, notes]) => (
         <section key={title}>
           {title && <h2 className="h-small sc-group">{title}</h2>}
@@ -240,6 +245,7 @@ export function Absences() {
 
 function AbsencesView({ page }: { page: LiseAbsences }) {
   const [view, setView] = useState<"all" | "ue">("all");
+  const [q, setQ] = useState("");
   if (page.items.length === 0) return <p className="muted">Aucune absence sur Lise.</p>;
   return (
     <>
@@ -254,7 +260,8 @@ function AbsencesView({ page }: { page: LiseAbsences }) {
         <button type="button" className={view === "all" ? "on" : ""} aria-pressed={view === "all"} onClick={() => setView("all")}>Vue générale</button>
         <button type="button" className={view === "ue" ? "on" : ""} aria-pressed={view === "ue"} onClick={() => setView("ue")}>Par UE</button>
       </div>
-      {view === "all" ? <ul className="sc-list">{page.items.map((a, i) => <AbsenceRow key={i} a={a} />)}</ul> : <UeList page={page} />}
+      {view === "all" && <SearchBox value={q} onChange={setQ} placeholder="Chercher un cours, un motif" />}
+      {view === "all" ? <ul className="sc-list">{page.items.filter((a) => matches(q, a.ue_code, a.course, a.subject, a.reason, a.teachers)).map((a, i) => <AbsenceRow key={i} a={a} />)}</ul> : <UeList page={page} />}
     </>
   );
 }

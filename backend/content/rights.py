@@ -288,7 +288,8 @@ def short_name(user) -> str:
         return ""
     profile = getattr(user, "profile", None)
     bucque = profile.effective_bucque if profile else ""
-    return (bucque or user.last_name or user.first_name or user.get_username()).strip()
+    last = profile.effective_last_name if profile else user.last_name
+    return (bucque or last or user.first_name or user.get_username()).strip()
 
 
 def on_behalf_of(author, obj) -> list:
@@ -354,7 +355,7 @@ def _targets(rights, kind):
     everyone = rights.everyone_level(kind)
     return (
         LEVEL_NAMES[min(everyone, Level.PUBLISH)] if everyone else None,
-        [{"key": a.key, "label": a.label, "mode": LEVEL_NAMES[min(rights.level(a, kind), Level.PUBLISH)]}
+        [{"key": a.key, "label": a.label, "kind": a.kind, "mode": LEVEL_NAMES[min(rights.level(a, kind), Level.PUBLISH)]}
          for a in rights.channels(kind=kind)],
     )
 

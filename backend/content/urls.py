@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
-from . import bools, manage
+from . import boquettes, bools, manage, tags
 from .views import EventViewSet, NewsViewSet
 
 router = SimpleRouter(trailing_slash=False)
@@ -15,6 +15,13 @@ urlpatterns = router.urls + [
     path("boolss/<int:pk>", bools.remove),
     path("administration/boolss", bools.overview),
     path("administration/boolss/<int:pk>", bools.decide),
+    # Pages des boquettes et tags des publications.
+    path("boquettes", boquettes.overview),
+    path("boquettes/<slug:key>", boquettes.detail),
+    path("boquettes/<slug:key>/membres/<str:username>", boquettes.member),
+    path("tags", tags.available),
+    path("administration/tags", tags.create),
+    path("administration/tags/<slug:key>", tags.detail),
     # Page Administration (rôles, PG, canaux, journal) et page du Zident.
     path("administration", manage.overview),
     path("administration/roles", manage.role_create),

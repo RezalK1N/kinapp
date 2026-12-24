@@ -44,3 +44,6 @@ export function toLocalInput(iso: string | null): string {
 }
 
 export const authorName = (a: { name: string } | null) => (a ? a.name : "");
+
+export const fmtSize = (bytes: number) =>
+  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} Ko` : `${(bytes / 1024 / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`;

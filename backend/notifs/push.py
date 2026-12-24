@@ -57,13 +57,15 @@ def allowed_endpoint(endpoint: str) -> bool:
 # --- Contenu ---------------------------------------------------------------
 
 def author_line(user) -> str:
-    """Prénom Nom "Bucque Fams", comme sur WhatsApp."""
+    """« Bucque Nom fam's » (sans le prénom, demandé par Rézal) ; sans bucque : « Prénom Nom fam's »."""
     if user is None:
         return ""
     profile = getattr(user, "profile", None)
-    name = f"{user.first_name} {user.last_name}".strip() or user.get_username()
-    tag = " ".join(x for x in ((profile.effective_bucque, profile.effective_fams) if profile else ()) if x)
-    return f'{name} "{tag}"' if tag else name
+    if profile is None:
+        return f"{user.first_name} {user.last_name}".strip() or user.get_username()
+    first = profile.effective_bucque or profile.effective_first_name
+    name = " ".join(x for x in (first, profile.effective_last_name) if x) or user.get_username()
+    return f"{name} {profile.effective_fams}".strip()
 
 
 def payload(info, pinned: bool) -> dict:
@@ -256,7 +258,7 @@ def _deliver_review(model, pk):
     data = {
         "title": f"📝 {_kind_word(obj)} à valider : [{obj.title}]",
         "body": f"Proposée par {who}" if who else "Nouvelle proposition",
-        "url": "/publier#a-valider",
+        "url": "/infos?publier=info#a-valider",
         "tag": f"review-{model}-{pk}",
         "important": False,
     }
@@ -279,7 +281,7 @@ def _deliver_decision(model, pk, accepted):
     data = {
         "title": f"{'✅' if accepted else '❌'} [{obj.title}]",
         "body": "Ta proposition a été acceptée et publiée." if accepted else f"Ta proposition a été refusée{note}.",
-        "url": "/publier",
+        "url": "/infos?mes=1",
         "tag": f"decision-{model}-{pk}",
         "important": False,
     }

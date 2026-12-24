@@ -58,6 +58,73 @@ class Audience(models.Model):
         return self.label
 
 
+class Tag(models.Model):
+    """Sujet d'une info ou d'un événement (« Soirée », « Sport », « Élec »…), pour filtrer.
+
+    Deux sortes : les sujets libres, gérés dans la page Administration, et un tag par
+    association (`audience`), créé à la première utilisation (`content/tags.py`)."""
+
+    key = models.SlugField("clé", max_length=60, unique=True)
+    label = models.CharField("nom", max_length=46)
+    audience = models.OneToOneField(
+        Audience, on_delete=models.CASCADE, null=True, blank=True, related_name="tag", verbose_name="association"
+    )
+    order = models.PositiveSmallIntegerField("ordre", default=0)
+
+    class Meta:
+        ordering = ["order", "label"]
+        verbose_name = "tag"
+        verbose_name_plural = "tags"
+
+    @property
+    def name(self) -> str:
+        return self.audience.label if self.audience_id else self.label
+
+    def __str__(self):
+        return self.name
+
+
+class AssociationPage(models.Model):
+    """La page d'une boquette (`/boquettes/<clé>`), écrite par ses Zidents. Tant qu'elle n'est pas
+    publiée, seuls ceux qui la gèrent la voient (`content/boquettes.py`)."""
+
+    audience = models.OneToOneField(Audience, on_delete=models.CASCADE, related_name="page", verbose_name="association")
+    tagline = models.CharField("en une phrase", max_length=120, blank=True)
+    about = models.TextField("présentation", max_length=4000, blank=True)
+    when = models.CharField("où et quand", max_length=277, blank=True)
+    join = models.CharField("nous rejoindre", max_length=277, blank=True)
+    logo = models.ImageField(upload_to="boquettes/", blank=True)
+    cover = models.ImageField("photo de couverture", upload_to="boquettes/", blank=True)
+    published = models.BooleanField("publiée", default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.CharField("modifiée par", max_length=177, blank=True)
+
+    class Meta:
+        verbose_name = "page de boquette"
+        verbose_name_plural = "pages de boquette"
+
+    def __str__(self):
+        return self.audience.label
+
+
+class AssociationMember(models.Model):
+    """Réglage d'un membre sur la page de sa boquette, choisi par le Zident : ce qu'il y fait, ou
+    masqué. Les membres eux-mêmes viennent du groupe LDAP, jamais modifié ici."""
+
+    audience = models.ForeignKey(Audience, on_delete=models.CASCADE, related_name="member_settings", verbose_name="association")
+    username = models.CharField("identifiant niki", max_length=150)
+    title = models.CharField("ce qu'il fait", max_length=46, blank=True)
+    hidden = models.BooleanField("masqué de la page", default=False)
+
+    class Meta:
+        verbose_name = "membre sur la page"
+        verbose_name_plural = "membres sur la page"
+        constraints = [models.UniqueConstraint(fields=["audience", "username"], name="associationmember_unique")]
+
+    def __str__(self):
+        return f"{self.username} · {self.audience}"
+
+
 def _split(text: str) -> set[str]:
     return {x.strip().lower() for x in (text or "").replace("\n", ",").split(",") if x.strip()}
 
@@ -281,6 +348,7 @@ class News(ReviewFields):
     # Vide = tout le monde. Sinon seuls les PG d'au moins une audience la voient et en
     # reçoivent la notification (plus l'auteur). Plusieurs prom's cochées = bi-prom's.
     audiences = models.ManyToManyField(Audience, blank=True, related_name="news", verbose_name="publiée pour")
+    tags = models.ManyToManyField(Tag, blank=True, related_name="news", verbose_name="tags")
     # Sans audience et sans droit « tout le monde » (un Zt qui ne coche rien) : l'auteur seul.
     only_author = models.BooleanField("visible par l'auteur seul", default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -335,6 +403,38 @@ def _delete_news_image_file(sender, instance, **kwargs):
         instance.image.delete(save=False)
 
 
+class NewsDocument(models.Model):
+    """Un PDF joint à une info (`content/documents.py`). Lu par `GET /api/news/<id>/documents/<id>`,
+    donc seulement par qui voit l'info ; le nom du fichier sur le disque est aléatoire."""
+
+    news = models.ForeignKey(News, on_delete=models.CASCADE, related_name="documents")
+    file = models.FileField(upload_to="news/docs/%Y/%m/")
+    name = models.CharField("nom affiché", max_length=120)
+    size = models.PositiveIntegerField("octets", default=0)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "document d'une information"
+        verbose_name_plural = "documents des informations"
+
+    def __str__(self):
+        return self.name
+
+
+@receiver(post_delete, sender=NewsDocument)
+def _delete_news_document_file(sender, instance, **kwargs):
+    if instance.file:
+        instance.file.delete(save=False)
+
+
+@receiver(post_delete, sender=AssociationPage)
+def _delete_page_files(sender, instance, **kwargs):
+    for f in (instance.logo, instance.cover):
+        if f:
+            f.delete(save=False)
+
+
 class Event(ReviewFields):
     """Un créneau de l'agenda. Assez général pour accueillir plusieurs sources :
     les événements publiés dans Kinapp (`kinapp`) et, plus tard, le planning de
@@ -354,6 +454,7 @@ class Event(ReviewFields):
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="events")
     # Comme pour les infos : vide = tout le monde, sinon membres des audiences + auteur.
     audiences = models.ManyToManyField(Audience, blank=True, related_name="events", verbose_name="publié pour")
+    tags = models.ManyToManyField(Tag, blank=True, related_name="events", verbose_name="tags")
     only_author = models.BooleanField("visible par l'auteur seul", default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

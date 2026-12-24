@@ -91,7 +91,7 @@ class InfoPinTests(TestCase):
     def test_author_format(self):
         c = client_for("comm")
         r = c.post("/api/news", {"title": "Objet"}, format="json")
-        self.assertEqual(r.json()["author"]["line"], 'Camille Martin "Kom\' 87"')
+        self.assertEqual(r.json()["author"]["line"], "Kom' Martin 87")
 
     def test_zikfet_publishes_events(self):
         start = (timezone.now() + timedelta(days=1)).isoformat()
@@ -277,9 +277,9 @@ class AudienceTests(TestCase):
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual(r.json()["audiences"], [])
         self.assertFalse(r.json()["only_author"])
-        r = client_for("pg").post("/api/news", {"title": "x", "audiences": ["225", "cercle"]}, format="multipart")
+        r = client_for("pg").post("/api/news", {"title": "x", "audiences": ["224", "225"]}, format="multipart")
         self.assertEqual(r.status_code, 201, r.content)
-        self.assertEqual([a["key"] for a in r.json()["audiences"]], ["225", "cercle"])
+        self.assertEqual([a["key"] for a in r.json()["audiences"]], ["224", "225"])
 
 
 # --- Zidents de boquette (Audience.publisher_users) -------------------------------
@@ -307,7 +307,7 @@ class ZtBoquetteTests(TestCase):
         c = client_for("pg")
         r = c.post("/api/events", {"title": "Réu Elec", "start": start, "audiences": ["elec"]}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
-        self.assertEqual(r.json()["audiences"], [{"key": "elec", "label": "Elec"}])
+        self.assertEqual(r.json()["audiences"], [{"key": "elec", "label": "Elec", "kind": "group"}])
         self.assertTrue(r.json()["can_edit"])
         seen = lambda u: [e["title"] for e in client_for(u).get("/api/events").json()]  # noqa: E731
         self.assertEqual(seen("zikfet"), ["Réu Elec"])
@@ -564,9 +564,16 @@ class ProposalTests(TestCase):
                          "Dupont, au nom de Elec")
 
     def test_mixed_channels_wait_for_the_proposed_one(self, _):
-        r = client_for("pg").post("/api/news", {"title": "Mix", "audiences": ["elec", "226"]}, format="json")
+        role = PublishRole.objects.create(name="225", users="pg")
+        RoleRight.objects.create(role=role, target="audience", audience=Audience.objects.get(key="225"), level=Level.PUBLISH)
+        r = client_for("pg").post("/api/news", {"title": "Mix", "audiences": ["225", "226"]}, format="json")
         self.assertEqual((r.json()["status"], r.json()["pending_for"]), ("pending", ["Prom's 226"]))
-        self.assertEqual(self.titles("zikfet"), [])  # même l'Elec attend
+        self.assertEqual(self.titles("zikfet"), [])  # même la 225 attend
+
+    def test_proms_and_associations_do_not_mix(self, _):
+        r = client_for("pg").post("/api/news", {"title": "Mix", "audiences": ["elec", "226"]}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("pas les deux", r.json()["audiences"][0])
 
     def test_everyone_publisher_and_reviewer_publish_directly(self, _):
         for u in ("zikfet", "comm"):
@@ -628,7 +635,7 @@ class ProposalTests(TestCase):
         self.assertEqual(me["everyone_mode"], "propose")
         self.assertEqual(me["channel_rights"][0], {"key": "tous", "label": "Tout le monde", "level": "propose",
                                                    "event_level": "propose", "by": "Zidents"})
-        self.assertIn({"key": "225", "label": "Prom's 225", "mode": "propose"}, me["info_audiences"])
+        self.assertIn({"key": "225", "label": "Prom's 225", "kind": "proms", "mode": "propose"}, me["info_audiences"])
         self.assertEqual(client_for("comm").get("/api/me").json()["other_groups"], ["com_int"])
         member = client_for("zikfet").get("/api/me").json()["associations"]
         self.assertEqual(member, [{"key": "elec", "label": "Elec", "role": "Membre", "level": None}])

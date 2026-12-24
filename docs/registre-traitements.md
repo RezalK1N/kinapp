@@ -28,12 +28,13 @@ Mise à jour : 2026-12-24 (votes et élections).
 | --- | --- | --- | --- |
 | Identité | identifiant niki, nom, prénom, mail | niki (lecture seule) | Oui, recopiée à chaque connexion |
 | Infos de la rez | bucque, fam's, prom's, chambre (kgib's), téléphone | niki, fiche Kfet (lecture seule) | Copie légère (bucque, fam's, prom's, téléphone pour retrouver la fiche Kfet) |
-| Saisies du PG | bucque, kgib's, fam's, prom's, « masquer mon numéro », photo de profil (facultative, WebP 256 px sans EXIF, original jamais gardé ; affichée à côté de ses informations) | Le PG | Oui |
+| Saisies du PG | bucque, nom et prénom (s'il corrige ceux de niki), kgib's, fam's, prom's, « masquer mon numéro », photo de profil (facultative, WebP 256 px sans EXIF, original jamais gardé ; affichée à côté de ses informations) | Le PG | Oui |
 | Bool'ss et « j'aime » | bool'ss demandés (nom, boquette, état, réponse, validé par qui) ; informations aimées (seul le nombre est affiché) | Le PG ; les admins ou le Zident de la boquette pour la réponse | Oui |
 | Droits | groupes LDAP → rôles | LDAP (lecture seule) | Oui (liste des rôles) |
 | Kfet | solde, consos, rechargements, stats | Kfet GestionKIN (lecture seule) | Non (lu à la demande, cache court) ; lien compte ↔ fiche Kfet |
 | Rechargements | montant, fiche créditée, état, références HelloAsso | Kinapp + VM HelloAsso | Oui |
-| Contenus | informations (objet, message, jusqu'à 10 photos recompressées par le serveur en WebP 2048 px sans EXIF ni GPS, l'original n'est jamais gardé ; épinglage), événements, auteur (affiché : prénom, nom, bucque, fam's) | Les publiants (rôles de la page Administration) ; une proposition est lue par ses valideurs (Com int, admins, Zident de l'association) avant publication | Oui |
+| Pages des boquettes | texte, logo et photo de la page ; membres affichés (bucque, nom, prénom, fam's, prom's, photo de profil), rôle dans la boquette, « ne plus m'afficher » | Le Zident de la boquette ; membres : groupe LDAP géré dans niki | Texte, rôle et masquage seulement ; la liste des membres est relue dans le LDAP |
+| Contenus | informations (objet, message, jusqu'à 10 photos recompressées par le serveur en WebP 2048 px sans EXIF ni GPS, l'original n'est jamais gardé ; jusqu'à 5 PDF gardés tels quels, lus seulement par qui voit l'info ; tags ; épinglage), événements, auteur (affiché : bucque, nom, fam's) | Les publiants (rôles de la page Administration) ; une proposition est lue par ses valideurs (Com int, admins, Zident de l'association) avant publication | Oui |
 | Modération | rôles attribués par login, journal des changements de droits, validations et suspensions (qui, quand, quoi ; jamais le titre d'une publication d'association), suspensions (date de fin, motif, visible du PG concerné) | PG qui gèrent les rôles ou ont la permission journal / suspension | Oui |
 | Notifications | par appareil : adresse d'abonnement (`endpoint` du service push), clés de chiffrement publiques du navigateur, dates de création et de dernier passage ; par compte : choix toutes / épinglées / aucune | Le navigateur du PG, après son autorisation | Oui (table `notifs_pushsubscription`, champ `Profile.notif_level`) |
 | Cours de l'école | identifiant Lise (`2024-1234`, jamais de mot de passe), emploi du temps | Le PG (identifiant), Lise (flux iCal public, lecture seule) | Identifiant : oui, visible par le PG seul (masqué dans l'admin). Cours : non, cache mémoire 1 h, copie de secours 7 j max |
@@ -60,6 +61,7 @@ qu'au PG lui-même et n'est stocké que chiffré.
 | Journal de l'administration | `KINAPP_LOG_DAYS` (365 j par défaut), effacé par `manage.py purge_profils` |
 | Suspensions | Effacées avec le profil |
 | Votes | Bulletins et liens : détruits au dépouillement. Présents et votants : `KINAPP_VOTE_DAYS` (30 j) après la séance, effacés par `purge_profils` (la suppression du profil ne les efface pas avant, pour qu'on ne puisse pas voter deux fois). Résultats : gardés |
+| Rôle affiché sur la page d'une boquette | Jusqu'à son retrait par le Zident ou à la suppression du profil (« ne plus m'afficher » est gardé, pour rester respecté) |
 | Photo de profil, bool'ss, « j'aime » | Jusqu'au retrait par le PG ou à la suppression du profil |
 | Informations et événements | Tant qu'ils sont utiles ; l'auteur est retiré à la suppression du profil. Épinglage à l'accueil : 7 jours au plus |
 | Abonnements aux notifications | Jusqu'à ce que le PG coupe les notifications sur l'appareil, que le service push réponde que l'abonnement n'existe plus (effacé au premier envoi raté), ou suppression du profil (cascade). 10 appareils au plus par compte |

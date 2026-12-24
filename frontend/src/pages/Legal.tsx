@@ -93,9 +93,9 @@ export function Confidentialite() {
           <li><b>Kfet</b> : solde, historique de consos et de rechargements, stats.</li>
           <li><b>Nouveau site Kfet</b>, en test : une copie de ta fiche Kfet (nom, bucque, fam's, prom's, contact, solde), visible de la team Rézal seulement. Les essais ne touchent pas à ton vrai solde.</li>
           <li><b>Droits</b> : tes groupes LDAP (résident, bureau, Kfet…), pour savoir ce que tu peux faire.</li>
-          <li><b>Contenus</b> : les infos (et leurs photos, recompressées sans données de localisation ; l'original envoyé n'est pas gardé) et les événements de l'agenda, avec leur auteur (prénom, nom, bucque, fam's).</li>
+          <li><b>Contenus</b> : les infos (et leurs photos, recompressées sans données de localisation ; l'original envoyé n'est pas gardé ; les PDF joints sont gardés tels quels, avec ce que leur auteur y a mis) et les événements de l'agenda, avec leurs tags et leur auteur (bucque, nom, fam's).</li>
           <li><b>Notifications</b>, si tu les autorises : l'adresse d'abonnement de chaque appareil (fournie par ton navigateur) et ton choix (toutes, épinglées, aucune).</li>
-          <li><b>Ce que tu saisis</b> dans ton profil : bucque, kgib's, fam's, prom's, « masquer mon numéro », et ta photo de profil si tu en mets une (recadrée et réduite, l'original n'est pas gardé).</li>
+          <li><b>Ce que tu saisis</b> dans ton profil : bucque, nom, prénom, kgib's, fam's, prom's, « masquer mon numéro », et ta photo de profil si tu en mets une (recadrée et réduite, l'original n'est pas gardé).</li>
           <li><b>Bool'ss</b> que tu demandes : leur nom, la boquette, et la réponse donnée. <b>J'aime</b> : les infal'ss que tu as aimées.</li>
           <li><b>Votes</b> : ta présence à une séance et le fait que tu as voté, vus par les organisateurs, jamais pour qui. Un lien chiffré avec ton bulletin existe jusqu'au dépouillement (pour retirer le vote d'un absent), puis il est détruit. Présences et votants sont effacés 30 jours après la séance, même si tu supprimes ton profil avant.</li>
           <li><b>Cours de l'école</b>, si tu le choisis : ton identifiant Lise et ton emploi du temps, sans mot de passe.</li>
@@ -156,6 +156,7 @@ export function Confidentialite() {
           <li>Le Drive montre seulement ce que le NAS t'ouvre. L'éditeur de documents tourne sur le serveur de Kinapp : tes documents ne partent chez aucun service extérieur.</li>
           <li>Les changements de droits, validations et suspensions sont notés dans un journal, gardé un an et lu par les admins.</li>
           <li>Une info publiée est visible par tous les résidents connectés, avec le nom, la bucque, la fam's, la prom's et la photo de profil de son auteur, et le bool'ss qu'il a choisi d'afficher.</li>
+          <li>La page d'une boquette montre aux résidents connectés ses membres présents dans l'annuaire (bucque, nom, fam's, prom's, photo de profil, rôle écrit par le Zident). Si tu en fais partie, un bouton sur la page t'en retire tout de suite.</li>
           <li>Sous une infal'ss, on voit le nombre de « j'aime », jamais qui a aimé. Une demande de bool'ss est lue par les admins et le Zident de la boquette.</li>
           <li>
             Rien n'est transmis à l'extérieur, sauf quand tu recharges (le paiement se fait chez HelloAsso), ton

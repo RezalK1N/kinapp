@@ -1,7 +1,7 @@
 from django.db import models
 from rest_framework import serializers
 
-from .models import Bool, Event, News, NewsImage
+from .models import Bool, Event, News, NewsDocument, NewsImage
 
 
 class AuthorField(serializers.Field):
@@ -16,10 +16,10 @@ class AuthorField(serializers.Field):
             "username": user.get_username(),
             "bucque": profile.effective_bucque if profile else "",
             "fams": profile.effective_fams if profile else "",
-            "first_name": user.first_name,
-            "last_name": user.last_name,
+            "first_name": profile.effective_first_name if profile else user.first_name,
+            "last_name": profile.effective_last_name if profile else user.last_name,
             "name": display_name(user),
-            "line": author_line(user),  # Prénom Nom "Bucque Fams"
+            "line": author_line(user),  # Bucque Nom fam's
             "proms": profile.effective_proms if profile else "",
             "avatar": profile.avatar.url if profile and profile.avatar else None,
         }
@@ -43,9 +43,11 @@ class AudiencesMixin:
     `review_note`, `pending_for` (canaux qui attendent une validation)."""
 
     def audiences_repr(self, obj, data):
+        from . import tags
         from .models import Status
 
-        data["audiences"] = [{"key": a.key, "label": a.label} for a in obj.audiences.all()]
+        data["tags"] = [tags.as_json(t) for t in obj.tags.all()]
+        data["audiences"] = [{"key": a.key, "label": a.label, "kind": a.kind} for a in obj.audiences.all()]
         data["only_author"] = obj.only_author
         data["status"] = obj.status
         data["review_note"] = obj.review_note if obj.status == Status.REFUSED else ""
@@ -74,6 +76,18 @@ class AudiencesMixin:
         if obj.author_id == user.id and not can_post(user, kind_of(obj)) and not obj.only_author:
             return False  # ancien publieur qui n'a plus de droit
         return can_edit(user, obj)
+
+    def _validate_tags(self, attrs):
+        """`tags` = clés (« soiree », « asso-elec »). Une nouvelle publication sans tag, pour des
+        associations seulement, prend les leurs."""
+        from . import tags
+        from .models import Audience
+
+        if "tags" in attrs:
+            attrs["tags"] = tags.resolve(attrs["tags"])
+        elif self.instance is None:
+            groups = [a for a in attrs.get("audiences", []) if a.kind == Audience.Kind.GROUP]
+            attrs["tags"] = [tags.for_association(a) for a in groups[: tags.MAX_PER_POST]]
 
     def _validate_audiences(self, attrs):
         """Remplace les clés par les canaux, vérifie le droit d'y publier ou d'y proposer et
@@ -111,6 +125,10 @@ class AudiencesMixin:
             if unknown:
                 raise serializers.ValidationError({"audiences": f"Canal inconnu : {', '.join(sorted(unknown))}."})
             current = set(inst.audiences.values_list("key", flat=True)) if inst else set()
+            if len({a.kind for a in found.values()}) > 1 and keys != current:
+                raise serializers.ValidationError(
+                    {"audiences": "Des prom's ou des boquettes, pas les deux : fais deux publications."}
+                )
             was_public = inst is not None and not current and not inst.only_author
             recheck_all = inst is not None and is_author and inst.status != Status.PUBLISHED
             if me_only:
@@ -155,6 +173,12 @@ class ReviewSerializer(serializers.Serializer):
     note = serializers.CharField(max_length=377, required=False, allow_blank=True)
 
 
+def _tags_field():
+    return serializers.ListField(
+        child=serializers.CharField(allow_blank=True, max_length=60), write_only=True, required=False
+    )
+
+
 def _audiences_field():
     # Vide ou absent = tout le monde (ou l'auteur seul). En multipart, `audiences=` vaut « rien ».
     return serializers.ListField(
@@ -177,6 +201,10 @@ class NewsSerializer(AudiencesMixin, serializers.ModelSerializer):
     remove_images = serializers.ListField(child=serializers.IntegerField(), write_only=True, required=False)
     remove_image = serializers.BooleanField(write_only=True, required=False)
     audiences = _audiences_field()
+    tags = _tags_field()
+    # PDF joints : `documents` = nouveaux fichiers, `remove_documents` = ids à retirer.
+    documents = serializers.ListField(child=serializers.FileField(), write_only=True, required=False)
+    remove_documents = serializers.ListField(child=serializers.IntegerField(), write_only=True, required=False)
     # Certification à côté du nom : un bool'ss accepté de l'auteur, ou rien.
     boolss = serializers.PrimaryKeyRelatedField(
         queryset=Bool.objects.filter(state=Bool.State.ACCEPTED), required=False, allow_null=True
@@ -186,7 +214,7 @@ class NewsSerializer(AudiencesMixin, serializers.ModelSerializer):
         model = News
         fields = [
             "id", "title", "body", "images", "pinned", "pinned_until", "author", "created_at", "updated_at",
-            "can_edit", "remove_images", "remove_image", "audiences", "boolss",
+            "can_edit", "remove_images", "remove_image", "audiences", "boolss", "tags", "documents", "remove_documents",
         ]
         read_only_fields = ["author", "created_at", "updated_at"]
 
@@ -204,6 +232,10 @@ class NewsSerializer(AudiencesMixin, serializers.ModelSerializer):
         ]
         data["images"] = pics
         data["image"] = pics[0]["url"] if pics else None  # première photo (anciens clients)
+        data["documents"] = [
+            {"id": d.id, "name": d.name, "size": d.size, "url": f"/api/news/{obj.pk}/documents/{d.id}"}
+            for d in obj.documents.all()
+        ]
         data["pinned"] = obj.is_pinned
         if not obj.is_pinned:
             data["pinned_until"] = None
@@ -225,6 +257,8 @@ class NewsSerializer(AudiencesMixin, serializers.ModelSerializer):
 
     def validate(self, attrs):
         self._validate_audiences(attrs)
+        self._validate_tags(attrs)
+        self._validate_documents(attrs)
         self._validate_images(attrs)
         return self._validate_pin(attrs)
 
@@ -258,6 +292,35 @@ class NewsSerializer(AudiencesMixin, serializers.ModelSerializer):
         attrs["_new_images"] = done
         attrs["_remove_images"] = remove
         return attrs
+
+    def _validate_documents(self, attrs):
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        from . import documents as D
+
+        files = attrs.pop("documents", None) or []
+        current = set(self.instance.documents.values_list("id", flat=True)) if self.instance else set()
+        remove = set(attrs.pop("remove_documents", None) or []) & current
+        top = D.conf("DOCS_MAX")
+        if len(current) - len(remove) + len(files) > top:
+            raise serializers.ValidationError({"documents": f"{top} PDF maximum par info."})
+        try:
+            attrs["_new_documents"] = [(D.check(f), f) for f in files]
+        except DjangoValidationError as e:
+            raise serializers.ValidationError({"documents": e.messages})
+        attrs["_remove_documents"] = remove
+
+    def _save_documents(self, news, new, remove):
+        from . import documents as D
+
+        for doc in news.documents.filter(id__in=remove):
+            doc.delete()  # le fichier part avec (signal post_delete)
+        last = news.documents.aggregate(m=models.Max("order"))["m"]
+        start = 0 if last is None else last + 1
+        for i, (name, f) in enumerate(new):
+            doc = NewsDocument(news=news, name=name, size=f.size, order=start + i)
+            doc.file.save(D.new_basename(), f, save=False)
+            doc.save()
 
     def _save_images(self, news, new, remove):
         from django.core.files.base import ContentFile
@@ -308,15 +371,20 @@ class NewsSerializer(AudiencesMixin, serializers.ModelSerializer):
     def update(self, instance, validated_data):
         new = validated_data.pop("_new_images", [])
         remove = validated_data.pop("_remove_images", set())
+        docs = validated_data.pop("_new_documents", []), validated_data.pop("_remove_documents", set())
         instance = super().update(instance, validated_data)
         self._save_images(instance, new, remove)
+        self._save_documents(instance, *docs)
+        instance._prefetched_objects_cache = {}  # relire photos, PDF, tags et canaux
         return instance
 
     def create(self, validated_data):
         new = validated_data.pop("_new_images", [])
         validated_data.pop("_remove_images", None)
+        docs = validated_data.pop("_new_documents", []), validated_data.pop("_remove_documents", set())
         instance = super().create(validated_data)
         self._save_images(instance, new, set())
+        self._save_documents(instance, *docs)
         return instance
 
 
@@ -324,12 +392,13 @@ class EventSerializer(AudiencesMixin, serializers.ModelSerializer):
     author = AuthorField(read_only=True)
     can_edit = serializers.SerializerMethodField()
     audiences = _audiences_field()
+    tags = _tags_field()
 
     class Meta:
         model = Event
         fields = [
             "id", "source", "title", "description", "location", "start", "end",
-            "author", "created_at", "updated_at", "can_edit", "audiences",
+            "author", "created_at", "updated_at", "can_edit", "audiences", "tags",
         ]
         read_only_fields = ["source", "author", "created_at", "updated_at"]
 
@@ -338,6 +407,7 @@ class EventSerializer(AudiencesMixin, serializers.ModelSerializer):
 
     def validate(self, attrs):
         self._validate_audiences(attrs)
+        self._validate_tags(attrs)
         start = attrs.get("start", getattr(self.instance, "start", None))
         end = attrs.get("end", getattr(self.instance, "end", None))
         if start and end and end < start:

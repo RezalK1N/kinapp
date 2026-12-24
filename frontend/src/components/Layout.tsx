@@ -15,7 +15,7 @@ const under = (path: string, to: string) => path === to || path.startsWith(`${to
  *  des services. `also` : pages qui comptent comme cet onglet. */
 const TABS = [
   { to: "/", label: "Accueil", icon: "home" },
-  { to: "/infos", label: "Infal'ss", icon: "info", also: ["/publier"] },
+  { to: "/infos", label: "Infal'ss", icon: "info" },
   { to: "/agenda", label: "Agenda", icon: "agenda" },
   { to: "/kfet", label: "K'fet", icon: "kfet", also: ["/recharger"] },
   { to: "/photos", label: "Phot'ss", icon: "photo" },
@@ -90,7 +90,7 @@ export default function Layout() {
         </Link>
         {TABS.slice(LEFT).map((t, i) => tab(t, i + LEFT))}
         {(me.can_publish || me.can_post_info) && (
-          <Link to="/publier" className="btn desk-only nav-publish">Publier</Link>
+          <Link to="/infos?publier=info" className="btn desk-only nav-publish">Publier</Link>
         )}
       </nav>
       <main className="main" ref={main} data-dir={swipeDir}>
@@ -98,7 +98,9 @@ export default function Layout() {
         <NotifPrompt />
         <Outlet />
         <footer className="credit">
-          <p>Usiné par Clio XLVI-77 KIN 225 et Barathym 57 KIN 225</p>
+          <p><b>Crédits</b></p>
+          <p>Usiné par</p>
+          <p>Clio XLVI-77 KIN 225 et Barathym 57 KIN 225</p>
           <p>Design : Wendigo 129µ16 KIN 225</p>
         </footer>
       </main>

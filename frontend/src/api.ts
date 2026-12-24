@@ -4,6 +4,9 @@ export type Me = {
   username: string;
   first_name: string;
   last_name: string;
+  /** Ce que dit niki, avant ce que le PG a corrigé dans son compte. */
+  niki_first_name: string;
+  niki_last_name: string;
   bucque: string;
   display_name: string;
   fams: string;
@@ -99,7 +102,27 @@ export type Author = {
 
 /** À qui s'adresse une information : une prom's (« 225 ») ou une boquette (« cercle »).
  *  `mode` (dans /api/me seulement) : « propose » = la publication attendra une validation. */
-export type Audience = { key: string; label: string; mode?: "publish" | "propose" };
+export type Audience = { key: string; label: string; kind?: "proms" | "group"; mode?: "publish" | "propose" };
+
+/** De quoi parle une publication : un sujet (« Soirée ») ou une association (clé `asso-<canal>`). */
+export type Tag = { key: string; label: string; color: string };
+export type TagList = { topics: Tag[]; associations: Tag[] };
+
+// --- Boquettes ---
+export type BoquetteHead = {
+  key: string; label: string; color: string; tag: string; published: boolean; tagline: string; logo: string | null;
+  role: "Zident" | "Membre" | null; can_manage: boolean;
+};
+export type BoquetteMember = {
+  username: string; name: string; full_name: string; fams: string; proms: string; avatar: string | null; zident: boolean;
+  title: string;
+  /** Seulement pour qui gère la page. `listed` : dans l'annuaire, donc montré aux autres. */
+  custom_title?: string; hidden?: boolean; listed?: boolean; level?: AdminLevel;
+};
+export type Boquette = BoquetteHead & {
+  about: string; when: string; join: string; cover: string | null; group: string;
+  members: BoquetteMember[]; me_hidden: boolean;
+};
 
 export type RightLevel = "propose" | "publish" | "review";
 /** Droit sur un canal, pour les infos et l'agenda ; `by` = le rôle qui le donne. */
@@ -161,6 +184,9 @@ export type Reviewable = {
 /** Une photo d'une info, déjà compressée (WebP) par le serveur. */
 export type NewsPhoto = { id: number; url: string; width: number; height: number };
 
+/** Un PDF joint à une info. */
+export type NewsDocument = { id: number; name: string; size: number; url: string };
+
 /** Une information (page Infos). `title` = objet, `body` = message. */
 export type News = Reviewable & {
   id: number;
@@ -169,6 +195,8 @@ export type News = Reviewable & {
   /** Photos (10 max), dans l'ordre ; `image` = la première. */
   images: NewsPhoto[];
   image: string | null;
+  documents: NewsDocument[];
+  tags: Tag[];
   /** Épinglée à l'accueil en ce moment (jusqu'à `pinned_until`). */
   pinned: boolean;
   pinned_until: string | null;
@@ -201,6 +229,7 @@ export type EventItem = Reviewable & {
   /** Comme pour les infos (vide = tout le monde). Absent pour les cours de l'école. */
   audiences?: Audience[];
   only_author?: boolean;
+  tags?: Tag[];
   /** Cours de l'école : type lisible (« CM », « TD »…) et famille pour la couleur. */
   kind?: string;
   kind_class?: "cm" | "ed" | "tp" | "exam" | "autre";

@@ -12,10 +12,13 @@
 | PG | rôles, canaux ou suspension | rôles d'un PG et d'où ils viennent ; suspendre |
 | Canaux et associations | permission « Gérer les associations et les canaux » | Zidents, nouveau canal, retirer un canal |
 | Bool'ss | permission « Gérer les associations et les canaux » (tous), Zident (ceux de son association, jamais le sien) | accepter, refuser, retirer ; la couleur d'une boquette (admins). Un bool'ss ne donne aucun droit |
-| Mon association | Zident, pour la sienne | quels membres publient ou proposent |
+| Tags | permission « Gérer les associations et les canaux » | sujets proposés à la publication (« Soirée »…) ; chaque association a déjà son tag |
 | À valider | qui valide au moins un canal | accepter, refuser |
 | (page `/votes`) | permission « Organiser les votes » | séances, présents, votes, résultats (`docs/votes.md`) |
 | Journal | permission « Voir le journal » | qui a changé quoi, gardé `KINAPP_LOG_DAYS` jours |
+
+Un Zident règle sa boquette sur sa page (`/boquettes/<clé>`, tuile « Ma Boquette ») : présentation, logo, rôle et
+affichage des membres, qui publie ou propose. Les admins aussi, pour toutes. La liste des membres reste celle de niki.
 
 Niveaux : Rien < Proposer < Publier < Valider. Un PG garde le plus fort de ses rôles ; dans un rôle, une
 exception sur un canal remplace les lignes générales. Le rôle « Admins » est verrouillé. Les groupes

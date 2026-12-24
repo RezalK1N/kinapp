@@ -99,3 +99,11 @@ export const eventClass = (e: EventItem, base: string) =>
 
 /** Ouvre l'agenda à la bonne semaine, sur la fiche de cet événement. */
 export const eventLink = (e: EventItem, day = isoDate(new Date(e.start))) => `/agenda?d=${day}&e=${encodeURIComponent(e.id)}`;
+
+/** Familles de la légende, chacune avec sa couleur : la rez, puis les cours par type. */
+export const LEGEND: [string, string][] = [
+  ["kinapp", "Événement rez"], ["cm", "CM"], ["ed", "ED"], ["tp", "TP"], ["exam", "Merdoy'ss"], ["autre", "Autres cours"],
+];
+export const COURSES = LEGEND.map(([k]) => k).slice(1);
+export const legendKey = (e: EventItem) =>
+  e.source !== "ecole" ? "kinapp" : e.kind_class && COURSES.includes(e.kind_class) ? e.kind_class : "autre";

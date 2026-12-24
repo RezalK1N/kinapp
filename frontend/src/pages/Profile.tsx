@@ -31,7 +31,7 @@ export default function Profile() {
 
   return (
     <div className="page narrow">
-      <Band me={me} title={`${me.bucque || me.display_name} ${me.fams}`.trim()} avatar={<AvatarEdit />} />
+      <Band me={me} title={`${me.bucque || me.display_name} ${me.fams}`.trim()} avatar={<AvatarEdit />} logo />
 
       <MyBoolss />
 
@@ -117,12 +117,15 @@ function DirectoryForm() {
   const me = useMe();
   const { updateMe } = useAuth();
   const [bucque, setBucque] = useState(me.bucque);
+  const [last, setLast] = useState(me.last_name);
+  const [first, setFirst] = useState(me.first_name);
   const [kgibs, setKgibs] = useState(me.kgibs);
   const [fams, setFams] = useState(me.fams);
   const [proms, setProms] = useState(me.proms);
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
-  const dirty = bucque.trim() !== me.bucque || kgibs.trim() !== me.kgibs || fams.trim() !== me.fams || proms !== me.proms;
+  const dirty = bucque.trim() !== me.bucque || kgibs.trim() !== me.kgibs || fams.trim() !== me.fams || proms !== me.proms
+    || last.trim() !== me.last_name || first.trim() !== me.first_name;
   // La prom's de niki peut être hors de la liste (ancienne) : on la garde proposée.
   const promsOptions = me.proms_choices.includes(me.niki_proms) || !me.niki_proms
     ? me.proms_choices : [...me.proms_choices, me.niki_proms];
@@ -133,11 +136,12 @@ function DirectoryForm() {
     setState("saving");
     setError(null);
     try {
-      // Bucque identique à celle de niki : on n'enregistre rien de spécial.
       // Une valeur identique à celle de niki n'est pas enregistrée à part.
       const own = (v: string, niki: string) => (v.trim() === niki ? "" : v.trim());
       await updateMe({
         custom_bucque: own(bucque, me.niki_bucque),
+        custom_last_name: own(last, me.niki_last_name),
+        custom_first_name: own(first, me.niki_first_name),
         kgibs: kgibs.trim(),
         custom_fams: own(fams, me.niki_fams),
         custom_proms: own(proms, me.niki_proms),
@@ -153,20 +157,24 @@ function DirectoryForm() {
     <form className="form" onSubmit={submit}>
       <div className="row">
         <label>Bucque<input value={bucque} maxLength={46} placeholder={me.niki_bucque || "ta bucque"}
-          onChange={(e) => { setBucque(e.target.value); setState("idle"); }} /></label>
-        <label>Kgib's<input value={kgibs} maxLength={20} placeholder="n° de chambre"
-          onChange={(e) => { setKgibs(e.target.value); setState("idle"); }} /></label>
-      </div>
-      <div className="row">
-        <label>Fam's<input value={fams} maxLength={20}
+          onChange={(e) => edit(setBucque)(e.target.value)} /></label>
+        <label>Fam'ss<input value={fams} maxLength={20}
           title="Lettres, chiffres, tirets, symboles : XLVI-77, 129μ16…" placeholder={me.niki_fams || "ex. 46-77"}
           onChange={(e) => edit(setFams)(e.target.value)} /></label>
-        <label>Prom's
+        <label>Prom'ss
           <select value={proms} onChange={(e) => edit(setProms)(e.target.value)}>
             {!proms && <option value="">–</option>}
             {promsOptions.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
         </label>
+      </div>
+      <div className="row">
+        <label>Nom<input value={last} maxLength={46} placeholder={me.niki_last_name || "ton nom"} autoComplete="family-name"
+          onChange={(e) => edit(setLast)(e.target.value)} /></label>
+        <label>Prénom<input value={first} maxLength={46} placeholder={me.niki_first_name || "ton prénom"} autoComplete="given-name"
+          onChange={(e) => edit(setFirst)(e.target.value)} /></label>
+        <label>K'gib'ss<input value={kgibs} maxLength={20} placeholder="n° de chambre"
+          onChange={(e) => edit(setKgibs)(e.target.value)} /></label>
       </div>
       <p className="muted small">Ces infos sont enregistrées dans Kinapp uniquement, niki n'est pas modifié.</p>
       <label className="check">
@@ -260,7 +268,7 @@ function DeleteProfile() {
   return (
     <div className="danger-box">
       <p className="small">
-        Kinapp efface ce qu'elle garde sur toi : tes saisies (bucque, kgib's, fam's, prom's, identifiant Lise), ta photo,
+        Kinapp efface ce qu'elle garde sur toi : tes saisies (bucque, nom, prénom, kgib's, fam's, prom's, identifiant Lise), ta photo,
         tes bool'ss et tes « j'aime »,
         « masquer mon numéro », le lien vers ta fiche Kfet et tes sessions. Tes actus restent, sans auteur ; la trace de tes
         rechargements reste pour la compta.
@@ -308,11 +316,22 @@ function NotifSettings() {
     }
   };
 
-  const enable = () => run(async () => {
-    const p = await enablePush(config.data!.public_key);
-    localStorage.removeItem(OFF_HERE);
-    setHere(p === "granted");
-    return p === "granted" ? "Notifications activées sur cet appareil." : "Autorisation refusée par le navigateur.";
+  /** Choisir « Toutes » ou « Épinglées » active aussi cet appareil ; « Aucune » coupe tout (réglage du
+   *  compte). L'autorisation se demande en premier : l'iPhone l'exige pendant le toucher. */
+  const choose = (level: NotifLevel) => run(async () => {
+    let note: string | null = null;
+    if (level !== "none" && config.data?.enabled && pushSupported() && permission() !== "denied") {
+      try {
+        const granted = (await enablePush(config.data.public_key)) === "granted";
+        if (granted) localStorage.removeItem(OFF_HERE);
+        setHere(granted);
+        note = granted ? "Notifications actives sur cet appareil." : "Le navigateur n'a pas donné l'autorisation : cet appareil ne recevra rien.";
+      } catch (e) {
+        note = (e as Error).message;
+      }
+    }
+    await updateMe({ notif_level: level });
+    return level === "none" ? "Tu ne recevras plus de notification." : note;
   });
   const disable = () => run(async () => {
     await disablePushHere();
@@ -338,7 +357,7 @@ function NotifSettings() {
     );
   else if (perm === "denied")
     device = <p className="muted small">Notifications bloquées pour Kinapp dans les réglages du navigateur ou du téléphone : réautorise-les là-bas.</p>;
-  else if (here)
+  else if (here && me.notif_level !== "none")
     device = (
       <div className="row notif-row">
         <span className="ok small">Activées sur cet appareil</span>
@@ -346,15 +365,15 @@ function NotifSettings() {
         <button className="link" onClick={disable} disabled={busy}>Couper sur cet appareil</button>
       </div>
     );
-  else device = <button className="btn sm" onClick={enable} disabled={busy}>Activer sur cet appareil</button>;
+  else device = <p className="muted small">{me.notif_level === "none" ? "" : "Cet appareil ne reçoit rien pour l'instant : touche ton choix ci-dessus pour l'activer."}</p>;
 
   return (
     <section>
-      <p className="muted small">Quelles infos te notifier, sur tous tes appareils :</p>
+      <p className="muted small">Quelles infos te notifier, sur tous tes appareils. Ton choix active aussi celui-ci.</p>
       <div className="seg three" role="radiogroup" aria-label="Notifications">
         {LEVELS.map(([v, label]) => (
           <button key={v} role="radio" aria-checked={me.notif_level === v} className={me.notif_level === v ? "on" : ""}
-            onClick={() => updateMe({ notif_level: v }).catch((e: Error) => setMsg(e.message))}>
+            disabled={busy} onClick={() => choose(v)}>
             {label}
           </button>
         ))}
@@ -394,7 +413,7 @@ function MyRights() {
         <ul className="rights-list">
           {assoc.map((a) => (
             <li key={a.key}>
-              <span>{a.label}</span>
+              <Link to={`/boquettes/${a.key}`}>{a.label}</Link>
               <span className={`rights-role${a.role === "Membre" ? " muted" : ""}`}>{a.role}</span>
             </li>
           ))}
@@ -417,7 +436,7 @@ function MyRights() {
       ) : <p className="muted small">Nulle part pour l'instant.</p>}
       <p className="muted small">
         Associations et rôles viennent du LDAP (groupes gérés dans niki) ; les droits de publication se règlent
-        dans l'administration de Kinapp{canAdminister(me) ? "." : " : demande à un admin ou à ton Zident."}
+        dans l'administration de Kinapp ou sur la page de ta boquette{canAdminister(me) ? "." : " : demande à un admin ou à ton Zident."}
       </p>
       {canAdminister(me) && <Link to="/gestion" className="btn ghost sm">Ouvrir l'administration</Link>}
     </section>

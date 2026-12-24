@@ -20,6 +20,8 @@ export type MeChanges = {
   notif_level?: NotifLevel;
   lise_id?: string;
   custom_bucque?: string;
+  custom_first_name?: string;
+  custom_last_name?: string;
   kgibs?: string;
   custom_fams?: string;
   custom_proms?: string;
