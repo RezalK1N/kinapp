@@ -8,6 +8,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
+import Logo from "../components/Logo";
 import { useApi } from "../hooks";
 
 export type Legal = {
@@ -94,7 +95,8 @@ export function Confidentialite() {
           <li><b>Droits</b> : tes groupes LDAP (résident, bureau, Kfet…), pour savoir ce que tu peux faire.</li>
           <li><b>Contenus</b> : les infos (et leurs photos, recompressées sans données de localisation ; l'original envoyé n'est pas gardé) et les événements de l'agenda, avec leur auteur (prénom, nom, bucque, fam's).</li>
           <li><b>Notifications</b>, si tu les autorises : l'adresse d'abonnement de chaque appareil (fournie par ton navigateur) et ton choix (toutes, épinglées, aucune).</li>
-          <li><b>Ce que tu saisis</b> dans ton profil : bucque, kgib's, fam's, prom's, « masquer mon numéro ».</li>
+          <li><b>Ce que tu saisis</b> dans ton profil : bucque, kgib's, fam's, prom's, « masquer mon numéro », et ta photo de profil si tu en mets une (recadrée et réduite, l'original n'est pas gardé).</li>
+          <li><b>Bool'ss</b> que tu demandes : leur nom, la boquette, et la réponse donnée. <b>J'aime</b> : les infal'ss que tu as aimées.</li>
           <li><b>Cours de l'école</b>, si tu le choisis : ton identifiant Lise et ton emploi du temps, sans mot de passe.</li>
           <li><b>Notes et absences</b>, si tu te connectes à Lise dans ces onglets : la dernière copie de tes notes et absences, et ton mot de passe de l'école <b>seulement si tu coches « Rester connecté »</b>. Tout est chiffré avec une clé gardée par ton appareil. Dans Moyennes, ton choix pour relier le code d'une évaluation à sa ligne de l'Excel, effacé quand le vote est terminé (jamais la note ni la moyenne).</li>
           <li><b>Photos</b> : les photos des albums publiés par les admins, où tu peux apparaître, et tes éventuelles demandes de retrait.</li>
@@ -152,7 +154,8 @@ export function Confidentialite() {
           </li>
           <li>Le Drive montre seulement ce que le NAS t'ouvre. L'éditeur de documents tourne sur le serveur de Kinapp : tes documents ne partent chez aucun service extérieur.</li>
           <li>Les changements de droits, validations et suspensions sont notés dans un journal, gardé un an et lu par les admins.</li>
-          <li>Une info publiée est visible par tous les résidents connectés, avec le nom, la bucque et la fam's de son auteur.</li>
+          <li>Une info publiée est visible par tous les résidents connectés, avec le nom, la bucque, la fam's, la prom's et la photo de profil de son auteur, et le bool'ss qu'il a choisi d'afficher.</li>
+          <li>Sous une infal'ss, on voit le nombre de « j'aime », jamais qui a aimé. Une demande de bool'ss est lue par les admins et le Zident de la boquette.</li>
           <li>
             Rien n'est transmis à l'extérieur, sauf quand tu recharges (le paiement se fait chez HelloAsso), ton
             identifiant Lise (et ton mot de passe de l'école pour les notes et absences), envoyé à Lise seulement, et les notifications : elles passent par
@@ -165,7 +168,7 @@ export function Confidentialite() {
       <section className="card">
         <h2 className="h-small">Combien de temps</h2>
         <ul>
-          <li>Ton profil Kinapp (tes saisies) est effacé après {retention(legal)} sans connexion, ou tout de suite si tu le demandes.</li>
+          <li>Ton profil Kinapp (tes saisies) est effacé après {retention(legal)} sans connexion, ou tout de suite si tu le demandes, avec ta photo, tes bool'ss et tes « j'aime ».</li>
           <li>Les infos lues dans niki, la Kfet et le LDAP restent dans ces outils, avec leurs propres règles.</li>
           <li>Tes cours ne sont pas enregistrés : Kinapp les garde en mémoire 7 jours au plus, pour les afficher si Lise ne répond pas.</li>
           <li>Ton accès à Lise et la copie de tes notes et absences : 12 h, ou 180 jours si tu coches « Rester connecté ». Effacés tout de suite avec « Oublier mon accès à Lise », ta déconnexion de Kinapp sur cet appareil, ou ton profil.</li>
@@ -247,7 +250,7 @@ export function TermsGate() {
   return (
     <div className="login">
       <div className="login-card lg-terms">
-        <img className="logo big" src="/pwa-192.png" alt="" />
+        <Logo size={72} />
         <h1>Règles d'usage</h1>
         <p className="muted">Kinapp montre des infos sur les résidents. En l'utilisant, tu t'engages à :</p>
         <ul>{TERMS.map((t) => <li key={t}>{t}</li>)}</ul>

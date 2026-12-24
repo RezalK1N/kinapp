@@ -43,11 +43,15 @@ def enforce_csrf(request):
     SessionAuthentication().enforce_csrf(request)
 
 
+AVATAR_PX = 256  # photo de profil : affichée au plus en 54 px (écrans très denses compris)
+
+
 def serialize_me(user):
     from .models import Profile
 
     profile = Profile.objects.filter(user=user).first()  # toujours frais (saisies, fiche Kfet)
     roles = R.user_roles(user)
+    from content import bools
     from content.rights import my_rights, rights_for
 
     rights = rights_for(user)
@@ -94,6 +98,10 @@ def serialize_me(user):
         "admin_perms": mine["perms"],
         "managed_associations": mine["manages"],
         "suspension": mine["suspension"],
+        # Page Compte : photo de profil, mes bool'ss ; bool'ss que ce PG doit valider.
+        "avatar": profile.avatar.url if profile and profile.avatar else None,
+        "boolss": bools.of(user),
+        "boolss_to_review": bools.waiting_for(user),
         "notif_level": profile.notif_level if profile else Profile.NOTIF_ALL,
         "is_admin": R.is_admin(user),
         "can_access_admin": user.is_staff,
@@ -229,6 +237,41 @@ def me(request):
 
             forget(old_lise_id)  # l'EDT de l'ancien identifiant ne reste pas en cache
         request.user.refresh_from_db()
+    return Response(serialize_me(request.user))
+
+
+@api_view(["POST", "DELETE"])
+def avatar(request):
+    """Photo de profil : POST (fichier `photo`) la remplace, DELETE l'enlève. Recadrée en carré
+    et recompressée comme les photos des infos ; l'original n'est jamais gardé."""
+    from django.core.exceptions import ValidationError
+    from django.core.files.base import ContentFile
+
+    from content import images
+
+    from .models import Profile
+
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    data = None
+    if request.method == "POST":
+        photo = request.FILES.get("photo")
+        if photo is None:
+            return Response({"detail": "Choisis une photo."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            images.check_size(photo)
+            data, _, _ = images.compress(photo, square=AVATAR_PX)
+        except ValidationError as e:
+            return Response({"detail": e.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
+        finally:
+            photo.close()
+    old = profile.avatar.name
+    if data:
+        profile.avatar.save(images.new_basename(), ContentFile(data), save=False)
+    else:
+        profile.avatar = ""
+    profile.save(update_fields=["avatar"])
+    if old:
+        profile._meta.get_field("avatar").storage.delete(old)
     return Response(serialize_me(request.user))
 
 

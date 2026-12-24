@@ -20,7 +20,7 @@ import Machines from "./pages/Machines";
 import Photos, { PhotoAlbum } from "./pages/Photos";
 import PhotosManage, { PhotosManageAlbum } from "./pages/PhotosManage";
 import Recharger, { RechargeReturn } from "./pages/Recharger";
-import Kfet, { KfetGeneralStats, KfetPgView } from "./pages/Kfet";
+import Kfet, { KfetGeneralStats, KfetHistory, KfetPgView } from "./pages/Kfet";
 import { Confidentialite, MentionsLegales, TermsGate } from "./pages/Legal";
 
 // Site de caisse : gros et réservé à quelques PG, chargé seulement quand on l'ouvre.
@@ -43,7 +43,7 @@ export default function App() {
   }
   return (
     <Routes>
-      {me.can_caisse && <Route path="caisse/*" element={<Suspense fallback={<div className="splash">Kfet</div>}><Caisse /></Suspense>} />}
+      {me.can_caisse && <Route path="caisse/*" element={<Suspense fallback={<div className="splash">K'fet</div>}><Caisse /></Suspense>} />}
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="infos" element={<Infos />} />
@@ -53,6 +53,8 @@ export default function App() {
         <Route path="arbre" element={<ArbreFams />} />
         <Route path="kfet" element={<Kfet />} />
         <Route path="kfet/pg/:id" element={<KfetPgView />} />
+        <Route path="kfet/historique" element={<KfetHistory />} />
+        <Route path="kfet/pg/:id/historique" element={<KfetHistory />} />
         <Route path="kfet/stats" element={<KfetGeneralStats />} />
         <Route path="recharger" element={<Recharger />} />
         <Route path="recharger/retour/:id" element={<RechargeReturn kind="retour" />} />

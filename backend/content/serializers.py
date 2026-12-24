@@ -1,7 +1,7 @@
 from django.db import models
 from rest_framework import serializers
 
-from .models import Event, News, NewsImage
+from .models import Bool, Event, News, NewsImage
 
 
 class AuthorField(serializers.Field):
@@ -20,6 +20,8 @@ class AuthorField(serializers.Field):
             "last_name": user.last_name,
             "name": display_name(user),
             "line": author_line(user),  # Prénom Nom "Bucque Fams"
+            "proms": profile.effective_proms if profile else "",
+            "avatar": profile.avatar.url if profile and profile.avatar else None,
         }
 
 
@@ -175,12 +177,16 @@ class NewsSerializer(AudiencesMixin, serializers.ModelSerializer):
     remove_images = serializers.ListField(child=serializers.IntegerField(), write_only=True, required=False)
     remove_image = serializers.BooleanField(write_only=True, required=False)
     audiences = _audiences_field()
+    # Certification à côté du nom : un bool'ss accepté de l'auteur, ou rien.
+    boolss = serializers.PrimaryKeyRelatedField(
+        queryset=Bool.objects.filter(state=Bool.State.ACCEPTED), required=False, allow_null=True
+    )
 
     class Meta:
         model = News
         fields = [
             "id", "title", "body", "images", "pinned", "pinned_until", "author", "created_at", "updated_at",
-            "can_edit", "remove_images", "remove_image", "audiences",
+            "can_edit", "remove_images", "remove_image", "audiences", "boolss",
         ]
         read_only_fields = ["author", "created_at", "updated_at"]
 
@@ -201,7 +207,21 @@ class NewsSerializer(AudiencesMixin, serializers.ModelSerializer):
         data["pinned"] = obj.is_pinned
         if not obj.is_pinned:
             data["pinned_until"] = None
+        from .bools import as_json
+
+        shown = obj.boolss
+        data["boolss"] = as_json(shown) if shown and shown.state == Bool.State.ACCEPTED else None
+        user = self.context["request"].user
+        # Annotés par la vue ; recalculés pour une info qui vient d'être enregistrée.
+        data["likes"] = obj.n_likes if hasattr(obj, "n_likes") else obj.likes.count()
+        data["liked"] = obj.i_like if hasattr(obj, "i_like") else obj.likes.filter(user_id=user.pk).exists()
         return data
+
+    def validate_boolss(self, value):
+        author_id = self.instance.author_id if self.instance else self.context["request"].user.pk
+        if value is not None and value.user_id != author_id:
+            raise serializers.ValidationError("Ce bool'ss n'est pas à l'auteur de l'info.")
+        return value
 
     def validate(self, attrs):
         self._validate_audiences(attrs)

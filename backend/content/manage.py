@@ -24,6 +24,7 @@ from rest_framework.response import Response
 
 from . import audiences as A
 from . import log
+from .bools import channel_color
 from .models import ActionLog, Audience, ChannelGrant, Level, PublishRole, RoleRight, Suspension
 from .rights import ALL, KINDS, PERMS, forget, is_live_admin, right_rows, rights_for
 
@@ -303,6 +304,7 @@ def _rights_rows(value) -> list[dict]:
 def _channel_json(a, people) -> dict:
     return {
         "key": a.key, "label": a.label, "kind": a.kind, "value": a.value, "active": a.active,
+        "color": channel_color(a),
         "zidents": [_who(people, u) for u in sorted(a.publisher_user_set())],
         "grants": [{**_who(people, g.username), "level": g.level} for g in a.grants.all()],
     }
@@ -413,6 +415,13 @@ def channel_detail(request, key):
             changes.append(f"renommé en « {label} »")
     if "active" in request.data and bool(request.data["active"]) != a.active:
         changes.append("proposé" if request.data["active"] else "plus proposé")
+    if "color" in request.data:
+        color = str(request.data["color"] or "").strip()
+        if color and not COLOR.match(color):
+            raise ValidationError({"detail": "Couleur attendue au format #ffcc33."})
+        if color != a.color:
+            changes.append("couleur des bool'ss changée")
+            a.color = color
     if "zidents" in request.data:
         if a.kind != Audience.Kind.GROUP:
             raise ValidationError({"detail": "Une prom's n'a pas de Zident."})

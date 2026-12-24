@@ -1,7 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, type PhotoAlbumPage, type PhotoAlbums, type PhotoFolder, type PhotoItem } from "../api";
+import Icon from "../components/Icon";
 import { useApi } from "../hooks";
+
+// Pastels de la charte : chaque album et chaque dossier garde la sienne.
+const TINTS = ["#8fc8f0", "#ffcc33", "#ff9d7a", "#4be39a", "#c3a6ff", "#6cc4ff", "#ffb3d1", "#d7e86b", "#e8d5b0"];
+const tint = (id: number) => ({ "--tint": TINTS[id % TINTS.length] }) as CSSProperties;
 
 export const fmtDate = (d: string | null) =>
   d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
@@ -22,12 +27,12 @@ export default function Photos() {
   return (
     <div className="page">
       <div className="ph-head">
-        <h1>{here ? here.title : "Photos"}</h1>
+        <h1>{here ? here.title : "Phot'ss"}</h1>
         {data?.can_manage && <Link to="/photos/gestion" className="btn ghost sm">Gérer</Link>}
       </div>
       {folderId !== null && (
         <nav className="ph-trail small" aria-label="Dossiers">
-          <Link to="/photos">Photos</Link>
+          <Link to="/photos">Phot'ss</Link>
           {trail.slice(0, -1).map((f) => (
             <span key={f.id}> › <Link to={`/photos/dossier/${f.id}`}>{f.title}</Link></span>
           ))}
@@ -46,7 +51,7 @@ export default function Photos() {
         <ul className="ph-folders">
           {subs.map((f) => (
             <li key={f.id}>
-              <Link to={`/photos/dossier/${f.id}`} className="ph-folder">
+              <Link to={`/photos/dossier/${f.id}`} className="ph-folder" style={tint(f.id)}>
                 <span className="ph-folder-ico" aria-hidden="true" />
                 <span className="ph-folder-title">{f.title}</span>
                 <span className="muted small">{f.albums} album{f.albums > 1 ? "s" : ""}</span>
@@ -60,10 +65,10 @@ export default function Photos() {
           {albums.map((a) => (
             <li key={a.id}>
               <Link to={`/photos/${a.id}`} className="ph-album">
-                <div className="ph-cover">{a.cover && <img src={a.cover} alt="" loading="lazy" />}</div>
+                <div className="ph-cover" style={tint(a.id)}>{a.cover ? <img src={a.cover} alt="" loading="lazy" /> : <Icon name="photo" size={34} />}</div>
                 <div className="ph-album-title">{a.title}</div>
                 <div className="muted small">
-                  {[fmtDate(a.date), `${a.count} photo${a.count > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}
+                  {[fmtDate(a.date), `${a.count} phot'ss`].filter(Boolean).join(" · ")}
                 </div>
                 {a.proms && a.proms.length > 0 && <div className="ph-proms small">Visible par {a.proms.join(", ")}</div>}
               </Link>
@@ -126,7 +131,7 @@ export function PhotoAlbum() {
     <div className="page">
       <Link to={folder ? `/photos/dossier/${folder}` : "/photos"} className="muted small ph-back">← Albums</Link>
       <h1>{title || "Album"}</h1>
-      {total !== null && <p className="muted small">{total} photo{total > 1 ? "s" : ""}</p>}
+      {total !== null && <p className="muted small">{total} phot'ss</p>}
       {error && <p className="error">{error}</p>}
       <ul className="ph-grid">
         {photos.map((p, i) => (
@@ -235,7 +240,7 @@ function Viewer({ photos, index, originals, onIndex, onClose, onRemoved }: {
           </div>
         ) : (
           <div className="ph-row">
-            {originals && <a className="btn ghost" href={`/api/photos/${p.id}/original`} download>Télécharger l'original</a>}
+            {originals && <a className="btn go" href={`/api/photos/${p.id}/original`} download>Télécharger l'original</a>}
             <button type="button" className="btn ghost" onClick={() => setAsking(true)}>Demander le retrait</button>
           </div>
         )}

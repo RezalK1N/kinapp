@@ -1,6 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, type KfetClaim, type KfetFiche, type KfetItem, type KfetMe, type KfetPersonalStats, type KfetPg, type KfetPgPage, type KfetStats, type PieSlice } from "../api";
+import { api, type KfetClaim, type KfetFiche, type KfetItem, type KfetMe, type KfetPersonalStats, type KfetPg, type KfetPgPage, type KfetStats } from "../api";
+import { useMe } from "../auth";
+import Avatar from "../components/Avatar";
+import Columns from "../components/Columns";
+import Pie from "../components/Pie";
 import { useApi } from "../hooks";
 
 const euros = (v: string) =>
@@ -8,13 +12,29 @@ const euros = (v: string) =>
 const when = (ts: number) =>
   new Date(ts * 1000).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 
-/** Page Kfet : recherche de PG tout en haut, puis mon compte et mes stats. */
+const name = (p: { bucque: string; name?: string }, fallback = "") => p.bucque || p.name || fallback;
+
+/** Titre et boutons « Mon compte » / « Stats K'fet ». */
+function Head({ on }: { on?: "me" | "stats" }) {
+  return (
+    <div className="kf-head">
+      <h1>K'fet</h1>
+      <nav className="kf-tabs" aria-label="K'fet">
+        <Link to="/kfet" aria-current={on === "me" ? "page" : undefined}>Mon compte</Link>
+        <Link to="/kfet/stats" aria-current={on === "stats" ? "page" : undefined}>Stats K'fet</Link>
+      </nav>
+    </div>
+  );
+}
+
+/** Mon compte : recherche de PG, solde, stats ; l'historique a sa page. */
 export default function Kfet() {
+  const user = useMe();
   const me = useApi<KfetMe>("kfet/me");
   const linked = me.data?.linked ? me.data : null;
   return (
     <div className="page narrow">
-      <h1>Kfet</h1>
+      <Head on="me" />
       {(!me.data || !linked || linked.can_see_others) && <TopSearch myId={linked?.id} />}
       {me.data?.can_validate && <Claims />}
       {me.loading && <p className="muted">Chargement…</p>}
@@ -22,15 +42,11 @@ export default function Kfet() {
       {me.data && !me.data.linked && <ClaimFiche pending={me.data.pending} onDone={me.reload} />}
       {linked && (
         <>
-          <Balance value={linked.balance} label="Mon solde" />
-          <PersonalStats s={linked.stats} title="Mes 12 derniers mois" />
-          <History base="kfet/me" />
+          <Who avatar={<Avatar who={user} />} title={name(linked, user.display_name)} fams={linked.fams} proms={linked.proms} />
+          <Balance value={linked.balance} history="/kfet/historique" />
+          <PersonalStats s={linked.stats} />
         </>
       )}
-      <Link to="/kfet/stats" className="card nav-card">
-        <h2 className="h-small">Stats générales</h2>
-        <span>Toute la Kfet sur 30 jours →</span>
-      </Link>
     </div>
   );
 }
@@ -41,18 +57,31 @@ export function KfetPgView() {
   const { data, error, loading } = useApi<KfetPgPage>(`kfet/pg/${id}`);
   return (
     <div className="page narrow">
-      <Link to="/kfet" className="more">← Kfet</Link>
+      <Head />
+      <TopSearch />
       {loading && <p className="muted">Chargement…</p>}
       {error && <p className="error">{error}</p>}
       {data && (
         <>
-          <h1>{data.bucque || data.name}</h1>
-          <p className="muted">{[data.bucque && data.name, data.fams && `Fam's ${data.fams}`, data.proms && `Prom's ${data.proms}`].filter(Boolean).join(" · ")}</p>
-          {data.balance !== null && <Balance value={data.balance} label="Solde" />}
-          <PersonalStats s={data.stats} title="12 derniers mois" />
-          <History base={`kfet/pg/${data.id}`} />
+          <Who avatar={<Avatar who={{ first_name: name(data), last_name: "", avatar: null }} />} title={name(data)}
+            sub={data.bucque && data.name} fams={data.fams} proms={data.proms} />
+          <Balance value={data.balance} history={`/kfet/pg/${data.id}/historique`} target={data} />
+          <PersonalStats s={data.stats} />
         </>
       )}
+    </div>
+  );
+}
+
+/** L'historique, le mien ou celui d'un autre PG. */
+export function KfetHistory() {
+  const { id } = useParams();
+  const pg = useApi<KfetPgPage>(id ? `kfet/pg/${id}` : null);
+  return (
+    <div className="page narrow">
+      <Link to={id ? `/kfet/pg/${id}` : "/kfet"} className="more lien">← Retour</Link>
+      <h1>Historique{pg.data ? ` de ${name(pg.data)}` : ""}</h1>
+      <History base={id ? `kfet/pg/${id}` : "kfet/me"} />
     </div>
   );
 }
@@ -60,8 +89,7 @@ export function KfetPgView() {
 export function KfetGeneralStats() {
   return (
     <div className="page narrow">
-      <Link to="/kfet" className="more">← Kfet</Link>
-      <h1>Stats générales</h1>
+      <Head on="stats" />
       <GeneralStats />
     </div>
   );
@@ -72,90 +100,96 @@ function TopSearch({ myId }: { myId?: number }) {
   return (
     <SearchPg
       onPick={(p) => navigate(p.id === myId ? "/kfet" : `/kfet/pg/${p.id}`)}
-      placeholder="Chercher un PG : bucque, nom, fam's, prom's…"
+      placeholder="Chercher un PG (bucque, nom, fam's)"
     />
   );
 }
 
-function Balance({ value, label }: { value: string; label: string }) {
-  const negative = Number(value) < 0;
+function Who({ avatar, title, sub, fams, proms }: { avatar: ReactNode; title: string; sub?: string; fams: string; proms: string }) {
   return (
-    <section className={`card balance${negative ? " negats" : ""}`}>
-      <div className="muted small">{label}</div>
-      <div className="balance-value">{euros(value)}</div>
-      {negative && <div className="small">En negat's.</div>}
+    <div className="qui">
+      {avatar}
+      <div>
+        <b>{title}</b>
+        <div className="small muted">{[sub, fams && `Fam's ${fams}`, proms && `KIN ${proms}`].filter(Boolean).join(" · ")}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Solde, bouton Recharger (ce compte est déjà choisi) et accès à l'historique. */
+function Balance({ value, history, target }: { value: string | null; history: string; target?: KfetPgPage }) {
+  const negative = value !== null && Number(value) < 0;
+  const { id, bucque, fams, proms } = target ?? {};
+  return (
+    <section className="card solde">
+      <div>
+        <span className="small">{value === null ? "Solde masqué" : "Solde"}</span>
+        {value !== null && <span className={`montant-val ${negative ? "neg" : "pos"}`}>{euros(value)}</span>}
+        {negative && <span className="small neg">En negat's.</span>}
+      </div>
+      <div>
+        <Link to="/recharger" className="rech" state={target ? { target: { id, bucque, fams, proms, name: target.name } } : { mine: true }}>+ Recharger</Link>
+        <Link to={history} className="lien">Voir l'historique ›</Link>
+      </div>
     </section>
   );
 }
 
-const PIE_COLORS = ["#e3120b", "#2e6f8e", "#e8a33d", "#5b8c5a", "#8e5bb0", "#d96aa7", "#9aa8b0"];
-
-/** Camembert en CSS (conic-gradient) avec sa légende. */
-function Pie({ title, slices }: { title: string; slices: PieSlice[] }) {
-  const total = slices.reduce((t, s) => t + Number(s.amount), 0);
-  if (!total) return null;
-  let acc = 0;
-  const stops = slices.map((s, i) => {
-    const from = (acc / total) * 360;
-    acc += Number(s.amount);
-    return `${PIE_COLORS[i % PIE_COLORS.length]} ${from}deg ${(acc / total) * 360}deg`;
-  });
+function PersonalStats({ s }: { s: KfetPersonalStats }) {
+  const month = (m: string, o: "narrow" | "long") => new Date(`${m}-01T00:00`).toLocaleDateString("fr-FR", { month: o, ...(o === "long" && { year: "numeric" }) });
+  const last = s.per_month[s.per_month.length - 1];
+  const mean = s.per_month.reduce((t, m) => t + Number(m.amount), 0) / Math.max(1, s.per_month.length);
   return (
-    <figure className="pie-block">
-      <figcaption className="small"><b>{title}</b></figcaption>
-      <div className="pie-row">
-        <div className="pie" style={{ background: `conic-gradient(${stops.join(", ")})` }} role="img"
-          aria-label={slices.map((s) => `${s.label} ${Math.round((Number(s.amount) / total) * 100)} %`).join(", ")} />
-        <ul className="pie-legend">
-          {slices.map((s, i) => (
-            <li key={s.label}>
-              <span className="dot" style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
-              <span className="pie-label">{s.label}</span>
-              <span className="muted">{Math.round((Number(s.amount) / total) * 100)} %</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </figure>
-  );
-}
-
-function PersonalStats({ s, title }: { s: KfetPersonalStats; title: string }) {
-  return (
-    <section className="card">
-      <h2 className="h-small">{title}</h2>
-      <p className="small muted">{euros(s.total_year)} dépensés · {s.count_year} consos</p>
-      <Columns
-        values={s.per_month.map((m) => Number(m.amount))}
-        labels={s.per_month.map((m) => new Date(`${m.month}-01`).toLocaleDateString("fr-FR", { month: "narrow" }))}
-        title={(i) => `${s.per_month[i].month} : ${euros(s.per_month[i].amount)}`}
-      />
-      <div className="pies">
-        <Pie title="Où" slices={s.pie_entities} />
-        <Pie title="Quoi" slices={s.pie_products} />
-        <Pie title="Catégories" slices={s.pie_categories} />
-      </div>
+    <div className="card kf-big">
+      <section className="kf-totals">
+        <div><span className="small">Total dépensé</span><b>{euros(s.total_year)}</b><span className="small muted">12 derniers mois · {s.count_year} consos</span></div>
+        {last && <div><span className="small">Ce mois-ci</span><b>{euros(last.amount)}</b></div>}
+      </section>
+      <Pie title="Répartition par entité" slices={s.pie_entities} />
+      <Pie title="Répartition par produit" slices={s.pie_products} />
+      <Pie title="Répartition par catégorie" slices={s.pie_categories} />
       {s.top_products.length > 0 && (
-        <>
-          <h3 className="small">Les classiques</h3>
+        <section>
+          <h3>Les classiques</h3>
           <Bars rows={s.top_products.map((p) => ({ label: p.name, value: p.quantity, text: `×${p.quantity}` }))} />
-        </>
+        </section>
       )}
-    </section>
+      <section>
+        <h3>12 derniers mois</h3>
+        <Columns unit=" €" label="Dépenses par mois" average={`Moyenne : ${euros(String(mean))} par mois`}
+          values={s.per_month.map((m) => Number(m.amount))}
+          labels={s.per_month.map((m) => month(m.month, "narrow"))}
+          describe={(i) => `${month(s.per_month[i].month, "long")} : ${euros(s.per_month[i].amount)}`} />
+      </section>
+    </div>
   );
+}
+
+/** Couleur du trait d'une ligne d'historique : d'où vient la conso. */
+function originColor(i: KfetItem): string {
+  if (i.kind === "recharge") return "#4be39a";
+  if (/guinche/i.test(i.entity)) return "#a982ff";
+  if (/^c'?vis/i.test(i.entity)) return "#ff6b6b";
+  return /^k'?fet/i.test(i.entity) ? "#ffcc33" : "#6cc4ff";
 }
 
 function History({ base }: { base: string }) {
   const [items, setItems] = useState<KfetItem[]>([]);
   const [more, setMore] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const load = async (before?: number) => {
     setBusy(true);
+    setError(null);
     try {
       const page = await api<KfetItem[]>(`${base}/history${before ? `?before=${before}` : ""}`);
+      if (!Array.isArray(page)) return; // compte pas encore relié à une fiche
       setItems((prev) => (before ? [...prev, ...page] : page));
       setMore(page.length >= 46);
+    } catch (e) {
+      setError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -167,10 +201,9 @@ function History({ base }: { base: string }) {
 
   return (
     <>
-      <h2>Historique</h2>
-      <ul className="card hist">
+      <ul className="hist origine">
         {items.map((i) => (
-          <li key={i.id}>
+          <li key={i.id} style={{ borderLeftColor: originColor(i) }}>
             <div>
               <div>{i.quantity > 1 && `${i.quantity} × `}{i.label}</div>
               <div className="muted small">
@@ -180,8 +213,9 @@ function History({ base }: { base: string }) {
             <span className={Number(i.amount) >= 0 ? "plus" : "minus"}>{Number(i.amount) > 0 && "+"}{euros(i.amount)}</span>
           </li>
         ))}
-        {items.length === 0 && !busy && <li className="muted">Rien pour l'instant.</li>}
       </ul>
+      {error && <p className="error">{error}</p>}
+      {items.length === 0 && !error && <p className="muted">{busy ? "Chargement…" : "Rien pour l'instant."}</p>}
       {more && items.length > 0 && (
         <button className="btn ghost" disabled={busy} onClick={() => load(items[items.length - 1].date)}>
           {busy ? "Chargement…" : "Plus ancien"}
@@ -207,56 +241,37 @@ function Bars({ rows }: { rows: { label: string; value: number; text: string }[]
   );
 }
 
-/** Colonnes verticales (par jour, par mois, par heure). */
-function Columns({ values, labels, title }: { values: number[]; labels: string[]; title: (i: number) => string }) {
-  const max = Math.max(...values, 0) || 1;
-  return (
-    <div className="cols-chart" role="img" aria-label="Histogramme">
-      {values.map((v, i) => (
-        <div key={i} className="col" title={title(i)}>
-          <span className="col-bar" style={{ height: `${(v / max) * 100}%` }} />
-          <span className="col-label">{labels[i]}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function GeneralStats() {
   const { data, error, loading } = useApi<KfetStats>("kfet/stats");
   if (loading) return <p className="muted">Chargement…</p>;
   if (error) return <p className="error">{error}</p>;
   if (!data) return null;
+  const day = (d: string) => new Date(`${d}T00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
   return (
     <>
-      <section className="card">
-        <h2 className="h-small">{data.days} derniers jours</h2>
-        <p className="kpis">
-          <span><b>{euros(data.total)}</b> de consos</span>
-          <span><b>{data.count.toLocaleString("fr-FR")}</b> débucquages</span>
-        </p>
-        <Columns
-          values={data.per_day.map((d) => Number(d.amount))}
-          labels={data.per_day.map((d, i) => (i % 7 === 0 ? String(Number(d.day.slice(8))) : ""))}
-          title={(i) => `${data.per_day[i].day} : ${euros(data.per_day[i].amount)}`}
-        />
-      </section>
-      <section className="card">
-        <h2 className="h-small">Par lieu</h2>
-        <Bars rows={data.per_entity.map((e) => ({ label: e.entity, value: Number(e.amount), text: euros(e.amount) }))} />
-      </section>
-      <section className="card">
-        <h2 className="h-small">Top produits</h2>
-        <Bars rows={data.top_products.map((p) => ({ label: p.name, value: p.quantity, text: `×${p.quantity}` }))} />
-      </section>
-      <section className="card">
-        <h2 className="h-small">Heures de pointe</h2>
-        <Columns
-          values={data.per_hour.map((h) => h.count)}
-          labels={data.per_hour.map((h) => (h.hour % 6 === 0 ? `${h.hour}h` : ""))}
-          title={(i) => `${i}h : ${data.per_hour[i].count}`}
-        />
-      </section>
+      <div className="card kf-big">
+        <section className="kf-totals">
+          <div><span className="small">Total des consos</span><b>{euros(data.total)}</b><span className="small muted">{data.days} derniers jours</span></div>
+          <div><span className="small">Débucquages</span><b>{data.count.toLocaleString("fr-FR")}</b></div>
+        </section>
+        <Pie title="Répartition par entité" slices={data.per_entity.map((e) => ({ label: e.entity, amount: e.amount }))} />
+        <section>
+          <h3>Top produits</h3>
+          <Bars rows={data.top_products.map((p) => ({ label: p.name, value: p.quantity, text: `×${p.quantity}` }))} />
+        </section>
+        <section>
+          <h3>{data.days} derniers jours</h3>
+          <Columns unit=" €" label="Consos par jour" values={data.per_day.map((d) => Number(d.amount))}
+            labels={data.per_day.map((d, i) => (i % 7 === 0 ? String(Number(d.day.slice(8))) : ""))}
+            describe={(i) => `${day(data.per_day[i].day)} : ${euros(data.per_day[i].amount)}`} />
+        </section>
+        <section>
+          <h3>Heures de pointe</h3>
+          <Columns label="Débucquages par heure" values={data.per_hour.map((h) => h.count)}
+            labels={data.per_hour.map((h) => (h.hour % 6 === 0 ? `${h.hour}h` : ""))}
+            describe={(i) => `${data.per_hour[i].hour}h : ${data.per_hour[i].count.toLocaleString("fr-FR")} débucquages`} />
+        </section>
+      </div>
       <p className="muted small">Mis à jour {new Date(data.computed_at).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}.</p>
     </>
   );

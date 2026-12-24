@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api, type Audience, type EventItem, type News, type NewsPhoto, type Reviewable } from "../api";
 import { useMe } from "../auth";
 import { fmtDay, fmtTime, toLocalInput } from "../format";
 import { useApi } from "../hooks";
 import DateTimeInput from "../components/DateTimeInput";
 import { eventEnd } from "../agenda";
+import { CertBadge } from "../components/Cert";
 
 type Kind = "news" | "event";
 
@@ -18,6 +20,17 @@ export default function Publish() {
   const [when, setWhen] = useState<"next" | "past">("next");
   const mineNews = useApi<News[]>(me.can_post_info ? "news?mine=1" : null);
   const mineEvents = useApi<EventItem[]>(me.can_publish ? "events?mine=1" : null);
+
+  // ?info=<id> : « Modifier » depuis le fil des infal'ss.
+  const [params, setParams] = useSearchParams();
+  const wanted = Number(params.get("info")) || null;
+  useEffect(() => {
+    const found = wanted && mineNews.data?.find((n) => n.id === wanted);
+    if (!found) return;
+    setKind("news");
+    setEditing(found);
+    setParams({}, { replace: true });
+  }, [wanted, mineNews.data, setParams]);
 
   const myEvents = useMemo(() => {
     const now = Date.now();
@@ -59,7 +72,7 @@ export default function Publish() {
         {kinds.map((k) => (
           <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""}
             onClick={() => { setKind(k); setEditing(null); }}>
-            {k === "news" ? "Info" : "Événement"}
+            {k === "news" ? "Infal'ss" : "Événement"}
           </button>
         ))}
       </div>}
@@ -171,9 +184,11 @@ type Everyone = "publish" | "propose" | null;
 function NewsForm({ initial, onDone, canPin, everyone, audiences }: {
   initial: News | null; onDone: (saved?: Reviewable) => void; canPin: boolean; everyone: Everyone; audiences: Audience[];
 }) {
+  const me = useMe();
   const [title, setTitle] = useState(initial?.title ?? "");
   const aud = useTargets(initial, audiences, everyone);
   const [body, setBody] = useState(initial?.body ?? "");
+  const [boolss, setBoolss] = useState<number | null>(initial?.boolss?.id ?? null);
   const [pinned, setPinned] = useState(initial?.pinned ?? false);
   const [until, setUntil] = useState("");
   const [renew, setRenew] = useState(false);
@@ -190,6 +205,7 @@ function NewsForm({ initial, onDone, canPin, everyone, audiences }: {
     const fd = new FormData();
     fd.append("title", title);
     fd.append("body", body);
+    if (boolss !== (initial?.boolss?.id ?? null)) fd.append("boolss", boolss === null ? "" : String(boolss));
     if (aud.offered.length || aud.targets.length || everyone) {
       if (aud.targets.length) aud.targets.forEach((k) => fd.append("audiences", k));
       else fd.append("audiences", "");
@@ -205,7 +221,7 @@ function NewsForm({ initial, onDone, canPin, everyone, audiences }: {
     try {
       const saved = await api<News>(initial ? `news/${initial.id}` : "news", { method: initial ? "PATCH" : "POST", body: fd });
       onDone(saved);
-      if (!initial) { setTitle(""); setBody(""); setPinned(false); setUntil(""); setFiles([]); aud.setTargets([]); }
+      if (!initial) { setTitle(""); setBody(""); setPinned(false); setUntil(""); setFiles([]); setBoolss(null); aud.setTargets([]); }
       setRemoved([]);
     } catch (err) {
       setError((err as Error).message);
@@ -219,6 +235,7 @@ function NewsForm({ initial, onDone, canPin, everyone, audiences }: {
       <label>Objet<input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={177}
         placeholder="Coupure d'eau, Soirée Kfet…" /></label>
       <label>Message<textarea rows={6} value={body} onChange={(e) => setBody(e.target.value)} /></label>
+      <CertPick value={boolss} onChange={setBoolss} mine={!initial || initial.author?.username === me.username} />
       <AudienceBox aud={aud} what="info" />
       <PhotoPicker kept={(initial?.images ?? []).filter((p) => !removed.includes(p.id))}
         files={files} setFiles={setFiles} onRemoveKept={(id) => setRemoved((r) => [...r, id])} />
@@ -251,6 +268,25 @@ function NewsForm({ initial, onDone, canPin, everyone, audiences }: {
         {initial && <button type="button" className="btn ghost" onClick={() => onDone()}>Annuler</button>}
       </div>
     </form>
+  );
+}
+
+/** Certification affichée à côté de mon nom : un de mes bool'ss validés, ou aucune. */
+function CertPick({ value, onChange, mine }: { value: number | null; onChange: (id: number | null) => void; mine: boolean }) {
+  const own = useMe().boolss.filter((b) => b.state === "accepted");
+  if (!mine || !own.length) return null;
+  return (
+    <fieldset className="pin-box">
+      <legend>Certification à afficher</legend>
+      <div className="cert-pick">
+        {own.map((b) => (
+          <button key={b.id} type="button" aria-pressed={value === b.id} onClick={() => onChange(b.id)}>
+            <CertBadge color={b.color} /> {b.name} · {b.boquette}
+          </button>
+        ))}
+        <button type="button" aria-pressed={value === null} onClick={() => onChange(null)}>Aucune</button>
+      </div>
+    </fieldset>
   );
 }
 

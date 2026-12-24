@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "re
 import { useSearchParams } from "react-router-dom";
 import {
   api, type AdminChannel, type AdminLevel, type AdminOverview, type AdminPerson, type AdminPg, type AdminRight, type AdminRole,
-  type AssociationPage, type JournalPage,
+  type AssociationPage, type BoolRow, type JournalPage,
 } from "../api";
 import { useAuth, useMe } from "../auth";
+import { CertBadge, RolePill } from "../components/Cert";
 import { useApi } from "../hooks";
 import { ReviewQueue } from "./Publish";
 
@@ -42,6 +43,8 @@ export default function Administration() {
     ...(has("roles") ? [{ key: "roles", label: "Rôles" }] : []),
     ...(has("roles") || has("channels") || has("suspend") ? [{ key: "pg", label: "PG" }] : []),
     ...(has("channels") ? [{ key: "canaux", label: "Canaux et associations" }] : []),
+    ...(has("channels") || me.managed_associations.length
+      ? [{ key: "boolss", label: `Bool'ss${me.boolss_to_review ? ` (${me.boolss_to_review})` : ""}` }] : []),
     ...(me.can_review ? [{ key: "valider", label: "À valider" }] : []),
     ...(has("log") ? [{ key: "journal", label: "Journal" }] : []),
   ];
@@ -65,7 +68,7 @@ export default function Administration() {
 
   return (
     <div className="page ad">
-      <h1>{me.admin_perms.length || me.managed_associations.length !== 1 ? "Administration" : "Mon association"}</h1>
+      <h1>{me.admin_perms.length || me.managed_associations.length !== 1 ? "Administration" : "Ma Boquette"}</h1>
       {tabs.length > 1 && (
         <div className="ad-tabs no-swipe" role="tablist">
           {tabs.map((t) => (
@@ -78,6 +81,7 @@ export default function Administration() {
       {data && tab === "roles" && <Roles data={data} onChange={changed} dirty={dirty} setDirty={setDirty} />}
       {data && tab === "pg" && <People />}
       {data && tab === "canaux" && <Channels data={data} onChange={changed} />}
+      {tab === "boolss" && <Boolss onChange={refresh} />}
       {tab === "valider" && <ReviewQueue onChange={() => undefined} />}
       {tab === "journal" && <Journal />}
       {tab?.startsWith("asso-") && <Association key={tab} channel={tab.slice(5)} own />}
@@ -546,6 +550,7 @@ function ChannelEditor({ channel, onChange }: { channel: AdminChannel; onChange:
         <label>Nom affiché<input value={label} maxLength={77} required onChange={(e) => setLabel(e.target.value)} /></label>
         {label.trim() !== channel.label && <button className="btn sm">Renommer</button>}
       </form>
+      {channel.kind === "group" && <ColorField value={channel.color} onSave={(color) => patch({ color })} />}
       <label className="check"><input type="checkbox" checked={channel.active} onChange={(e) => patch({ active: e.target.checked })} />Proposé dans « Publier pour »</label>
       {channel.kind === "group" && (
         <>
@@ -671,6 +676,77 @@ function Journal() {
           setMore([...more, page]);
         }}>Voir la suite</button>
       )}
+    </div>
+  );
+}
+
+// --- Bool'ss ------------------------------------------------------------------------
+
+/** Couleur des certifications d'une boquette ; enregistrée en quittant le sélecteur. */
+function ColorField({ value, onSave }: { value: string; onSave: (color: string) => void }) {
+  const [color, setColor] = useState(value);
+  useEffect(() => setColor(value), [value]);
+  return (
+    <label className="check ad-color">
+      <input type="color" value={color} onChange={(e) => setColor(e.target.value)} onBlur={() => color !== value && onSave(color)} />
+      <CertBadge color={color} size={20} /> Couleur des bool'ss
+    </label>
+  );
+}
+
+/** Demandes de bool'ss à valider, puis ceux déjà acceptés (à retirer si besoin). */
+function Boolss({ onChange }: { onChange: () => void }) {
+  const { data, error, reload } = useApi<{ pending: BoolRow[]; accepted: BoolRow[]; can_color: boolean }>("administration/boolss");
+  const [failed, setFailed] = useState<string | null>(null);
+  const send = async (b: BoolRow, json: object) => {
+    setFailed(null);
+    try {
+      await api(`administration/boolss/${b.id}`, { method: "POST", json });
+      reload();
+      onChange();
+    } catch (e) {
+      setFailed(errorOf(e));
+    }
+  };
+  const refuse = (b: BoolRow, what: string) => {
+    const note = window.prompt(`${what} « ${b.name} · ${b.boquette} » de ${b.who} ? Motif (facultatif) :`, "");
+    if (note !== null) send(b, { decision: "refuse", note });
+  };
+  if (error) return <p className="error">{error}</p>;
+  if (!data) return <p className="muted">Chargement…</p>;
+  const who = (b: BoolRow) => (
+    <span className="ad-row-label"><b>{b.who}</b>{b.sub && <span className="muted small">{b.sub}</span>}</span>
+  );
+  return (
+    <div className="ad-narrow">
+      <p className="muted small">Un bool'ss validé s'affiche sur le compte du PG et, s'il le choisit, à côté de son nom sur ses infal'ss. Il ne donne aucun droit.</p>
+      {failed && <p className="error" role="alert">{failed}</p>}
+      <section>
+        <h3>À valider</h3>
+        {!data.pending.length && <p className="muted">Aucune demande en attente.</p>}
+        {data.pending.map((b) => (
+          <div key={b.id} className="ad-row">
+            {who(b)}
+            <span><CertBadge color={b.color} /> <RolePill b={b} /></span>
+            {data.can_color && <ColorField value={b.color} onSave={(color) => send(b, { color })} />}
+            <span className="row">
+              <button type="button" className="btn sm" onClick={() => send(b, { decision: "accept" })}>Accepter</button>
+              <button type="button" className="btn sm ghost" onClick={() => refuse(b, "Refuser")}>Refuser</button>
+            </span>
+          </div>
+        ))}
+      </section>
+      <section>
+        <h3>Validés</h3>
+        {!data.accepted.length && <p className="muted">Aucun pour l'instant.</p>}
+        {data.accepted.map((b) => (
+          <div key={b.id} className="ad-row">
+            {who(b)}
+            <span><CertBadge color={b.color} /> <RolePill b={b} /></span>
+            <button type="button" className="link danger" onClick={() => refuse(b, "Retirer")}>Retirer</button>
+          </div>
+        ))}
+      </section>
     </div>
   );
 }

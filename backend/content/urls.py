@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
-from . import manage
+from . import bools, manage
 from .views import EventViewSet, NewsViewSet
 
 router = SimpleRouter(trailing_slash=False)
@@ -9,6 +9,12 @@ router.register("news", NewsViewSet, basename="news")
 router.register("events", EventViewSet, basename="events")
 
 urlpatterns = router.urls + [
+    # Mes bool'ss (page Compte) et leur validation.
+    path("boolss", bools.mine),
+    path("boolss/boquettes", bools.boquettes),
+    path("boolss/<int:pk>", bools.remove),
+    path("administration/boolss", bools.overview),
+    path("administration/boolss/<int:pk>", bools.decide),
     # Page Administration (rôles, PG, canaux, journal) et page du Zident.
     path("administration", manage.overview),
     path("administration/roles", manage.role_create),

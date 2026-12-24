@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
+import Logo from "../components/Logo";
 
 export default function Login() {
   const { login } = useAuth();
@@ -25,7 +26,7 @@ export default function Login() {
   return (
     <div className="login">
       <form className="login-card" onSubmit={submit}>
-        <img className="logo big" src="/pwa-192.png" alt="" />
+        <Logo size={92} />
         <h1>Kinapp</h1>
         <p className="muted">L'appli de la rez</p>
         <label>

@@ -58,6 +58,8 @@ def _not_linked(user):
 
 @kfet_view()
 def me(request):
+    """Ma fiche, mon solde et mes stats. `?light=1` (accueil) : sans les stats, donc sans
+    relire un an de consos à chaque ouverture de l'appli."""
     kid = kfet_id_for(request.user)
     rows = db.fetch("SELECT id, bucque, fams, proms, credit FROM users WHERE id = %s", [kid]) if kid else []
     if not rows:
@@ -71,7 +73,7 @@ def me(request):
         "balance": stats.money(u["credit"]),
         "id": kid,
         "can_see_others": _can_see_others(request.user),
-        "stats": stats.personal(kid),
+        "stats": None if request.query_params.get("light") == "1" else stats.personal(kid),
     })
 
 

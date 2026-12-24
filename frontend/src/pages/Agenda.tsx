@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, type Edt, type EventItem } from "../api";
-import { BLOCK, DAY_END, DAY_START, eventEnd, isAllDay, layoutDay } from "../agenda";
+import { BLOCK, DAY_END, DAY_START, eventClass, eventEnd, isAllDay, layoutDay } from "../agenda";
 import { useMe } from "../auth";
 import { useSwipe } from "../swipe";
 import EventRow from "../components/EventRow";
@@ -42,7 +42,12 @@ const pct = (minutes: number) => `${(minutes / (DAY_END - DAY_START)) * 100}%`;
 
 export default function Agenda() {
   const now = useNow();
-  const [monday, setMonday] = useState(() => mondayOf(new Date()));
+  // ?d=AAAA-MM-JJ&e=<id> (accueil, infal'ss) : ouvre cette semaine, sur la fiche de l'événement.
+  const [params, setParams] = useSearchParams();
+  const [monday, setMonday] = useState(() => {
+    const d = params.get("d");
+    return mondayOf(d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T00:00`) : new Date());
+  });
   const [selected, setSelected] = useState<EventItem | null>(null);
   const detail = useRef<HTMLDivElement>(null);
   // Sur mobile le détail est sous la grille : on le fait apparaître.
@@ -97,6 +102,13 @@ export default function Agenda() {
         .filter((d, i) => i < 5 || d.slots.length > 0 || d.allDay.length > 0 || adding),
     [data, monday, adding],
   );
+  const wanted = params.get("e");
+  useEffect(() => {
+    const found = wanted && data.find((e) => String(e.id) === wanted);
+    if (!found) return;
+    setSelected(found);
+    setParams({}, { replace: true });
+  }, [wanted, data, setParams]);
   const hasAllDay = days.some((d) => d.allDay.length > 0);
   const shown = new Set<string>(data.map(legendKey));
   const today = isoDate(now);
@@ -125,14 +137,14 @@ export default function Agenda() {
         )}
       </div>
       <div className="week-head" data-swipe="local">
-        <button className="btn ghost sm" onClick={() => move(-1)} aria-label="Semaine précédente">‹</button>
+        <button className="week-go" onClick={() => move(-1)} aria-label="Semaine précédente">‹</button>
         <div className="week-title">
           <span className="month">{weekRange(monday, sunday)}</span>
           {!isThisWeek && (
             <button className="link" onClick={() => move(0)}>Revenir à cette semaine</button>
           )}
         </div>
-        <button className="btn ghost sm" onClick={() => move(1)} aria-label="Semaine suivante">›</button>
+        <button className="week-go" onClick={() => move(1)} aria-label="Semaine suivante">›</button>
       </div>
       {error && <p className="error">{error}</p>}
       <CoursesStatus edt={me.lise_id ? edt.data : null} liseId={me.lise_id} show={showCourses} onToggle={toggleCourses} />
@@ -153,7 +165,7 @@ export default function Agenda() {
               {allDay.map((e) => (
                 <button
                   key={e.id}
-                  className={["wk-pill", `src-${e.source}`, e.kind_class && `kind-${e.kind_class}`, eventEnd(e) < now && "past", selected?.id === e.id && "sel"].filter(Boolean).join(" ")}
+                  className={[eventClass(e, "wk-pill"), eventEnd(e) < now && "past", selected?.id === e.id && "sel"].filter(Boolean).join(" ")}
                   onClick={() => setSelected(selected?.id === e.id ? null : e)}
                   title={e.title}
                   aria-label={`${e.title}, toute la journée du ${day.getDate()}`}
@@ -179,7 +191,7 @@ export default function Agenda() {
             {slots.map((s) => {
               const end = eventEnd(s.e);
               const past = end < now;
-              const cls = ["wk-ev", `src-${s.e.source}`, s.e.kind_class && `kind-${s.e.kind_class}`, past && "past", s.cutTop && "cut-top", s.cutBottom && "cut-bottom",
+              const cls = [eventClass(s.e, "wk-ev"), past && "past", s.cutTop && "cut-top", s.cutBottom && "cut-bottom",
                 selected?.id === s.e.id && "sel"].filter(Boolean).join(" ");
               return (
                 <button
@@ -225,7 +237,7 @@ export default function Agenda() {
       )}
 
       {selected ? (
-        <div className="card wk-detail" ref={detail}>
+        <div className={`card wk-detail c-${legendKey(selected)}`} ref={detail}>
           <EventRow e={selected} />
           <button className="link" onClick={() => setSelected(null)}>Fermer</button>
           {selected.can_edit && selected.source === "kinapp" && typeof selected.id === "number" && (
@@ -255,7 +267,7 @@ function CoursesStatus({ edt, liseId, show, onToggle }: {
   if (!liseId) {
     return (
       <p className="muted small wk-status">
-        Tes cours de l'école peuvent s'afficher ici : ajoute ton identifiant Lise dans ton <Link to="/profil">profil</Link>.
+        Tes cours de l'école peuvent s'afficher ici : ajoute ton identifiant Lise dans ton <Link to="/profil#mes-cours">compte</Link>.
       </p>
     );
   }
@@ -268,7 +280,7 @@ function CoursesStatus({ edt, liseId, show, onToggle }: {
     else if (!edt.available) note = "Lise ne répond pas : tes cours ne peuvent pas s'afficher pour le moment.";
     else if (edt.stale) note = `Lise ne répond pas : cours tels qu'ils étaient ${when}.`;
     else if (!edt.has_courses)
-      note = <>Aucun cours trouvé sur Lise pour l'identifiant {liseId}. Vérifie-le dans ton <Link to="/profil">profil</Link>.</>;
+      note = <>Aucun cours trouvé sur Lise pour l'identifiant {liseId}. Vérifie-le dans ton <Link to="/profil#mes-cours">compte</Link>.</>;
   }
   return (
     <div className="wk-status">

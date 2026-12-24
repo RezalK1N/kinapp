@@ -33,9 +33,9 @@ def check_size(f):
         raise ValidationError(f"« {getattr(f, 'name', 'photo')} » est trop lourde ({limit} Mo max par photo).")
 
 
-def compress(f) -> tuple[bytes, int, int]:
+def compress(f, square: int | None = None) -> tuple[bytes, int, int]:
     """Renvoie (WebP, largeur, hauteur) depuis un fichier ouvert. Lève ValidationError
-    si ce n'est pas une image acceptée."""
+    si ce n'est pas une image acceptée. `square` : recadrée au centre en carré de ce côté."""
     px = conf("IMAGE_PX")
     name = getattr(f, "name", "photo")
     try:
@@ -49,7 +49,11 @@ def compress(f) -> tuple[bytes, int, int]:
             img = ImageOps.exif_transpose(img)  # appliquer la rotation avant d'oublier l'EXIF
             if img.mode not in ("RGB", "RGBA"):
                 img = img.convert("RGBA" if "transparency" in img.info or img.mode in ("LA", "PA") else "RGB")
-            img.thumbnail((px, px), Image.LANCZOS)
+            if square:
+                side = min(square, *img.size)
+                img = ImageOps.fit(img, (side, side), Image.LANCZOS)
+            else:
+                img.thumbnail((px, px), Image.LANCZOS)
             out = io.BytesIO()
             # Sans exif= ni icc_profile= : aucune métadonnée n'est recopiée.
             img.save(out, "WEBP", quality=conf("IMAGE_QUALITY"), method=4)
