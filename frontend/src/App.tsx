@@ -17,6 +17,7 @@ import Moyennes from "./pages/Moyennes";
 import { Absences, Notes } from "./pages/Scolarite";
 import Cvis from "./pages/Cvis";
 import Machines from "./pages/Machines";
+import Votes, { VoteRoom } from "./pages/Votes";
 import Photos, { PhotoAlbum } from "./pages/Photos";
 import PhotosManage, { PhotosManageAlbum } from "./pages/PhotosManage";
 import Recharger, { RechargeReturn } from "./pages/Recharger";
@@ -27,6 +28,9 @@ import { Confidentialite, MentionsLegales, TermsGate } from "./pages/Legal";
 // Administration des rôles, réservée à quelques PG. Adresse /gestion : /admin* part vers Django (Caddy, Vite).
 const Administration = lazy(() => import("./pages/Administration"));
 const Caisse = lazy(() => import("./caisse/Shell"));
+// Côté organisateurs des votes (permission « votes »).
+const VotesManage = lazy(() => import("./pages/VotesManage"));
+const VoteDoor = lazy(() => import("./pages/VoteDoor"));
 
 export default function App() {
   const { me, loading } = useAuth();
@@ -44,6 +48,9 @@ export default function App() {
   return (
     <Routes>
       {me.can_caisse && <Route path="caisse/*" element={<Suspense fallback={<div className="splash">K'fet</div>}><Caisse /></Suspense>} />}
+      {me.admin_perms.includes("votes") && (
+        <Route path="votes/:id/entree" element={<Suspense fallback={<div className="splash">Votes</div>}><VoteDoor /></Suspense>} />
+      )}
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="infos" element={<Infos />} />
@@ -72,6 +79,11 @@ export default function App() {
         <Route path="absences" element={<Absences />} />
         <Route path="cvis" element={<Cvis />} />
         <Route path="machines" element={<Machines />} />
+        <Route path="votes" element={<Votes />} />
+        <Route path="votes/:id" element={<VoteRoom />} />
+        {me.admin_perms.includes("votes") && (
+          <Route path="votes/:id/gestion" element={<Suspense fallback={<p className="muted">Chargement…</p>}><VotesManage /></Suspense>} />
+        )}
         <Route path="profil" element={<Profile />} />
         <Route path="confidentialite" element={<Confidentialite />} />
         <Route path="mentions-legales" element={<MentionsLegales />} />

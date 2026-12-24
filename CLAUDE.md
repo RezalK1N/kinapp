@@ -1150,3 +1150,21 @@ l'accueil et le thème clair (supprimé : un seul thème, sombre).
 - Pas repris de la maquette : vidéos et documents joints aux infal'ss.
 Vérifié : 338 tests, `tsc`, build, captures téléphone et ordi (admin et PG simple ; Kfet, photos et cours simulés).
 Reste à faire : `migrate` en prod à la mise à jour ; donner une couleur à chaque boquette (Administration → Canaux).
+
+## Votes et élections (2026-12-24, branche `claude/project-thread-w2i6fj`)
+
+Demande de Rézal. Détail, sécurité et limites : `docs/votes.md`.
+- App `backend/votes/`, page `/votes` (tuile Services, bandeau d'accueil pendant une séance), gestion
+  `/votes/:id/gestion`, écran des codes `/votes/:id/entree`. Organisateurs = permission « Organiser les
+  votes » (`PublishRole.can_manage_votes`, migration `content/0013`), donnée dans Administration → Rôles.
+- Une **séance** regroupe plusieurs **votes** : on est présent une fois, puis on vote pour chaque association.
+- **Deux codes à 6 chiffres** (choix de Rézal) : l'entrée, coupé quand l'amphi démarre ou au premier vote
+  lancé, puis un par vote. Ils changent toutes les 30 s. Ajout d'un présent à la main ; validation à la
+  porte en option. NFC écarté : lien transférable, et ouvre Safari sur iPhone.
+- **Retrait du vote d'un absent** (Rézal) : les organisateurs voient qui a voté, jamais pour qui. Un lien
+  chiffré PG / bulletin existe jusqu'au dépouillement, puis tout est détruit. Déroulé `open` → `review`
+  (contrôle) → `closed` (dépouillé) → publié. Pas de résultat avant, pas de retrait après : ne pas changer cet ordre.
+- Tout ce qui écrit dans l'urne passe par `votes/ballot.py` ; jamais de date dans `Participation` ni `Ballot`.
+- `KINAPP_VOTE_DAYS` (30) : effacement des présents et votants par `purge_profils`.
+Vérifié : 351 tests (16 pour les votes), 120 votants simultanés sous PostgreSQL, parcours complet dans un navigateur.
+Reste à faire : `migrate` en prod, donner la permission aux organisateurs, faire un vote d'essai en vrai.

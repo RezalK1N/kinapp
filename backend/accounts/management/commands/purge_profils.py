@@ -34,6 +34,9 @@ class Command(BaseCommand):
             from content import log
 
             log.purge()  # journal de l'administration (KINAPP_LOG_DAYS)
+            from votes import ballot
+
+            ballot.purge()  # présents et votants des vieilles séances (KINAPP_VOTE_DAYS)
             # Accès à Lise expirés (mot de passe chiffré, copie des notes) : effacés aussi.
             LiseDevice.objects.filter(expires__lte=timezone.now()).delete()
         verb = "à supprimer" if dry_run else "supprimés"

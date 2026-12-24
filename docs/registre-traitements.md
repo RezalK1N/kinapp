@@ -6,7 +6,7 @@
 > les tenir à jour. Les vraies coordonnées ne vont pas dans ce repo public : elles sont
 > dans le `.env` (`KINAPP_LEGAL_*`) et dans la copie interne de ce registre.
 
-Mise à jour : 2026-12-22 (nouveau site Kfet en test).
+Mise à jour : 2026-12-24 (votes et élections).
 
 ## Fiche
 
@@ -43,6 +43,7 @@ Mise à jour : 2026-12-22 (nouveau site Kfet en test).
 | Arbre des fam's | prom's, fam's, bucque, nom, prénom, téléphone des PG des prom's 210 à 226 (anciens compris) | Tableau « Généalogie des fam'ss » tenu par les PG (import `manage.py fams_import`), téléphone niki à jour si le compte est rapproché | Oui (table `fams_famsmember`). Montré seulement aux PG de la même fam's, dans l'arbre de leur fam's ; « masquer mon numéro » respecté |
 | Drive | compte NAS du PG, jeton de session NAS (chiffré), dates ; noms et contenus des fichiers des dossiers d'équipe ouverts par le PG ; documents ouverts dans l'éditeur (chemin, dates) | NAS de l'asso, avec le compte du PG (ses droits, rien de plus) | Jeton de session : oui (table `drive_drivesession`). Fichiers : non, relayés à la demande ; un document en cours d'édition est gardé par l'éditeur le temps de l'édition puis réenregistré sur le NAS |
 | Nouveau site Kfet (en test) | copie des fiches Kfet (bucque, fam's, prom's, nom, prénom, mail, téléphone, description, solde, chrono) ; opérations (produits, montants, auteur, adresse IP du poste) ; droits de caisse ; journal d'administration | Kfet GestionKIN (lecture seule), débucqueurs | Oui, visible pendant les tests de la team Rézal et, en lecture seule, des grip'ss du groupe Grip'ssO |
+| Votes et élections | noms des candidats ; PG présents à une séance (validé ou ajouté par qui) ; PG ayant voté à un scrutin (vu des organisateurs, jamais pour qui) ; bulletins sans nom, reliés à leur auteur par un lien chiffré jusqu'au dépouillement seulement (retrait du vote d'un absent) ; résultats | Les organisateurs, les électeurs | Oui (tables `votes_*`) |
 | Règles d'usage | version acceptée, date | Le PG | Oui |
 | Technique | cookie de session, date de dernière connexion, journaux serveur | Kinapp | Oui |
 
@@ -58,6 +59,7 @@ qu'au PG lui-même et n'est stocké que chiffré.
 | Rechargements | Gardés pour la comptabilité de l'asso (durée à fixer par le bureau) ; le lien vers le compte Kinapp est retiré à la suppression du profil |
 | Journal de l'administration | `KINAPP_LOG_DAYS` (365 j par défaut), effacé par `manage.py purge_profils` |
 | Suspensions | Effacées avec le profil |
+| Votes | Bulletins et liens : détruits au dépouillement. Présents et votants : `KINAPP_VOTE_DAYS` (30 j) après la séance, effacés par `purge_profils` (la suppression du profil ne les efface pas avant, pour qu'on ne puisse pas voter deux fois). Résultats : gardés |
 | Photo de profil, bool'ss, « j'aime » | Jusqu'au retrait par le PG ou à la suppression du profil |
 | Informations et événements | Tant qu'ils sont utiles ; l'auteur est retiré à la suppression du profil. Épinglage à l'accueil : 7 jours au plus |
 | Abonnements aux notifications | Jusqu'à ce que le PG coupe les notifications sur l'appareil, que le service push réponde que l'abonnement n'existe plus (effacé au premier envoi raté), ou suppression du profil (cascade). 10 appareils au plus par compte |

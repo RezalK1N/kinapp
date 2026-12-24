@@ -106,6 +106,7 @@ class PublishRole(models.Model):
     can_manage_channels = models.BooleanField("gère les associations et les canaux", default=False)
     can_view_log = models.BooleanField("voit le journal", default=False)
     can_manage_roles = models.BooleanField("gère les rôles", default=False)
+    can_manage_votes = models.BooleanField("organise les votes", default=False)
     color = models.CharField("couleur", max_length=7, default="#8494a0")
     locked = models.BooleanField(
         "verrouillé", default=False, editable=False,

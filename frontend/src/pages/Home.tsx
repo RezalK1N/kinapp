@@ -10,6 +10,7 @@ import Icon from "../components/Icon";
 import NextEvent from "../components/NextEvent";
 import { fmtAgo, fmtTime, isoDate } from "../format";
 import { useApi } from "../hooks";
+import type { MeetingList } from "../votes";
 
 // « Sal's » (un seul s) pour la prom's la plus récente (1res années), « Sal'ss » pour les autres.
 // La plus récente = proms_choices[0], calculée côté API d'après l'année en cours.
@@ -33,6 +34,7 @@ export default function Home() {
     <div className="page home">
       <Band me={me} title={salut(me)} avatar={<Avatar who={me} size={54} />} />
       <Balance />
+      <VoteBanner />
 
       <h2 className="titre">Prochain événement</h2>
       {next.data ? <NextEvent e={next.data} /> : <p className="muted">{next.loading ? "Chargement…" : "Rien de prévu."}</p>}
@@ -52,6 +54,16 @@ export default function Home() {
       <Today me={me} />
     </div>
   );
+}
+
+/** Une séance de vote est ouverte : un lien direct, le temps qu'elle dure. */
+function VoteBanner() {
+  const { data } = useApi<MeetingList>("votes");
+  return (data?.meetings ?? []).filter((m) => m.state === "live").map((m) => (
+    <Link key={m.id} to={`/votes/${m.id}`} className="vt-banner">
+      <Icon name="vote" size={26} /><span><b>{m.title}</b><span className="small">Vote en cours, entre dans la salle ›</span></span>
+    </Link>
+  ));
 }
 
 /** Le solde K'fet, à cheval sur le bandeau. */
