@@ -8,23 +8,27 @@ import Group from "./Group";
 import Kitchen from "./Kitchen";
 import { CaisseContext, eur, errorText, find, norm, pgText, post, useKeys, usePoll, type Catalog, type Entity, type Perm, type Pg, type Product, type Session } from "./lib";
 import Market, { Projector } from "./Market";
+import Meals, { MealPage } from "./Meals";
 import PgList, { PgPage } from "./Pgs";
 import Products from "./Products";
 import Stats from "./Stats";
 import Story from "./Story";
 import Supplies from "./Supplies";
 import Till from "./Till";
+import Treasury from "./Treasury";
 import { Modal, PgLine, Suggest } from "./ui";
 
-const TABS: { to: string; label: string; icon: string; perm?: Perm; key?: string }[] = [
+const TABS: { to: string; label: string; icon: string; perms?: Perm[]; key?: string }[] = [
   { to: "", label: "Caisse", icon: "kfet", key: "1" },
+  { to: "repas", label: "Repas", icon: "agenda", perms: ["debit", "treasury"], key: "r" },
   { to: "pg", label: "PG", icon: "user", key: "2" },
   { to: "produits", label: "Produits", icon: "cvis", key: "3" },
-  { to: "appros", label: "Appros", icon: "download", perm: "products", key: "4" },
-  { to: "admin", label: "Administration", icon: "pin", perm: "admin", key: "5" },
-  { to: "stats", label: "Stats", icon: "sheet", perm: "stats", key: "6" },
-  { to: "biffute", label: "Biffute", icon: "bell", perm: "debit", key: "7" },
-  { to: "groupe", label: "Groupé et repas", icon: "folder", perm: "debit", key: "8" },
+  { to: "appros", label: "Appros", icon: "download", perms: ["products", "treasury"], key: "4" },
+  { to: "admin", label: "Administration", icon: "pin", perms: ["admin"], key: "5" },
+  { to: "stats", label: "Stats", icon: "sheet", perms: ["stats"], key: "6" },
+  { to: "tresorerie", label: "Trésorerie", icon: "sheet", perms: ["treasury"], key: "t" },
+  { to: "biffute", label: "À servir", icon: "bell", perms: ["debit"], key: "7" },
+  { to: "groupe", label: "Groupé", icon: "folder", perms: ["debit"], key: "8" },
   { to: "bourse", label: "Bourse", icon: "plex", key: "9" },
   { to: "histoire", label: "Histoire", icon: "book", key: "0" },
 ];
@@ -104,7 +108,7 @@ function FirstCopy({ session, done }: { session: Session; done: () => void }) {
 function Frame({ session, entity, choose }: { session: Session; entity: Entity; choose: (id: number) => void }) {
   const navigate = useNavigate();
   const [palette, setPalette] = useState(false);
-  const tabs = TABS.filter((t) => !t.perm || (t.perm === "admin" ? session.is_admin : entity.perms.includes(t.perm)));
+  const tabs = TABS.filter((t) => !t.perms || t.perms.some((p) => (p === "admin" ? session.is_admin : entity.perms.includes(p))));
   const select = useRef<HTMLSelectElement>(null);
   useKeys({
     ...Object.fromEntries(tabs.map((t) => [`alt+${t.key}`, () => navigate(`/caisse/${t.to}`)])),
@@ -120,8 +124,8 @@ function Frame({ session, entity, choose }: { session: Session; entity: Entity; 
       <nav className="ks-nav" aria-label="Site Kfet">
         <Link to="/services" className="ks-back">‹ Kinapp</Link>
         {tabs.map((t) => (
-          <NavLink key={t.to} to={`/caisse/${t.to}`.replace(/\/$/, "")} end={!t.to} className="ks-tab" title={`Alt+${t.key}`}>
-            <Icon name={t.icon} size={19} /><span>{t.label}</span><kbd>{t.key}</kbd>
+          <NavLink key={t.to} to={`/caisse/${t.to}`.replace(/\/$/, "")} end={!t.to} className="ks-tab" title={`Alt+${t.key?.toUpperCase()}`}>
+            <Icon name={t.icon} size={19} /><span>{t.label}</span><kbd>{t.key?.toUpperCase()}</kbd>
           </NavLink>
         ))}
         {session.database_url && (
@@ -141,7 +145,8 @@ function Frame({ session, entity, choose }: { session: Session; entity: Entity; 
         {session.test_mode && (
           <p className="ks-test">Site en test. Les soldes sont une copie{session.imported_at && ` faite ${fmtAgo(session.imported_at)}`} : rien ici ne touche à l'ancienne Kfet ni à l'argent réel.</p>
         )}
-        {!entity.perms.some((p) => p !== "stats") ? <p className="ks-test">Tu as un accès en lecture seule : tu peux tout consulter, rien modifier.</p>
+        {!entity.perms.some((p) => p !== "stats" && p !== "treasury")
+          ? <p className="ks-test">{entity.perms.includes("treasury") ? "Accès trésorier : tu consultes tout, et tu gères les repas et la trésorerie." : "Tu as un accès en lecture seule : tu peux tout consulter, rien modifier."}</p>
           : !entity.can_write && <p className="ks-test">Ce poste n'est pas une caisse déclarée pour {entity.name} : tu peux consulter, pas débucquer.</p>}
         <main className="ks-main" key={entity.id}>
           <Routes>
@@ -150,6 +155,9 @@ function Frame({ session, entity, choose }: { session: Session; entity: Entity; 
             <Route path="pg/:id" element={<PgPage />} />
             <Route path="produits" element={<Products />} />
             <Route path="appros" element={<Supplies />} />
+            <Route path="repas" element={<Meals />} />
+            <Route path="repas/:id" element={<MealPage />} />
+            <Route path="tresorerie" element={<Treasury />} />
             <Route path="biffute" element={<Kitchen />} />
             <Route path="groupe" element={<Group />} />
             <Route path="bourse" element={<Market />} />

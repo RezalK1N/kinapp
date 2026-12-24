@@ -3,10 +3,12 @@ import { api, ApiError } from "../api";
 
 // Nouveau site Kfet : types de l'API `/api/caisse/…` et petits outils partagés.
 
-export type Perm = "debit" | "negative" | "restricted" | "topup" | "products" | "accounts" | "stats" | "market" | "admin";
-export type Entity = { id: number; name: string; perms: Perm[]; register_ips: string; here: boolean; can_write: boolean };
+export type Perm = "debit" | "negative" | "products" | "accounts" | "stats" | "treasury" | "market" | "admin"
+  // Ouverts par le degré de la personne, pas par une case à cocher.
+  | "topup" | "gift" | "adjust";
+export type Entity = { id: number; name: string; perms: Perm[]; level: number; register_ips: string; here: boolean; can_write: boolean };
 export type Session = {
-  entities: Entity[]; perms: Perm[]; is_admin: boolean; perm_labels: Record<Perm, string>; operator: string; ip: string | null;
+  entities: Entity[]; is_admin: boolean; treasurer: boolean; sees_all_stats: boolean; perm_labels: Partial<Record<Perm, string>>; operator: string; ip: string | null;
   test_mode: boolean; max_amount: number; imported_at: string | null; methods: { key: string; label: string }[];
   /** Interface graphique de la base (/admin), si la personne y a accès. */
   database_url: string | null;
@@ -17,8 +19,8 @@ export type Pg = {
 };
 export type PgFull = Pg & { note: string; first_name: string; last_name: string; email?: string; phone?: string };
 export type Product = {
-  id: number; name: string; code: string; category: number; category_name: string; price: string | null; cost: string | null;
-  stock: number | null; low_stock: number; restricted: boolean; active: boolean; quote?: string | null;
+  id: number; name: string; code: string; category: number; category_name: string; price: string | null; /** null si inconnu, ou si la personne n'est pas trésorier. */ cost: string | null;
+  stock: number | null; low_stock: number; level: number; active: boolean; quote?: string | null;
 };
 export type Category = { id: number; name: string; color: string; kitchen: boolean; count: number };
 export type Catalog = { products: Product[]; categories: Category[] };
@@ -26,6 +28,13 @@ export type Ticket = {
   id: string; seq: number; kind: string; date: string; label: string; reason: string; batch: string | null; amount: string;
   balance_after: string; color: string; account: { id: number; name: string }; entity: string; operator: string;
   cancelled: boolean; can_cancel: boolean;
+};
+export type Guest = {
+  id: number; name: string; fams: string; proms: string; balance: string; debitable: boolean; added_by: string; share: string; can_remove: boolean;
+};
+export type Meal = {
+  id: string; title: string; total: string; min_balance: string; status: "open" | "closed" | "dropped"; count: number; created_by: string;
+  created_at: string; closed_by: string; closed_at: string | null; cancelled: boolean; guests?: Guest[];
 };
 export type MarketState = {
   id: number; started_at: string; running: boolean; pot: string; interval: number; left: number; krach_ago: number | null;
@@ -70,6 +79,8 @@ export function parseAmount(s: string): string | null {
 }
 
 export const post = <T,>(path: string, json: object = {}) => api<T>(`caisse/${path}`, { method: "POST", json });
+/** Degrés de pouvoir, comme sur l'ancien site. */
+export const LEVELS = [0, 1, 2, 3, 4, 5];
 export const newKey = () => crypto.randomUUID?.() ??
   "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) =>
     (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16));

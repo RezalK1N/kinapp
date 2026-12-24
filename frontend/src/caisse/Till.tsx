@@ -31,7 +31,8 @@ export default function Till() {
   // Pendant une Bourse, les cours bougent à chaque vente : on relit la carte plus souvent.
   const catalog = usePoll<Catalog>(`produits?entity=${entity.id}`, bourse ? 4000 : 30_000);
   const history = usePoll<{ items: Ticket[] }>(pg ? `operations?account=${pg.id}` : `operations?entity=${entity.id}`, 5000);
-  const products = catalog.data?.products ?? [];
+  // Les articles au-dessus de son degré ne se vendent pas : on ne les propose pas.
+  const products = useMemo(() => (catalog.data?.products ?? []).filter((p) => p.level <= entity.level), [catalog.data, entity.level]);
   useEffect(() => setBourse(products.some((p) => p.quote)), [catalog.data]);
 
   // Panier : un nouveau contenu = une nouvelle opération. Renvoyer le même ne débite pas deux fois.
@@ -120,7 +121,7 @@ export default function Till() {
     "ctrl+i": () => input.current?.focus(),
     "alt+enter": () => void debit(),
     "alt+backspace": () => setCart((c) => c.slice(0, -1)),
-    "alt+c": open("topup", pg && can("topup")),
+    "alt+c": open("topup", pg && can("topup") && entity.can_write),
     "alt+e": open("edit", pg && can("accounts")),
     "alt+k": last && (() => setModal({ kind: "cancel" })),
     "alt+n": open("negats", true),
@@ -151,7 +152,7 @@ export default function Till() {
             <Note pg={pg} />
             {!pg.debitable && <p className="ks-alert">Ce PG n'est pas débucquable.</p>}
             <Suggest<Option> inputRef={input} value={q} onChange={setQ} options={options} autoFocus label="Produit ou montant (Ctrl+I)"
-              placeholder="Code ou produit, « 3 pinte », ou montant à recharger"
+              placeholder={can("topup") ? "Code ou produit, « 3 pinte », ou montant à recharger" : "Code ou produit, « 3 pinte »"}
               keyOf={(o) => ("amount" in o ? "amount" : o.product.id)}
               onPick={(o) => ("amount" in o ? setModal({ kind: "topup", value: o.amount }) : canSell && add(o.product, o.quantity))}
               render={(o) => ("amount" in o ? <span className="ks-grow">Recharger de <b>{eur(o.amount)}</b></span> : (
@@ -214,10 +215,10 @@ export default function Till() {
       </section>
 
       <aside className="ks-actions" aria-label="Actions">
-        <Action label="Recharger" keys="Alt C" onClick={open("topup", pg && can("topup") && entity.can_write)} />
+        {can("topup") && <Action label="Recharger" keys="Alt C" onClick={open("topup", pg && entity.can_write)} />}
         <Action label="Annuler la dernière" keys="Alt K" onClick={last && (() => setModal({ kind: "cancel" }))} />
-        <Action label="Donner du solde" onClick={open("gift", pg && can("topup") && entity.can_write)} />
-        <Action label="Corriger le solde" onClick={open("adjust", pg && can("topup") && entity.can_write)} />
+        {can("gift") && <Action label="Donner du solde" onClick={open("gift", pg && entity.can_write)} />}
+        {can("adjust") && <Action label="Corriger le solde" onClick={open("adjust", pg && entity.can_write)} />}
         <Action label="Modifier ou bloquer" keys="Alt E" onClick={open("edit", pg && can("accounts"))} />
         <Action label="ChronoPlax" onClick={open("chrono", pg && can("debit"))} />
         {pg ? <Link className="ks-action" to={`/caisse/pg/${pg.id}`}>Fiche complète</Link> : <Action label="Fiche complète" />}
