@@ -1149,4 +1149,6 @@ l'accueil et le thème clair (supprimé : un seul thème, sombre).
 - Migrations : `content/0012`, `accounts/0011`. Confidentialité, registre et `docs/roles.md` complétés.
 - Pas repris de la maquette : vidéos et documents joints aux infal'ss.
 Vérifié : 338 tests, `tsc`, build, captures téléphone et ordi (admin et PG simple ; Kfet, photos et cours simulés).
-Reste à faire : `migrate` en prod à la mise à jour ; donner une couleur à chaque boquette (Administration → Canaux).
+En prod le 2026-12-24 (PR #50, `KINAPP_TAG=cc53211`, sauvegarde `2026-12-24_0845`, copie du `.env` à côté), par la console
+Proxmox : migrations appliquées, health OK ; Accueil, K'fet, Phot'ss et Services vus sur ordi avec un vrai compte.
+Reste à faire : donner une couleur à chaque boquette (Administration → Canaux) ; retours de Rézal sur téléphone.
