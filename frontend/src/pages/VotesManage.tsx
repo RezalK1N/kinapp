@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import PersonPicker from "../components/PersonPicker";
@@ -18,9 +18,14 @@ export default function VotesManage() {
   const { data: m, error, reload } = useLive<Management>(`votes/${id}/gestion`, 4000);
   const [failed, setFailed] = useState<string | null>(null);
   const [editing, setEditing] = useState<number | null>(null); // 0 : nouveau vote
+  const sending = useRef(new Set<string>());
   if (!m) return <div className="page">{error ? <p className="error">{error}</p> : <p className="muted">Chargement…</p>}</div>;
 
   const act: Act = async (path, json, method = "POST") => {
+    // Double clic : la même demande ne part pas deux fois.
+    const key = `${method} ${path} ${JSON.stringify(json)}`;
+    if (sending.current.has(key)) return false;
+    sending.current.add(key);
     setFailed(null);
     try {
       await api(`votes/${path}`, { method, json });
@@ -29,6 +34,8 @@ export default function VotesManage() {
     } catch (e) {
       setFailed((e as Error).message);
       return false;
+    } finally {
+      sending.current.delete(key);
     }
   };
   const step = (action: string) => act(`${m.id}/action`, { action });

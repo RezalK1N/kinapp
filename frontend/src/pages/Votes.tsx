@@ -18,14 +18,18 @@ export default function Votes() {
   const [title, setTitle] = useState("");
   const [creating, setCreating] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   async function create(e: FormEvent) {
     e.preventDefault();
+    if (busy) return; // double clic : une seule séance
+    setBusy(true);
     try {
       const m = await api<Meeting>("votes", { method: "POST", json: { title } });
       navigate(`/votes/${m.id}/gestion`);
     } catch (err) {
       setFailed((err as Error).message);
+      setBusy(false);
     }
   }
 
@@ -39,7 +43,7 @@ export default function Votes() {
             <input value={title} maxLength={177} required autoFocus placeholder="Élections des boquettes" onChange={(e) => setTitle(e.target.value)} />
           </label>
           {failed && <p className="error small">{failed}</p>}
-          <button className="btn">Créer la séance</button>
+          <button className="btn" disabled={busy}>Créer la séance</button>
         </form>
       ) : <button type="button" className="btn" onClick={() => setCreating(true)}>Préparer une séance de vote</button>)}
       <div className="vt-list">
