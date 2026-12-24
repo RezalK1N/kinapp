@@ -1121,3 +1121,32 @@ chaque code Lise à une ligne de l'Excel ; après 5 votes on ne demande plus et 
 Connexion et 71 notes OK. Corrigé : Lise met 14 s à ouvrir sa première page après la connexion (délais
 passés à 30 / 45 s, lectures simultanées limitées par processus, 4 threads gunicorn) ; dates des
 absences sur deux chiffres. Limite de connexion à Lise par PG et plus par IP (la rez en partage une).
+
+## Charte du designer (2026-12-24, branche `claude/project-thread-qcg6w8`)
+
+Demande de Rézal : reprendre la charte et les agencements de la maquette du designer, sans perdre une fonction.
+**Remplace** ce que disent les sections plus haut sur la barre du bas, le salut, la tuile Kfet, les raccourcis de
+l'accueil et le thème clair (supprimé : un seul thème, sombre).
+- Styles : variables dans `:root` de `styles.css` (fond `#081426`, carte `--card`, trait `--line`, accent `--acc`, bouton
+  `--btn`), charte dans `charte.css` (chargé après). Logo de l'asso `src/assets/logo-rezal.png` (posé en masque CSS, prend
+  la couleur du texte) ; l'icône de l'appli installée ne change pas. Titres : Infal'ss, K'fet, Phot'ss, Baba'ss.
+- Barre (`Layout.tsx`) : Accueil, Infal'ss, Agenda, gros bouton logo, K'fet, Phot'ss, Compte. Le gros bouton ouvre la
+  bulle des services ; sur ordi, page `/services` et bouton « Publier » dans le menu de gauche. Sur téléphone, publier =
+  bouton rond de la page Infal'ss.
+- Services (`Services.tsx`) : tuiles rangées KIN / Lise / Liens, chaque catégorie se replie (retenu dans `localStorage`,
+  `kinapp.services.<id>`). Nouvelle page = une ligne dans `KIN`, `LISE` ou `EXTERNAL`.
+- K'fet : `Pie.tsx` (toucher une part ou sa légende affiche son montant), `Columns.tsx` (mois, moyenne), boutons Mon
+  compte / Stats K'fet / Recharger, « Voir l'historique » = `/kfet/historique` et `/kfet/pg/:id/historique`. L'accueil
+  appelle `kfet/me?light=1` (solde sans les stats).
+- Phot'ss : cadres et dossiers colorés, la couverture de l'album reste une photo. Agenda : mêmes fonctions, nouveau
+  style ; `?d=&e=` ouvre un événement. Compte : volets dépliants, ouverts par l'ancre (`#mes-infos`, `#mes-cours`…).
+- **Bool'ss** (`content/bools.py`, modèle `Bool`) : « Trez · Oenol's », demandé dans Compte, boquette suggérée pendant la
+  frappe (canaux, puis boquettes déjà validées ; texte libre accepté). Validé dans Administration → Bool'ss par qui gère
+  les canaux ou par le Zident de la boquette (jamais le sien). **Ne donne aucun droit** : affichage seulement, à côté du
+  nom si l'auteur le choisit en publiant (`News.boolss`). Couleur par boquette (`Audience.color`). 10 max par PG.
+- **J'aime** (`NewsLike`) : seul le nombre est renvoyé, jamais qui. **Photo de profil** (`Profile.avatar`, `/api/me/avatar`) :
+  carré WebP 256 px sans EXIF, fichier effacé avec le profil.
+- Migrations : `content/0012`, `accounts/0011`. Confidentialité, registre et `docs/roles.md` complétés.
+- Pas repris de la maquette : vidéos et documents joints aux infal'ss.
+Vérifié : 338 tests, `tsc`, build, captures téléphone et ordi (admin et PG simple ; Kfet, photos et cours simulés).
+Reste à faire : `migrate` en prod à la mise à jour ; donner une couleur à chaque boquette (Administration → Canaux).

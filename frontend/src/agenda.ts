@@ -1,4 +1,5 @@
 import type { EventItem } from "./api";
+import { isoDate } from "./format";
 
 /** Plage affichée par la vue semaine, en minutes depuis minuit. */
 export const DAY_START = 8 * 60;
@@ -91,3 +92,10 @@ export function layoutDay(events: EventItem[], day: Date): Slot[] {
   flush();
   return slots;
 }
+
+/** Classes de couleur d'un événement (`wk-ev`, `wk-pill`) : la rez, ou le type de cours. */
+export const eventClass = (e: EventItem, base: string) =>
+  [base, `src-${e.source}`, e.kind_class && `kind-${e.kind_class}`].filter(Boolean).join(" ");
+
+/** Ouvre l'agenda à la bonne semaine, sur la fiche de cet événement. */
+export const eventLink = (e: EventItem, day = isoDate(new Date(e.start))) => `/agenda?d=${day}&e=${encodeURIComponent(e.id)}`;

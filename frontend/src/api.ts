@@ -57,7 +57,18 @@ export type Me = {
   /** Identifiant Lise (école), « 2024-1234 », vide si non saisi. */
   lise_id: string;
   terms_accepted: boolean;
+  /** Photo de profil (adresse), ou null. */
+  avatar: string | null;
+  /** Mes bool'ss, demandés ou validés. */
+  boolss: MyBool[];
+  /** Bool'ss que je dois valider (admin, Zident). */
+  boolss_to_review: number;
 };
+
+/** Un bool'ss (« Trez » de l'Elec) ; `color` = couleur de la boquette pour la certification. */
+export type Bool = { id: number; name: string; boquette: string; color: string };
+export type MyBool = Bool & { state: "pending" | "accepted" | "refused"; review_note: string };
+export type BoolRow = Bool & { state: MyBool["state"]; at: string; username: string; who: string; sub: string };
 
 export type DirectoryEntry = {
   username: string;
@@ -82,6 +93,8 @@ export type Author = {
   name: string;
   /** Prénom Nom "Bucque Fams" */
   line: string;
+  proms: string;
+  avatar: string | null;
 } | null;
 
 /** À qui s'adresse une information : une prom's (« 225 ») ou une boquette (« cercle »).
@@ -111,6 +124,8 @@ export type AdminRole = {
 };
 export type AdminChannel = {
   key: string; label: string; kind: "proms" | "group"; value: string; active: boolean;
+  /** Couleur de la certification des bool'ss. */
+  color: string;
   zidents: AdminPerson[]; grants: (AdminPerson & { level: AdminLevel })[];
 };
 export type AdminOverview = {
@@ -165,6 +180,10 @@ export type News = Reviewable & {
   audiences: Audience[];
   /** Publiée sans audience par un Zt sans droit « tout le monde » : visible par lui seul. */
   only_author: boolean;
+  /** Bool'ss affiché à côté du nom de l'auteur (certification), ou null. */
+  boolss: Bool | null;
+  likes: number;
+  liked: boolean;
 };
 
 export type EventItem = Reviewable & {
@@ -273,6 +292,7 @@ export type KfetMe =
       fams: string;
       proms: string;
       balance: string;
+      /** Absentes avec `?light=1` (accueil : le solde seulement). */
       stats: {
         total_year: string;
         count_year: number;

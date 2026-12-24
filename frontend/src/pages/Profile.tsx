@@ -1,8 +1,11 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, type NotifLevel, type RightLevel } from "../api";
 import { useAuth, useMe } from "../auth";
 import { canAdminister } from "./Services";
+import Avatar from "../components/Avatar";
+import Band from "../components/Band";
+import MyBoolss from "../components/MyBoolss";
 import { useApi } from "../hooks";
 import {
   currentSubscription, disablePushHere, enablePush, isIos, isStandalone, OFF_HERE, permission, pushSupported,
@@ -17,13 +20,6 @@ export default function Profile() {
   const navigate = useNavigate();
   const [install, setInstall] = useState<InstallEvent | null>(null);
   const standalone = window.matchMedia("(display-mode: standalone)").matches;
-  const { hash } = useLocation();
-
-  // Arrivée depuis un îlot (« /profil#mes-infos », « /profil#mes-cours ») : on descend au formulaire.
-  useEffect(() => {
-    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [hash]);
-
   useEffect(() => {
     const onPrompt = (e: Event) => {
       e.preventDefault();
@@ -35,36 +31,16 @@ export default function Profile() {
 
   return (
     <div className="page narrow">
-      <header className="profile-head">
-        <div className="avatar">{me.display_name.slice(0, 1).toUpperCase()}</div>
-        <div>
-          <h1>{me.display_name}</h1>
-          <p className="muted">{me.first_name} {me.last_name}</p>
-        </div>
-      </header>
+      <Band me={me} title={`${me.bucque || me.display_name} ${me.fams}`.trim()} avatar={<AvatarEdit />} />
 
-      <dl className="card facts">
-        <div><dt>Fam's</dt><dd>{me.fams || "–"}</dd></div>
-        <div><dt>Prom's</dt><dd>{me.proms || "–"}</dd></div>
-        <div><dt>Identifiant niki</dt><dd>{me.username}</dd></div>
-      </dl>
+      <MyBoolss />
 
-      <MyRights />
-
-      <NotifSettings />
-
-      <DirectoryForm />
-
-      <LiseForm />
-
-      <Link to="/kfet" className="card nav-card">
-        <h2 className="h-small">Kfet</h2>
-        <span>Mon solde, mon historique et mes stats →</span>
-      </Link>
-
+      <Volet title="Notifications" id="notifications"><NotifSettings /></Volet>
+      <Volet title="Mes coordonnées dans l'annuaire" id="mes-infos"><DirectoryForm /></Volet>
+      <Volet title="Mes cours (Lise)" id="mes-cours"><LiseForm /></Volet>
+      <Volet title="Mes droits" id="mes-droits"><MyRights /></Volet>
       {!standalone && (
-        <section className="card">
-          <h2 className="h-small">Installer l'appli</h2>
+        <Volet title="Installer l'appli" id="installer">
           {install ? (
             <button className="btn ghost" onClick={() => install.prompt()}>Ajouter à l'écran d'accueil</button>
           ) : (
@@ -72,20 +48,66 @@ export default function Profile() {
               Sur iPhone : bouton Partager puis « Sur l'écran d'accueil ». Sur Android : menu ⋮ puis « Installer l'application ».
             </p>
           )}
-        </section>
+        </Volet>
       )}
-
-      <section className="card">
-        <h2 className="h-small">Mes données</h2>
+      <Volet title="À propos et mes données" id="a-propos">
         <p className="muted small">
           Ce que Kinapp utilise et pourquoi : <Link to="/confidentialite">Confidentialité</Link> ·{" "}
           <Link to="/mentions-legales">Mentions légales</Link>
         </p>
         <DeleteProfile />
-      </section>
+      </Volet>
 
       {me.can_access_admin && <a className="btn ghost" href="/admin/">Administration Django</a>}
       <button className="btn" onClick={() => logout().then(() => navigate("/", { replace: true }))}>Se déconnecter</button>
+    </div>
+  );
+}
+
+/** Menu dépliant ; s'ouvre tout seul quand on arrive dessus par un lien (« /profil#mes-cours »). */
+function Volet({ title, id, children }: { title: string; id: string; children: ReactNode }) {
+  const { hash } = useLocation();
+  const [open, setOpen] = useState(hash === `#${id}`);
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (hash === `#${id}`) setOpen(true);
+  }, [hash, id]);
+  // Une fois déplié seulement : la page a alors sa vraie hauteur.
+  useEffect(() => {
+    if (open && hash === `#${id}`) ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [open, hash, id]);
+  return (
+    <details ref={ref} className="card volet anchor" id={id} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary><h2>{title}</h2></summary>
+      {children}
+    </details>
+  );
+}
+
+/** Photo de profil : toucher pour en choisir une, la changer ou l'enlever. */
+function AvatarEdit() {
+  const me = useMe();
+  const { setAvatar } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const run = async (photo: File | null) => {
+    setBusy(true);
+    try {
+      await setAvatar(photo);
+    } catch (e) {
+      window.alert((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div>
+      <div className="avatar-edit" aria-busy={busy}>
+        <Avatar who={me} size={54} />
+        <span className="avatar-plus" aria-hidden="true">+</span>
+        <input type="file" accept="image/*" aria-label="Choisir une photo de profil" disabled={busy}
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) run(f); }} />
+      </div>
+      {me.avatar && <button type="button" className="link avatar-del" disabled={busy} onClick={() => run(null)}>Enlever</button>}
     </div>
   );
 }
@@ -128,8 +150,7 @@ function DirectoryForm() {
   }
 
   return (
-    <form className="card form anchor" id="mes-infos" onSubmit={submit}>
-      <h2 className="h-small">Mes infos dans l'annuaire</h2>
+    <form className="form" onSubmit={submit}>
       <div className="row">
         <label>Bucque<input value={bucque} maxLength={46} placeholder={me.niki_bucque || "ta bucque"}
           onChange={(e) => { setBucque(e.target.value); setState("idle"); }} /></label>
@@ -190,8 +211,7 @@ function LiseForm() {
   }
 
   return (
-    <form className="card form anchor" id="mes-cours" onSubmit={(e: FormEvent) => { e.preventDefault(); save(value.trim()); }}>
-      <h2 className="h-small">Mes cours (Lise)</h2>
+    <form className="form" onSubmit={(e: FormEvent) => { e.preventDefault(); save(value.trim()); }}>
       <label>Identifiant Lise
         <input value={value} inputMode="numeric" pattern="[0-9]{4}-[0-9]{4}" maxLength={9} autoComplete="off"
           placeholder="2024-1234" title="Format 2024-1234"
@@ -236,11 +256,12 @@ function DeleteProfile() {
     }
   }
 
-  if (!open) return <button className="btn ghost sm" onClick={() => setOpen(true)}>Supprimer mon profil Kinapp</button>;
+  if (!open) return <button className="btn danger sm" onClick={() => setOpen(true)}>Supprimer mon profil Kinapp</button>;
   return (
     <div className="danger-box">
       <p className="small">
-        Kinapp efface ce qu'elle garde sur toi : tes saisies (bucque, kgib's, fam's, prom's, identifiant Lise),
+        Kinapp efface ce qu'elle garde sur toi : tes saisies (bucque, kgib's, fam's, prom's, identifiant Lise), ta photo,
+        tes bool'ss et tes « j'aime »,
         « masquer mon numéro », le lien vers ta fiche Kfet et tes sessions. Tes actus restent, sans auteur ; la trace de tes
         rechargements reste pour la compta.
       </p>
@@ -328,8 +349,7 @@ function NotifSettings() {
   else device = <button className="btn sm" onClick={enable} disabled={busy}>Activer sur cet appareil</button>;
 
   return (
-    <section className="card">
-      <h2 className="h-small">Notifications</h2>
+    <section>
       <p className="muted small">Quelles infos te notifier, sur tous tes appareils :</p>
       <div className="seg three" role="radiogroup" aria-label="Notifications">
         {LEVELS.map(([v, label]) => (
@@ -358,8 +378,7 @@ function MyRights() {
   const assoc = me.associations ?? [];
   const rights = me.channel_rights ?? [];
   return (
-    <section className="card rights">
-      <h2 className="h-small">Mes droits</h2>
+    <section className="rights">
       <div>
         {me.role_labels.map((r) => <span key={r} className="chip">{r}</span>)}
         {(me.role_sources ?? []).map((r) => <span key={`p-${r.name}`} className="chip strong" title={r.why}>{r.name}</span>)}

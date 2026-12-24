@@ -141,6 +141,7 @@ class KfetTests(TestCase):
 
     def test_pies_and_other_pg_page(self):
         c = self.client_for()
+        self.assertIsNone(c.get("/api/kfet/me?light=1").json()["stats"])  # accueil : solde seul
         s = c.get("/api/kfet/me").json()["stats"]
         self.assertEqual({p["label"] for p in s["pie_entities"]}, {"Kfet", "Cvis"})
         self.assertEqual(s["pie_products"][0], {"label": "Pinte", "amount": "5.00"})

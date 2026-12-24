@@ -35,7 +35,7 @@ export default function Machines() {
 
   return (
     <div className="page narrow">
-      <h1>Machines</h1>
+      <h1>Baba'ss</h1>
       <p className="muted small">L'état des machines à laver de la rez, repris du site des machines.</p>
       {error && <p className="error">{error}</p>}
       {data && !data.available && (

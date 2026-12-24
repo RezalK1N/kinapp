@@ -1,5 +1,7 @@
 from django.conf import settings
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 
 
 class Profile(models.Model):
@@ -35,6 +37,8 @@ class Profile(models.Model):
     NOTIF_ALL, NOTIF_PINNED, NOTIF_NONE = "all", "pinned", "none"
     NOTIF_CHOICES = [(NOTIF_ALL, "toutes"), (NOTIF_PINNED, "seulement les épinglées"), (NOTIF_NONE, "aucune")]
     notif_level = models.CharField("notifications", max_length=6, choices=NOTIF_CHOICES, default=NOTIF_ALL)
+    # Photo de profil choisie par le PG (carrée, recompressée, sans métadonnée), facultative.
+    avatar = models.ImageField("photo de profil", upload_to="avatars/", blank=True)
     # Règles d'usage acceptées (version et date), mémorisé dans Kinapp seulement.
     terms_version = models.CharField("règles d'usage acceptées (version)", max_length=20, blank=True)
     terms_accepted_at = models.DateTimeField("règles d'usage acceptées le", null=True, blank=True)
@@ -70,3 +74,10 @@ class Profile(models.Model):
 
     def __str__(self):
         return self.bucque or self.user.get_username()
+
+
+@receiver(post_delete, sender=Profile)
+def _delete_avatar_file(sender, instance, **kwargs):
+    """Profil supprimé (par le PG ou par la purge) : sa photo part du disque."""
+    if instance.avatar:
+        instance.avatar.delete(save=False)

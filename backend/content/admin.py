@@ -3,7 +3,7 @@ from django.contrib import admin
 from django.db import models
 
 from . import log
-from .models import Audience, Event, News, NewsImage, PublishRole, RoleRight
+from .models import Audience, Bool, Event, News, NewsImage, PublishRole, RoleRight
 
 
 class LoggedAdmin(admin.ModelAdmin):
@@ -76,6 +76,16 @@ class AudienceAdmin(LoggedAdmin):
     list_filter = ("kind", "active")
     search_fields = ("label", "value", "publisher_users")
     inlines = [ChannelRightInline]
+
+
+@admin.register(Bool)
+class BoolAdmin(LoggedAdmin):
+    """Accès de secours : les bool'ss se valident dans la page Administration de Kinapp."""
+
+    list_display = ("name", "boquette", "user", "state", "created_at")
+    list_filter = ("state", "boquette")
+    search_fields = ("name", "boquette", "user__username")
+    raw_id_fields = ("user", "reviewed_by")
 
 
 class RoleRightInline(admin.TabularInline):

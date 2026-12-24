@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { api, type KfetPg, type RechargeAccount, type RechargeConfig, type RechargeItem } from "../api";
 import { useApi } from "../hooks";
 import { SearchPg } from "./Kfet";
@@ -32,7 +32,12 @@ function Fallback({ url }: { url: string }) {
 
 export default function Recharger() {
   const { data: cfg, error } = useApi<RechargeConfig>("recharge");
-  const [target, setTarget] = useState<RechargeAccount | null>(null);
+  // Depuis une page K'fet, le compte affiché est déjà choisi (« Changer » reste possible).
+  const from = useLocation().state as { target?: RechargeAccount; mine?: boolean } | null;
+  const [target, setTarget] = useState<RechargeAccount | null>(from?.target ?? null);
+  useEffect(() => {
+    if (from?.mine && cfg?.me) setTarget(cfg.me);
+  }, [cfg]); // eslint-disable-line react-hooks/exhaustive-deps
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);

@@ -28,7 +28,8 @@ Mise à jour : 2026-12-22 (nouveau site Kfet en test).
 | --- | --- | --- | --- |
 | Identité | identifiant niki, nom, prénom, mail | niki (lecture seule) | Oui, recopiée à chaque connexion |
 | Infos de la rez | bucque, fam's, prom's, chambre (kgib's), téléphone | niki, fiche Kfet (lecture seule) | Copie légère (bucque, fam's, prom's, téléphone pour retrouver la fiche Kfet) |
-| Saisies du PG | bucque, kgib's, fam's, prom's, « masquer mon numéro » | Le PG | Oui |
+| Saisies du PG | bucque, kgib's, fam's, prom's, « masquer mon numéro », photo de profil (facultative, WebP 256 px sans EXIF, original jamais gardé ; affichée à côté de ses informations) | Le PG | Oui |
+| Bool'ss et « j'aime » | bool'ss demandés (nom, boquette, état, réponse, validé par qui) ; informations aimées (seul le nombre est affiché) | Le PG ; les admins ou le Zident de la boquette pour la réponse | Oui |
 | Droits | groupes LDAP → rôles | LDAP (lecture seule) | Oui (liste des rôles) |
 | Kfet | solde, consos, rechargements, stats | Kfet GestionKIN (lecture seule) | Non (lu à la demande, cache court) ; lien compte ↔ fiche Kfet |
 | Rechargements | montant, fiche créditée, état, références HelloAsso | Kinapp + VM HelloAsso | Oui |
@@ -57,6 +58,7 @@ qu'au PG lui-même et n'est stocké que chiffré.
 | Rechargements | Gardés pour la comptabilité de l'asso (durée à fixer par le bureau) ; le lien vers le compte Kinapp est retiré à la suppression du profil |
 | Journal de l'administration | `KINAPP_LOG_DAYS` (365 j par défaut), effacé par `manage.py purge_profils` |
 | Suspensions | Effacées avec le profil |
+| Photo de profil, bool'ss, « j'aime » | Jusqu'au retrait par le PG ou à la suppression du profil |
 | Informations et événements | Tant qu'ils sont utiles ; l'auteur est retiré à la suppression du profil. Épinglage à l'accueil : 7 jours au plus |
 | Abonnements aux notifications | Jusqu'à ce que le PG coupe les notifications sur l'appareil, que le service push réponde que l'abonnement n'existe plus (effacé au premier envoi raté), ou suppression du profil (cascade). 10 appareils au plus par compte |
 | Cours Lise (cache) | 1 h, puis copie de secours 7 jours au plus ; effacés du cache quand l'identifiant change ou que le profil est supprimé |

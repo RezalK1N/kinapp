@@ -41,6 +41,10 @@ class Audience(models.Model):
     )
     active = models.BooleanField("proposé", default=True, help_text="Décoché : plus proposé à la publication.")
     order = models.PositiveSmallIntegerField("ordre", default=0)
+    color = models.CharField(
+        "couleur des bool'ss", max_length=7, blank=True,
+        help_text="Couleur de la certification des bool'ss de cette association (#ffcc33). Vide = couleur automatique.",
+    )
 
     class Meta:
         ordering = ["order", "label"]
@@ -284,6 +288,10 @@ class News(ReviewFields):
     # l'épinglage d'une info qui ne l'était pas (au plus une par 24 h, voir notifs.push).
     notified_at = models.DateTimeField(null=True, blank=True, editable=False)
     pin_notified_at = models.DateTimeField(null=True, blank=True, editable=False)
+    # Certification affichée à côté du nom de l'auteur (un de ses bool'ss validés), facultative.
+    boolss = models.ForeignKey(
+        "Bool", on_delete=models.SET_NULL, null=True, blank=True, related_name="news", verbose_name="bool'ss affiché"
+    )
 
     objects = NewsQuerySet.as_manager()
 
@@ -366,3 +374,52 @@ class Event(ReviewFields):
 
     def __str__(self):
         return self.title
+
+
+class NewsLike(models.Model):
+    """« J'aime » d'un PG sur une info. Seul le total est montré, jamais les noms."""
+
+    news = models.ForeignKey(News, on_delete=models.CASCADE, related_name="likes")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="news_likes")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["news", "user"], name="un_jaime_par_pg")]
+        verbose_name = "j'aime"
+        verbose_name_plural = "j'aime"
+
+
+class Bool(models.Model):
+    """Un bool'ss : ce qu'un PG fait dans une boquette ou une institution (« Trez » de l'Elec).
+
+    Le PG le demande dans Compte, un admin (ou le Zident de l'association) l'accepte ou le
+    refuse dans la page Administration (`content/bools.py`). Accepté, il s'affiche sur son compte
+    et, s'il le choisit, à côté de son nom sur ses infos, avec une certification à la couleur de
+    la boquette. Purement décoratif : un bool'ss ne donne aucun droit (voir `rights.py`)."""
+
+    class State(models.TextChoices):
+        PENDING = "pending", "en attente"
+        ACCEPTED = "accepted", "accepté"
+        REFUSED = "refused", "refusé"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="boolss")
+    name = models.CharField("bool'ss", max_length=46)
+    boquette = models.CharField("boquette ou institution", max_length=77)
+    # Association reconnue dans les canaux (couleur commune, son Zident peut valider) ; vide = texte libre.
+    audience = models.ForeignKey(Audience, on_delete=models.SET_NULL, null=True, blank=True, related_name="boolss")
+    color = models.CharField("couleur", max_length=7, blank=True, help_text="Seulement si la boquette n'a pas de canal.")
+    state = models.CharField("état", max_length=8, choices=State.choices, default=State.PENDING)
+    review_note = models.CharField("motif du refus", max_length=177, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["created_at"]
+        verbose_name = "bool'ss"
+        verbose_name_plural = "bool'ss"
+
+    def __str__(self):
+        return f"{self.name} ({self.boquette})"

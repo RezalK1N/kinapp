@@ -11,6 +11,7 @@
 | Rôles | admins (`team_rezal`, `ViziO`, `MT`, `zt_cercle`), ou permission « Gérer les rôles » | membres (groupe LDAP, prom's, PG), droits par canal, permissions |
 | PG | rôles, canaux ou suspension | rôles d'un PG et d'où ils viennent ; suspendre |
 | Canaux et associations | permission « Gérer les associations et les canaux » | Zidents, nouveau canal, retirer un canal |
+| Bool'ss | permission « Gérer les associations et les canaux » (tous), Zident (ceux de son association, jamais le sien) | accepter, refuser, retirer ; la couleur d'une boquette (admins). Un bool'ss ne donne aucun droit |
 | Mon association | Zident, pour la sienne | quels membres publient ou proposent |
 | À valider | qui valide au moins un canal | accepter, refuser |
 | Journal | permission « Voir le journal » | qui a changé quoi, gardé `KINAPP_LOG_DAYS` jours |

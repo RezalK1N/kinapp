@@ -20,14 +20,14 @@ function colors(el: HTMLElement) {
   const s = getComputedStyle(el);
   const v = (name: string, d: string) => s.getPropertyValue(name).trim() || d;
   return {
-    ink: v("--ink", "#121212"),
-    mute: v("--mute", "#5d6877"),
-    bg: v("--bg", "#ffffff"),
-    line: v("--line", "#d5dde1"),
-    bark: v("--bark", "#8a6a4b"),
-    leaf: v("--leaf", "#4f9a5e"),
-    me: v("--me", "#17834a"),
-    card: v("--card", "#ffffff"),
+    ink: v("--ink", "#ffffff"),
+    mute: v("--mute", "#b3c4da"),
+    bg: v("--bg", "#081426"),
+    line: v("--line", "#1f375a"),
+    bark: v("--bark", "#b39472"),
+    leaf: v("--leaf", "#6fbf7e"),
+    me: v("--me", "#1f8a55"),
+    card: v("--card", "#10213b"),
   };
 }
 
@@ -433,7 +433,7 @@ export default function ArbreFams() {
 
   return (
     <div className="page ft-page">
-      <h1>Arbre de fam's</h1>
+      <h1>Arbre de fam'ss</h1>
       {loading && !cur && <p className="muted">Chargement…</p>}
       {error && <p className="error">{error}</p>}
       {cur && !cur.available && (

@@ -1,7 +1,6 @@
 /* Nouveau site Kfet : écran de travail dense, au clavier d'abord. Couleurs de Kinapp (styles.css). */
-.ks { --neg: var(--red); --pos: #17834a; min-height: 100dvh; display: grid; grid-template-columns: 210px minmax(0, 1fr); }
-@media (prefers-color-scheme: dark) { .ks, .ks-modal { --red: #ff6b62; --neg: #ff6b62; --pos: #5fc48d; } }
-.ks-modal { --neg: var(--red); --pos: #17834a; }
+.ks { --neg: var(--red); --pos: var(--ok); min-height: 100dvh; display: grid; grid-template-columns: 210px minmax(0, 1fr); }
+.ks-modal { --neg: var(--red); --pos: var(--ok); }
 .ks h1 { font-size: 24px; margin: 0; }
 .ks h2 { font-size: 18px; }
 .ks .h-small { font-size: 13px; }
@@ -47,10 +46,10 @@
 .ks-actions { grid-area: actions; display: flex; flex-direction: column; gap: 6px; }
 .ks-pick { display: flex; flex-direction: column; gap: 14px; padding-top: 6vh; }
 .ks-pick h1 { font-size: 30px; }
-.ks-pg { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-radius: 14px; background: color-mix(in srgb, #17834a 13%, var(--bg)); }
+.ks-pg { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-radius: 14px; background: color-mix(in srgb, #1f8a55 26%, var(--bg)); }
 .ks-pg.neg { background: color-mix(in srgb, var(--red) 14%, var(--bg)); }
 .ks-pg p { margin: 2px 0 0; }
-.ks-balance { font: 600 32px/1 "Source Serif 4", Georgia, serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ks-balance { font: 600 32px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ks-pg.neg .ks-balance { color: var(--neg); }
 .ks-action { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 42px; padding: 8px 12px; text-align: left; font: inherit; font-size: 14px; color: var(--ink); text-decoration: none; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; cursor: pointer; }
 .ks-action:hover:not(:disabled) { background: var(--panel); }
@@ -76,7 +75,7 @@
 
 .ks-cats { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
 .ks-cats button { display: flex; align-items: center; gap: 6px; font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: none; color: var(--ink); cursor: pointer; }
-.ks-cats button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.ks-cats button[aria-pressed="true"] { background: var(--btn); color: #fff; border-color: var(--btn); }
 .ks-cats i { width: 9px; height: 9px; border-radius: 50%; }
 .ks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 8px; }
 .ks-grid button { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-height: 78px; padding: 10px 12px; text-align: left; font: inherit; font-size: 14px; line-height: 1.3; color: var(--ink); background: var(--panel); border: 0; border-radius: 10px; cursor: pointer; overflow-wrap: anywhere; }
@@ -192,7 +191,7 @@ input[type="color"] { padding: 4px; height: 42px; }
 .ks-wall-timer { height: 8px; border-radius: 4px; background: #16232a; }
 .ks-wall-timer span { display: block; height: 100%; border-radius: 4px; background: #f2a33a; transition: width 1s linear; }
 .ks-krach { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vw; text-align: center; background: #c4160f; color: #fff; }
-.ks-krach b { font: 700 10vw/1 "Source Serif 4", Georgia, serif; }
+.ks-krach b { font: 700 10vw/1 system-ui, sans-serif; }
 .ks-krach span { font-size: 3vw; }
 
 @media (max-width: 1180px) {

@@ -1,32 +1,31 @@
-// Icônes en trait simple, en attendant la DA.
+// Icônes en trait simple, tracées par le designer (24 × 24).
 const PATHS: Record<string, string> = {
-  home: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
-  agenda: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+  home: "M3 11l9-8 9 8M5 10v11h14V10",
+  agenda: "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4",
   grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   plus: "M12 5v14M5 12h14",
   shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4",
   user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
-  kfet: "M5 8h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 4h-2M8 3v2M11 3v2",
-  machines: "M5 3h14v18H5zM5 7h14M12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
-  plex: "M5 4h14v16H5zM10 9l5 3-5 3z",
-  drive: "M3 15l4-9h10l4 9zM3 15v4h18v-4",
-  wifi: "M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01",
+  kfet: "M5 9v12h10V9M15 11h2.5a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H15M8.5 12v6M11.5 12v6M5 9a2.5 2.5 0 0 1 1-4.8A3 3 0 0 1 11 3.5a2.7 2.7 0 0 1 4.3 1.7A2 2 0 0 1 15 9z",
+  machines: "M5 3h14v18H5zM5 8h14M8 5.5h.01M8 14.5a4 4 0 1 0 8 0a4 4 0 1 0 -8 0",
+  plex: "M3 4h18v16H3zM10 8.5l6 3.5-6 3.5z",
+  drive: "M3 13l3-8h12l3 8v6H3zM3 13h18M7 16h.01",
+  wifi: "M2 9a15 15 0 0 1 20 0M5.5 13a10 10 0 0 1 13 0M9 16.5a5 5 0 0 1 6 0M12 20h.01",
   son: "M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11",
-  link: "M10 14l4-4M9 7l1.5-1.5a4 4 0 0 1 5.6 5.6L15 12.5M15 17l-1.5 1.5a4 4 0 0 1-5.6-5.6L9 11.5",
-  book: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6",
+  link: "M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1",
+  book: "M5 3h14v18H5zM9 3v18M12 8h4",
   phone: "M6 3h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 4 5a2 2 0 0 1 2-2z",
-  cvis: "M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2",
+  cvis: "M2 3h3l2.5 12h11L21 7H5.8M9 7V4h2V2h2v2h0v3M14 7V3.5h4V7M8 10.5h12M12 7v8M16 7v8M7.5 20a1.5 1.5 0 1 0 3.0 0a1.5 1.5 0 1 0 -3.0 0M15.5 20a1.5 1.5 0 1 0 3.0 0a1.5 1.5 0 1 0 -3.0 0",
   card: "M3 6h18v12H3zM3 10h18M7 15h4",
-  pin: "M9 4h6l-1 6 3 3H7l3-3zM12 13v7",
+  pin: "M8 3h8l-1.5 7 3 4h-11l3-4zM12 14v7",
   bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0",
-  photo: "M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+  photo: "M3 7h4l2-3h6l2 3h4v13H3zM8 13a4 4 0 1 0 8 0a4 4 0 1 0 -8 0",
   tree: "M12 21v-7M12 14l-4-4M12 14l4-4M8 10a3 3 0 1 1 0-.01M16 10a3 3 0 1 1 0-.01M12 9V6M12 6a2.5 2.5 0 1 1 0-.01",
-  info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h.01",
-  school: "M4 7h16v12H4zM9 7V5h6v2M4 12h16M10 12v2h4v-2",
-  grade: "M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1-5.6 3.1 1.2-6.2L3 9.5l6.3-.8z",
-  average: "M4 20V11h4v9M10 20V5h4v15M16 20v-6h4v6M3 20h18",
-  absence: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M10 13l4 4M14 13l-4 4",
-  printer: "M6 9V3h12v6M6 17H4v-6h16v6h-2M7 14h10v7H7z",
+  info: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 11v6M12 7h.01",
+  school: "M4 10v4h3l9 5V5l-9 5zM7 14l1.5 6h3L10 15M19 9v6",
+  average: "M4 20h16M7 20v-7M12 20V5M17 20v-10",
+  absence: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M6 6l12 12",
+  printer: "M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z",
   folder: "M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z",
   file: "M6 3h8l5 5v13H6zM14 3v5h5",
   doc: "M6 3h8l5 5v13H6zM14 3v5h5M9 12h7M9 15h7M9 18h4",
@@ -34,10 +33,22 @@ const PATHS: Record<string, string> = {
   slides: "M6 3h8l5 5v13H6zM14 3v5h5M9 12h7v5H9z",
   download: "M12 4v11M7 10l5 5 5-5M5 20h14",
   upload: "M12 20V9M7 14l5-5 5 5M5 4h14",
+  synology: "M4 4h16v7H4zM4 13h16v7H4zM8 7.5h.01M8 16.5h.01",
+  heart: "M12 20S3 14.5 3 8.8C3 6 5 4.5 7.3 4.5c2 0 3.7 1.2 4.7 3 1-1.8 2.7-3 4.7-3C19 4.5 21 6 21 8.8 21 14.5 12 20 12 20z",
+  send: "M21 3L3 10l7 4 4 7zM10 14l11-11",
+  boquette: "M14 4l6 6-3 3-6-6zM12.5 8.5L3 18l3 3 9.5-9.5",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.5 4.5",
 };
 
 export default function Icon({ name, size = 22 }: { name: string; size?: number }) {
+  // Les notes : « /20 » en toutes lettres, plus parlant qu'un dessin.
+  if (name === "grade") {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <text x="12" y="17" textAnchor="middle" fontSize="13" fontWeight="700" fontFamily="system-ui, sans-serif">/20</text>
+      </svg>
+    );
+  }
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

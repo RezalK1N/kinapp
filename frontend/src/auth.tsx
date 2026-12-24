@@ -9,6 +9,8 @@ type AuthState = {
   updateMe: (changes: MeChanges) => Promise<void>;
   acceptTerms: () => Promise<void>;
   deleteMe: () => Promise<void>;
+  /** Envoie une photo de profil, ou l'enlève (null). */
+  setAvatar: (photo: File | null) => Promise<void>;
   /** Relit /api/me (après un changement de droits). */
   refresh: () => Promise<void>;
 };
@@ -60,6 +62,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMe(await api<Me>("me", { method: "PATCH", json: changes }));
   }, []);
 
+  const setAvatar = useCallback(async (photo: File | null) => {
+    if (!photo) return setMe(await api<Me>("me/avatar", { method: "DELETE" }));
+    const body = new FormData();
+    body.append("photo", photo);
+    setMe(await api<Me>("me/avatar", { method: "POST", body }));
+  }, []);
+
   const refresh = useCallback(async () => {
     setMe(await api<Me>("me"));
   }, []);
@@ -75,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMe(null);
   }, []);
 
-  return <AuthContext.Provider value={{ me, loading, login, logout, updateMe, acceptTerms, deleteMe, refresh }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ me, loading, login, logout, updateMe, acceptTerms, deleteMe, setAvatar, refresh }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

@@ -340,3 +340,28 @@ def schedule_suspension(suspension):
 def schedule_decision(obj, accepted: bool):
     """Prévient l'auteur que sa proposition est acceptée ou refusée."""
     _later(_deliver_decision, obj._meta.model_name, obj.pk, accepted)
+
+
+def _deliver_boolss(pk):
+    from accounts.models import Profile
+    from content.models import Bool
+
+    b = Bool.objects.filter(pk=pk).first()
+    if b is None or b.state == Bool.State.PENDING:
+        return
+    if Profile.objects.filter(user_id=b.user_id, notif_level=Profile.NOTIF_NONE).exists():
+        return
+    ok = b.state == Bool.State.ACCEPTED
+    note = f" : {b.review_note}" if b.review_note else ""
+    send(_subs_of([b.user_id]), {
+        "title": f"{'✅' if ok else '❌'} {b.name} ({b.boquette})",
+        "body": "Ton bool'ss est validé." if ok else f"Ton bool'ss a été refusé{note}.",
+        "url": "/profil",
+        "tag": f"boolss-{pk}",
+        "important": False,
+    })
+
+
+def schedule_boolss(boolss):
+    """Prévient un PG que son bool'ss est accepté ou refusé."""
+    _later(_deliver_boolss, boolss.pk)

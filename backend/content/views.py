@@ -1,16 +1,17 @@
 from datetime import datetime, time, timedelta
 
-from django.db.models import BooleanField, Case, Q, Value, When
+from django.db.models import BooleanField, Case, Count, Exists, OuterRef, Q, Value, When
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from . import log
-from .models import Event, News, Status
+from .models import Event, News, NewsLike, Status
 from .permissions import EventPermission, InfoPublisherOrReadOnly
 from .serializers import EventSerializer, NewsSerializer, ReviewSerializer
 
@@ -107,7 +108,11 @@ class NewsViewSet(ReviewMixin, viewsets.ModelViewSet):
     model = News
 
     def get_queryset(self):
-        qs = self._base().select_related("author__profile").prefetch_related("audiences", "images")
+        qs = self._base().select_related("author__profile", "boolss__audience").prefetch_related("audiences", "images")
+        qs = qs.annotate(
+            n_likes=Count("likes", distinct=True),
+            i_like=Exists(NewsLike.objects.filter(news=OuterRef("pk"), user_id=self.request.user.pk)),
+        )
         if self.action != "list":
             return qs
         params = self.request.query_params
@@ -140,6 +145,18 @@ class NewsViewSet(ReviewMixin, viewsets.ModelViewSet):
         from notifs import push
 
         push.schedule(info, push.NEW)  # une seule fois par info (notified_at)
+
+    @action(detail=True, methods=["post", "delete"], permission_classes=[IsAuthenticated])
+    def like(self, request, pk=None):
+        """« J'aime » : POST l'ajoute, DELETE le retire. Pour toute info publiée que ce PG voit."""
+        info = self.get_object()
+        if info.status != Status.PUBLISHED:
+            raise ValidationError({"detail": "Cette info n'est pas publiée."})
+        if request.method == "POST":
+            NewsLike.objects.get_or_create(news=info, user=request.user)
+        else:
+            NewsLike.objects.filter(news=info, user=request.user).delete()
+        return Response({"likes": info.likes.count(), "liked": request.method == "POST"})
 
 
 def _day_start(value, name):
