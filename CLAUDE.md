@@ -1060,8 +1060,11 @@ migration appliquée, première copie faite (19 lieux, 107 catégories, 368 prod
 à revérifier depuis un PC de caisse).
 Déploiement possible sans Touille : console Proxmox d'archi, puis SSH vers la VM depuis le
 conteneur `ssh-rebond-temp` (Rézal tape le mot de passe).
-Reste à faire : mettre en ligne la PR 53 puis `caisse_codes --apply` ; GRANT facultatif sur `users` (PG bloqués,
-chronos) ; déclarer les PC de caisse. Pour la bascule : HelloAsso et l'onglet Kfet à brancher sur la nouvelle base.
+PR #52, #53 et #54 déployées ensemble le 2026-12-24 (`KINAPP_TAG=ac2595a`, sauvegarde `2026-12-24_1117`), puis
+`caisse_codes --apply` : 197 codes, 53 articles à degré, 1 catégorie biffute, 9 fausses entrées de recharge retirées,
+`caisse_verif` = 0 écart. 16 codes pas repris (doublons, que des chiffres, espaces ou trop longs) : à mettre à la main
+dans Produits.
+Reste à faire : GRANT facultatif sur `users` (PG bloqués, chronos) ; déclarer les PC de caisse. Pour la bascule : HelloAsso et l'onglet Kfet à brancher sur la nouvelle base.
 
 ## Page Administration des rôles, façon Discord (2026-12-23, branche `claude/project-thread-dhxc2e`)
 
@@ -1196,7 +1199,8 @@ Choix de Rézal dans la liste du designer. **Remplace** ce qui précède sur la 
 - Migrations `content/0014`, `0015` (premiers tags), `accounts/0012`.
 Vérifié : 378 tests (avec la PR #53), `tsc`, build, parcours complet dans un navigateur (publier, filtrer, valider, page de boquette), captures téléphone et ordi.
 Pas testé en vrai : activation des notifications, PDF dans l'appli installée sur iPhone.
-Reste à faire : déployer (`migrate`, avec les PR #52 et #53) ; les Zidents remplissent leur page ; relire la liste des tags.
+En prod le 2026-12-24 (`KINAPP_TAG=ac2595a`).
+Reste à faire : les Zidents remplissent leur page ; relire la liste des tags.
 
 ## Votes et élections (2026-12-24, branche `claude/project-thread-w2i6fj`)
 
