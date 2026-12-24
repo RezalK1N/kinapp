@@ -41,6 +41,7 @@ PERMS = {
     "channels": "can_manage_channels",
     "log": "can_view_log",
     "roles": "can_manage_roles",
+    "votes": "can_manage_votes",
 }
 
 _local = threading.local()

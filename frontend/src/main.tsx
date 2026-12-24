@@ -5,6 +5,7 @@ import { AuthProvider } from "./auth";
 import App from "./App";
 import "./styles.css";
 import "./charte.css";
+import "./votes.css";
 import { setupPwaUpdates } from "./pwa";
 
 setupPwaUpdates();

@@ -33,7 +33,7 @@ T = RoleRight.Target
 LEVELS = {Level.NONE: "rien", Level.PROPOSE: "proposer", Level.PUBLISH: "publier", Level.REVIEW: "valider"}
 PERM_LABELS = {
     "pin": "épingler à l'accueil", "suspend": "suspendre un PG", "channels": "gérer les associations et les canaux",
-    "log": "voir le journal", "roles": "gérer les rôles",
+    "log": "voir le journal", "roles": "gérer les rôles", "votes": "organiser les votes",
 }
 COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 MAX_SUSPENSION_DAYS = 366
@@ -314,7 +314,7 @@ def _channel_json(a, people) -> dict:
 def overview(request):
     """Tout ce dont la page a besoin, selon les permissions."""
     rights = rights_for(request.user)
-    if not (rights.perms - {"pin"} or rights.can_review() or rights.zident_of):
+    if not (rights.perms - {"pin", "votes"} or rights.can_review() or rights.zident_of):
         raise PermissionDenied("Réservé à l'administration.")
     data = {"perms": sorted(rights.perms), "admin": rights.admin, "roles": [], "channels": [], "groups": [], "proms_choices": []}
     if rights.perms & {"roles", "channels"}:
@@ -481,7 +481,7 @@ def people_search(request):
     """PG à ajouter à un rôle, à un canal, ou à regarder (12 au plus)."""
     from unicodedata import normalize
 
-    _need(request, "roles", "channels", "suspend")
+    _need(request, "roles", "channels", "suspend", "votes")
 
     def plain(s):
         return normalize("NFD", s).encode("ascii", "ignore").decode().casefold()

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  api, type AdminChannel, type AdminLevel, type AdminOverview, type AdminPerson, type AdminPg, type AdminRight, type AdminRole,
+  api, type AdminChannel, type AdminLevel, type AdminOverview, type AdminPg, type AdminRight, type AdminRole,
   type AssociationPage, type BoolRow, type JournalPage,
 } from "../api";
 import { useAuth, useMe } from "../auth";
 import { CertBadge, RolePill } from "../components/Cert";
+import PersonPicker from "../components/PersonPicker";
 import { useApi } from "../hooks";
 import { ReviewQueue } from "./Publish";
 
@@ -25,6 +26,7 @@ const PERMS = [
   { key: "channels", label: "Gérer les associations et les canaux" },
   { key: "log", label: "Voir le journal" },
   { key: "roles", label: "Gérer les rôles" },
+  { key: "votes", label: "Organiser les votes" },
 ];
 const LEVEL_WORD = { propose: "Proposer", publish: "Publier", review: "Valider" };
 
@@ -85,36 +87,6 @@ export default function Administration() {
       {tab === "valider" && <ReviewQueue onChange={() => undefined} />}
       {tab === "journal" && <Journal />}
       {tab?.startsWith("asso-") && <Association key={tab} channel={tab.slice(5)} own />}
-    </div>
-  );
-}
-
-// --- Choix d'un PG -----------------------------------------------------------------
-
-function PersonPicker({ label, onPick, autoFocus }: { label: string; onPick: (p: AdminPerson) => void; autoFocus?: boolean }) {
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
-  useEffect(() => {
-    const t = setTimeout(() => setQuery(q.trim()), 200);
-    return () => clearTimeout(t);
-  }, [q]);
-  const { data, error } = useApi<AdminPerson[]>(query ? `administration/pg?q=${encodeURIComponent(query)}` : null);
-  return (
-    <div className="ad-picker">
-      <label>{label}
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Bucque, nom, fam's" autoFocus={autoFocus} autoComplete="off" />
-      </label>
-      {error && <p className="error small">{error}</p>}
-      {query && data && (
-        <div className="ad-list">
-          {data.map((p) => (
-            <button key={p.username} type="button" className="ad-item" onClick={() => { onPick(p); setQ(""); setQuery(""); }}>
-              <span className="ad-item-main"><b>{p.name}</b><span className="muted small">{p.sub}</span></span>
-            </button>
-          ))}
-          {!data.length && <p className="muted small">Personne à ce nom.</p>}
-        </div>
-      )}
     </div>
   );
 }

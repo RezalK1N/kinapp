@@ -39,7 +39,7 @@ class AdministrationTests(TestCase):
         data = client_for("pg").get("/api/administration").json()  # Zident : la page, sans rien d'autre
         self.assertEqual((data["perms"], data["roles"], data["channels"], data["groups"]), ([], [], [], []))
         data = self.admin.get("/api/administration").json()
-        self.assertEqual(data["perms"], ["channels", "log", "pin", "roles", "suspend"])
+        self.assertEqual(data["perms"], ["channels", "log", "pin", "roles", "suspend", "votes"])
         self.assertEqual([r["name"] for r in data["roles"] if r["locked"]], ["Admins"])
         for url in ("roles", "canaux"):
             for u in ("pg", "comm", "zikfet"):

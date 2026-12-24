@@ -13,6 +13,7 @@ const KIN: Tile[] = [
   { to: "/machines", label: "Baba'ss", icon: "machines", sub: "Machines à laver" },
   { to: "/annuaire", label: "Annuaire", icon: "book", sub: "Bucque, fam's, prom's" },
   { to: "/arbre", label: "Arbre de fam'ss", icon: "tree", sub: "Ta fam's, de 210 à aujourd'hui" },
+  { to: "/votes", label: "Votes", icon: "vote", sub: "Élections et votes de la rez" },
   { to: "/recharger", label: "Recharger", icon: "card", sub: "Compte K'fet, HelloAsso" },
 ];
 const LISE: Tile[] = [
@@ -35,7 +36,7 @@ const EXTERNAL: Tile[] = [
   { href: "https://niki.rezal.fr", label: "Wifi", icon: "wifi", sub: "niki.rezal.fr" },
 ];
 
-const isAdmin = (me: Me) => me.admin_perms.some((p) => p !== "pin");
+const isAdmin = (me: Me) => me.admin_perms.some((p) => p !== "pin" && p !== "votes");
 /** La page Administration s'ouvre pour qui gère quelque chose : une permission, ou son association (Zident). */
 export const canAdminister = (me: Me) => isAdmin(me) || me.managed_associations.length > 0;
 
