@@ -1245,5 +1245,7 @@ Demande de Rézal. Détail : `docs/kfet.md`.
   `accounts/0013`), activé par défaut, case dans Compte → Notifications ; « Aucune » coupe aussi cette notification.
 - `jobs.py` écarte désormais les connexions mortes à la base avant chaque tâche.
 Vérifié : 386 tests (8 nouveaux, envoi simulé), build, case essayée dans un navigateur. Réception réelle pas testée.
-Reste à faire : fusionner, déployer (`migrate`, rien à ajouter au `.env`). À la bascule vers le nouveau site Kfet, lire le
+En prod le 2026-12-25 avec la PR #56 (`KINAPP_TAG=084b379`, sauvegarde `2026-12-25_1742`, copie du `.env` à côté), par la
+console Proxmox : migrations appliquées, health OK, `/comptoir/` servi, premier relevé fait (106 PG suivis, 0 prévenu).
+Reste à faire : vérifier la réception d'une vraie notification. À la bascule vers le nouveau site Kfet, lire le
 solde dans `caisse` (`solde._balances`).
