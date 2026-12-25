@@ -2,15 +2,17 @@ import { useEffect, useState } from "react";
 import type { AdminPerson } from "../api";
 import { useApi } from "../hooks";
 
-/** Chercher et choisir un PG (rôles, canaux, présents d'un vote). */
-export default function PersonPicker({ label, onPick, autoFocus }: { label: string; onPick: (p: AdminPerson) => void; autoFocus?: boolean }) {
+/** Chercher et choisir un PG (rôles, canaux, présents d'un vote, admins d'un sondage). `from` : qui répond à la recherche. */
+export default function PersonPicker({ label, onPick, autoFocus, from = "administration/pg" }: {
+  label: string; onPick: (p: AdminPerson) => void; autoFocus?: boolean; from?: string;
+}) {
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   useEffect(() => {
     const t = setTimeout(() => setQuery(q.trim()), 200);
     return () => clearTimeout(t);
   }, [q]);
-  const { data, error } = useApi<AdminPerson[]>(query ? `administration/pg?q=${encodeURIComponent(query)}` : null);
+  const { data, error } = useApi<AdminPerson[]>(query ? `${from}?q=${encodeURIComponent(query)}` : null);
   return (
     <div className="ad-picker">
       <label>{label}

@@ -17,6 +17,7 @@ import { Absences, Notes } from "./pages/Scolarite";
 import Cvis from "./pages/Cvis";
 import Machines from "./pages/Machines";
 import Boquettes, { BoquettePage } from "./pages/Boquettes";
+import Surveys, { SurveyPage } from "./pages/Surveys";
 import Votes, { VoteRoom } from "./pages/Votes";
 import Photos, { PhotoAlbum } from "./pages/Photos";
 import PhotosManage, { PhotosManageAlbum } from "./pages/PhotosManage";
@@ -28,6 +29,8 @@ import { Confidentialite, MentionsLegales, TermsGate } from "./pages/Legal";
 // Administration des rôles, réservée à quelques PG. Adresse /gestion : /admin* part vers Django (Caddy, Vite).
 const Administration = lazy(() => import("./pages/Administration"));
 const Caisse = lazy(() => import("./caisse/Shell"));
+// Écriture d'un sondage (Com int, Zidents, admins).
+const SurveyForm = lazy(() => import("./pages/SurveyForm"));
 // Côté organisateurs des votes (permission « votes »).
 const VotesManage = lazy(() => import("./pages/VotesManage"));
 const VoteDoor = lazy(() => import("./pages/VoteDoor"));
@@ -81,6 +84,10 @@ export default function App() {
         <Route path="machines" element={<Machines />} />
         <Route path="boquettes" element={<Boquettes />} />
         <Route path="boquettes/:key" element={<BoquettePage />} />
+        <Route path="sondages" element={<Surveys />} />
+        <Route path="sondages/nouveau" element={<Suspense fallback={<p className="muted">Chargement…</p>}><SurveyForm /></Suspense>} />
+        <Route path="sondages/:id" element={<SurveyPage />} />
+        <Route path="sondages/:id/modifier" element={<Suspense fallback={<p className="muted">Chargement…</p>}><SurveyForm /></Suspense>} />
         <Route path="votes" element={<Votes />} />
         <Route path="votes/:id" element={<VoteRoom />} />
         {me.admin_perms.includes("votes") && (

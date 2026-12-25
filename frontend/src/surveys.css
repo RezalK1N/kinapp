@@ -1,0 +1,55 @@
+/* Sondages : liste, réponse, résultats, écriture. Barres et listes reprises des votes (votes.css). */
+.sd-banner { background: var(--panel); border: 1px solid var(--acc); }
+.sd-list .vt-meeting { min-height: 56px; }
+.sd-title { margin: 8px 0 4px; overflow-wrap: anywhere; }
+.sd-desc { white-space: pre-line; overflow-wrap: anywhere; }
+.sd-privacy { margin: 14px 0; padding: 10px 14px; border-left: 4px solid var(--acc); border-radius: 0 var(--radius) var(--radius) 0; background: var(--panel); }
+.sd-form fieldset { margin: 0; padding: 0; border: 0; }
+.sd-form fieldset:disabled { opacity: 0.8; }
+.sd-form { margin-top: 14px; }
+.sd-q { overflow-wrap: anywhere; }
+.sd-q h2 { margin: 0 0 10px; font-size: 17px; color: var(--ink); }
+.sd-hint { display: block; margin-top: 2px; font-weight: 400; letter-spacing: 0; }
+label.sd-opt { flex-direction: row; align-items: center; gap: 12px; min-height: 48px; margin-top: 8px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 15px; font-weight: 400; cursor: pointer; }
+.sd-opt input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--acc); }
+.sd-opt:has(input:checked) { border-color: var(--acc); background: var(--panel); }
+.sd-opt:has(input:focus-visible), .sd-rating button:focus-visible, .sd-x:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.sd-rating { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.sd-rating button { min-height: 48px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
+.sd-rating button[aria-pressed="true"] { border-color: var(--btn); background: var(--btn); color: #fff; }
+.sd-form textarea, .sd-edit :is(input, textarea, select) { font-size: 16px; } /* l'iPhone zoome en dessous */
+.sd-send { display: grid; gap: 10px; margin: 18px 0; }
+.sd-send p { margin: 0; }
+.sd-send .btn { min-height: 48px; }
+.sd-sent { color: var(--ok); font-weight: 600; }
+.sd-decide { margin-top: 14px; border-color: var(--warn); }
+.sd-decide h2 { margin-top: 0; }
+.sd-manage { margin: 14px 0; }
+.sd-manage p { margin: 0 0 4px; }
+.sd-manage .ad-buttons { align-items: center; }
+.sd-manage .ad-buttons .btn { display: grid; place-items: center; }
+.sd-remove { min-height: 44px; padding: 0 8px; }
+
+/* Résultats */
+.sd-count { margin-top: 14px; }
+.sd-count b { flex: none; }
+.sd-who, .sd-names { margin-bottom: 10px; }
+.sd-who summary, .sd-names summary { display: flex; align-items: center; min-height: 36px; color: var(--acc); cursor: pointer; }
+.sd-names p { margin: 0; }
+.sd-mean b { font-size: 26px; }
+.sd-mean { margin: 0; }
+.sd-text { display: flex; flex-direction: column; margin: 8px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--bg); white-space: pre-line; }
+
+/* Écriture */
+.sd-edit > label, .sd-edit .sd-q > label { margin-bottom: 12px; }
+.sd-edit .aud-list { padding: 4px 14px 10px; }
+.sd-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+/* Créneau : la date sur sa ligne, début et fin dessous (sur téléphone, tout ne tient pas en largeur). */
+.sd-slot { display: grid; grid-template-columns: 1fr 1fr 40px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.sd-slot input[type="date"] { grid-column: 1 / 3; }
+.sd-slot .sd-x { grid-area: 1 / 3; }
+.sd-x { flex: none; width: 40px; height: 44px; border: 0; border-radius: 8px; background: none; color: var(--mute); font-size: 22px; line-height: 1; cursor: pointer; }
+.sd-edit .ad-perm input { flex: none; }
+.sd-edit .check { margin-top: 12px; min-height: 40px; }
+.sd-tools { display: flex; flex-wrap: wrap; gap: 4px 20px; border-top: 1px solid var(--line); }
+.sd-tools .link { min-height: 44px; }

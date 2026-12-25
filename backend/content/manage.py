@@ -476,22 +476,26 @@ def association(request, key):
     return Response({"key": a.key, "label": a.label, "group": a.value, "members": rows})
 
 
-@api_view(["GET"])
-def people_search(request):
-    """PG à ajouter à un rôle, à un canal, ou à regarder (12 au plus)."""
+def find_people(q: str) -> list[dict]:
+    """PG dont la bucque, le nom, la fam's ou l'identifiant contient tous les mots (12 au plus)."""
     from unicodedata import normalize
-
-    _need(request, "roles", "channels", "suspend", "votes")
 
     def plain(s):
         return normalize("NFD", s).encode("ascii", "ignore").decode().casefold()
 
-    words = plain(request.query_params.get("q", "")).split()
+    words = plain(q).split()
     if not words:
-        return Response([])
+        return []
     found = [p for p in _people().values() if all(w in plain(f"{p['name']} {p['sub']} {p['username']}") for w in words)]
     found.sort(key=lambda p: (not plain(p["name"]).startswith(words[0]), p["name"].casefold()))
-    return Response(found[:12])
+    return found[:12]
+
+
+@api_view(["GET"])
+def people_search(request):
+    """PG à ajouter à un rôle, à un canal, ou à regarder."""
+    _need(request, "roles", "channels", "suspend", "votes")
+    return Response(find_people(request.query_params.get("q", "")))
 
 
 def _user(username):

@@ -15,6 +15,7 @@ const KIN: Tile[] = [
   { to: "/machines", label: "Baba'ss", icon: "machines", sub: "Machines à laver" },
   { to: "/annuaire", label: "Annuaire", icon: "book", sub: "Bucque, fam's, prom's" },
   { to: "/arbre", label: "Arbre de fam'ss", icon: "tree", sub: "Ta fam's, de 210 à aujourd'hui" },
+  { to: "/sondages", label: "Sondages", icon: "poll", sub: "Répondre, ou créer un sondage" },
   { to: "/boquettes", label: "Boquettes", icon: "boquette", sub: "Ce qu'elles font, qui y est" },
 ];
 // Les autres arrivent dans une séance par le bandeau de l'accueil, le temps qu'elle dure.
