@@ -41,6 +41,14 @@ GRANT SELECT (prix, deleted, dispos) ON GestionKIN.produits TO 'kinapp_ro'@'%';
 Les textes en UTF-8 rangés dans des colonnes latin1 (« JÃ©rÃ´me ») sont réparés à la
 lecture.
 
+## Notification « solde bas »
+
+`kfet/solde.py`, lancé toutes les 2 minutes par `jobs` (`manage.py kfet_solde`) : un PG relié à sa
+fiche reçoit une notification quand son solde passe sous `KFET_LOW_BALANCE` (1 € par défaut). Une
+seule par passage sous le seuil, réarmée quand le solde y remonte. Au premier relevé, rien n'est
+envoyé. Réglage dans le Profil (activé par défaut) ; « Aucune » coupe aussi celle-ci. Lecture de
+`users(id, credit, deleted)` seulement : aucun droit de plus à donner.
+
 ## Performance (1,8 M de consos)
 
 - Tout ce qui concerne un PG passe par l'index `(users_id, date)`.

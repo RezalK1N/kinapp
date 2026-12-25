@@ -1,6 +1,7 @@
 """Tâches périodiques de Kinapp, lancées par le service « jobs » du compose.
 
 - toutes les heures : stats générales de la Kfet (kfet_stats) ;
+- toutes les 2 minutes : notification des soldes Kfet passés sous 1 € (kfet_solde) ;
 - toutes les heures : dossiers photos du NAS (photos_index) si le NAS est branché, ou dans la
   minute après le bouton « Actualiser maintenant » de l'admin ;
 - une fois par jour : purge des profils Kinapp sans connexion (purge_profils).
@@ -19,10 +20,11 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "kinapp.settings")
 django.setup()
 
 from django.core.management import call_command  # noqa: E402
+from django.db import close_old_connections  # noqa: E402
 
 log = logging.getLogger("kinapp.jobs")
 HOUR = 3600
-JOBS = [("kfet_stats", HOUR), ("photos_index", HOUR), ("purge_profils", 24 * HOUR)]
+JOBS = [("kfet_solde", 120), ("kfet_stats", HOUR), ("photos_index", HOUR), ("purge_profils", 24 * HOUR)]
 last: dict[str, float] = {}
 
 
@@ -32,12 +34,23 @@ def run(name):
 
         if not db.enabled():
             return  # Kfet non branchée (KFET_DATABASE_URL vide)
+    if name == "kfet_solde":
+        from kfet import db
+        from notifs import push
+
+        if not (db.enabled() and push.enabled()):
+            return
     if name == "photos_index":
         from photos import nas
 
         if not nas.configured():
             return  # NAS non branché (NAS_PHOTOS_* vides)
+    close_old_connections()  # pas de requête HTTP ici pour écarter une connexion morte
     try:
+        if name == "kfet_solde":  # trop fréquent pour une ligne de log à chaque passage
+            with open(os.devnull, "w") as quiet:
+                call_command(name, stdout=quiet)
+            return
         call_command(name)
         log.info("%s terminé", name)
     except Exception:

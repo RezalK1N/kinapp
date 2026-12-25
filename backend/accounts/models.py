@@ -41,6 +41,8 @@ class Profile(models.Model):
     NOTIF_ALL, NOTIF_PINNED, NOTIF_NONE = "all", "pinned", "none"
     NOTIF_CHOICES = [(NOTIF_ALL, "toutes"), (NOTIF_PINNED, "seulement les épinglées"), (NOTIF_NONE, "aucune")]
     notif_level = models.CharField("notifications", max_length=6, choices=NOTIF_CHOICES, default=NOTIF_ALL)
+    # Prévenir quand le solde Kfet passe sous KFET_LOW_BALANCE (jamais si notif_level = aucune).
+    notif_balance = models.BooleanField("notifier le solde Kfet bas", default=True)
     # Photo de profil choisie par le PG (carrée, recompressée, sans métadonnée), facultative.
     avatar = models.ImageField("photo de profil", upload_to="avatars/", blank=True)
     # Règles d'usage acceptées (version et date), mémorisé dans Kinapp seulement.

@@ -18,6 +18,7 @@ type AuthState = {
 export type MeChanges = {
   hide_phone?: boolean;
   notif_level?: NotifLevel;
+  notif_balance?: boolean;
   lise_id?: string;
   custom_bucque?: string;
   custom_first_name?: string;

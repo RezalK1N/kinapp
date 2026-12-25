@@ -105,6 +105,8 @@ def serialize_me(user):
         "boolss": bools.of(user),
         "boolss_to_review": bools.waiting_for(user),
         "notif_level": profile.notif_level if profile else Profile.NOTIF_ALL,
+        "notif_balance": profile.notif_balance if profile else True,
+        "low_balance": str(settings.KFET["LOW_BALANCE"]),
         "is_admin": R.is_admin(user),
         "can_access_admin": user.is_staff,
         # Nouveau site Kfet : réservé à la team Rézal pendant les tests.
@@ -204,7 +206,7 @@ def logout_view(request):
 
 @api_view(["GET", "PATCH"])
 def me(request):
-    """GET : le PG connecté. PATCH : ses propres infos (hide_phone, notif_level, custom_bucque,
+    """GET : le PG connecté. PATCH : ses propres infos (hide_phone, notif_level, notif_balance, custom_bucque,
     custom_first_name, custom_last_name, kgibs, custom_fams, custom_proms, lise_id), stockées dans Kinapp uniquement : rien n'est écrit dans niki."""
     if request.method == "PATCH":
         from .models import Profile
@@ -214,6 +216,11 @@ def me(request):
         if "hide_phone" in request.data:
             profile.hide_phone = bool(request.data["hide_phone"])
             changed.append("hide_phone")
+        if "notif_balance" in request.data:
+            if not isinstance(request.data["notif_balance"], bool):
+                return Response({"notif_balance": "Choix inconnu."}, status=status.HTTP_400_BAD_REQUEST)
+            profile.notif_balance = request.data["notif_balance"]
+            changed.append("notif_balance")
         if "notif_level" in request.data:
             level = request.data["notif_level"]
             if level not in dict(Profile.NOTIF_CHOICES):
