@@ -47,6 +47,9 @@ export type Me = {
   can_pin_info: boolean;
   /** Notifications reçues : toutes, seulement les épinglées, aucune. */
   notif_level: NotifLevel;
+  /** Prévenu quand mon solde K'fet passe sous `low_balance` euros. */
+  notif_balance: boolean;
+  low_balance: string;
   is_admin: boolean;
   can_access_admin: boolean;
   /** Peut ouvrir le nouveau site Kfet (team Rézal pendant les tests). */

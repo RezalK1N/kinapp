@@ -94,7 +94,7 @@ export function Confidentialite() {
           <li><b>Nouveau site Kfet</b>, en test : une copie de ta fiche Kfet (nom, bucque, fam's, prom's, contact, solde), visible de la team Rézal seulement. Les essais ne touchent pas à ton vrai solde.</li>
           <li><b>Droits</b> : tes groupes LDAP (résident, bureau, Kfet…), pour savoir ce que tu peux faire.</li>
           <li><b>Contenus</b> : les infos (et leurs photos, recompressées sans données de localisation ; l'original envoyé n'est pas gardé ; les PDF joints sont gardés tels quels, avec ce que leur auteur y a mis) et les événements de l'agenda, avec leurs tags et leur auteur (bucque, nom, fam's).</li>
-          <li><b>Notifications</b>, si tu les autorises : l'adresse d'abonnement de chaque appareil (fournie par ton navigateur) et ton choix (toutes, épinglées, aucune).</li>
+          <li><b>Notifications</b>, si tu les autorises : l'adresse d'abonnement de chaque appareil (fournie par ton navigateur) et ton choix (toutes, épinglées, aucune, solde K'fet bas). Pour le solde bas, Kinapp retient seulement si ton compte est sous le seuil, pas le montant.</li>
           <li><b>Ce que tu saisis</b> dans ton profil : bucque, nom, prénom, kgib's, fam's, prom's, « masquer mon numéro », et ta photo de profil si tu en mets une (recadrée et réduite, l'original n'est pas gardé).</li>
           <li><b>Bool'ss</b> que tu demandes : leur nom, la boquette, et la réponse donnée. <b>J'aime</b> : les infal'ss que tu as aimées.</li>
           <li><b>Votes</b> : ta présence à une séance et le fait que tu as voté, vus par les organisateurs, jamais pour qui. Un lien chiffré avec ton bulletin existe jusqu'au dépouillement (pour retirer le vote d'un absent), puis il est détruit. Présences et votants sont effacés 30 jours après la séance, même si tu supprimes ton profil avant.</li>
@@ -129,7 +129,7 @@ export function Confidentialite() {
           <li>Te montrer tes notes et tes absences, si tu te connectes à Lise.</li>
           <li>Partager entre PG les photos de la vie de la rez (onglet Photos).</li>
           <li>Accéder aux dossiers de tes boquettes et modifier des documents en ligne (onglet Drive).</li>
-          <li>Te prévenir des nouvelles infos par notification, si tu l'as accepté.</li>
+          <li>Te prévenir par notification des nouvelles infos et de ton solde K'fet bas, si tu l'as accepté.</li>
         </ul>
         <p className="muted small">
           Base : l'intérêt de l'asso à faire tourner la rez pour ses membres. Pour les cours : ton accord, que tu

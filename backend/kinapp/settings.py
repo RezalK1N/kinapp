@@ -4,6 +4,7 @@ Tout se configure par variables d'environnement (voir `.env.example` à la racin
 Sans aucune variable, l'appli démarre en mode dev : SQLite, DEBUG, comptes fictifs.
 """
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 import environ
@@ -222,6 +223,8 @@ KFET = {
     # Sans la colonne `produits.deleted`, un produit est « à la carte » s'il s'est vendu
     # dans ce nombre de jours.
     "CVIS_ACTIVE_DAYS": env.int("KFET_CVIS_ACTIVE_DAYS", default=180),
+    # Un PG est prévenu quand son solde passe sous ce montant, en euros (kfet/solde.py).
+    "LOW_BALANCE": Decimal(env("KFET_LOW_BALANCE", default="1")),
 }
 
 # --- Nouveau site Kfet (app `caisse`), sur une base à part dans Kinapp ----------

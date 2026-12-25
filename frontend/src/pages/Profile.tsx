@@ -378,6 +378,14 @@ function NotifSettings() {
           </button>
         ))}
       </div>
+      <label className="check">
+        <input type="checkbox" checked={me.notif_balance && me.notif_level !== "none"} disabled={busy || me.notif_level === "none"}
+          onChange={(e) => {
+            const on = e.target.checked;
+            run(async () => { await updateMe({ notif_balance: on }); return null; });
+          }} />
+        Me prévenir quand mon solde K'fet passe sous {Number(me.low_balance).toLocaleString("fr-FR")} €
+      </label>
       {device}
       {msg && <p className="muted small">{msg}</p>}
     </section>

@@ -1233,3 +1233,17 @@ Vérifié : 351 tests (16 pour les votes), 120 votants simultanés sous PostgreS
 En prod le 2026-12-24 (PR #51, `KINAPP_TAG=5c3cf67`, sauvegarde `2026-12-24_0929`), par la console Proxmox.
 Corrigé juste après : un double clic sur « Créer la séance » en créait deux (pages `Votes` et `VotesManage`).
 Reste à faire : donner la permission aux organisateurs, faire un vote d'essai en vrai.
+
+## Notification « solde K'fet sous 1 € » (2026-12-25, branche `claude/project-thread-td41nm`)
+
+Demande de Rézal. Détail : `docs/kfet.md`.
+- `backend/kfet/solde.py` (`manage.py kfet_solde`, toutes les 2 min dans `jobs`, une seule requête en lecture seule sur
+  l'ancienne Kfet) : prévient au **passage** sous `KFET_LOW_BALANCE` (1 €, strictement), une fois, réarmé quand le solde remonte.
+  L'état est dans `KfetLink.balance_low` (oui / non, jamais le montant ; migration `kfet/0004`). Premier relevé : rien
+  n'est envoyé, donc ceux déjà sous 1 € au déploiement ne reçoivent rien.
+- Seulement les PG reliés à leur fiche Kfet, avec un appareil abonné. Réglage `Profile.notif_balance` (migration
+  `accounts/0013`), activé par défaut, case dans Compte → Notifications ; « Aucune » coupe aussi cette notification.
+- `jobs.py` écarte désormais les connexions mortes à la base avant chaque tâche.
+Vérifié : 386 tests (8 nouveaux, envoi simulé), build, case essayée dans un navigateur. Réception réelle pas testée.
+Reste à faire : fusionner, déployer (`migrate`, rien à ajouter au `.env`). À la bascule vers le nouveau site Kfet, lire le
+solde dans `caisse` (`solde._balances`).

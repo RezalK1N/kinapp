@@ -23,6 +23,8 @@ class KfetLink(models.Model):
     validated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                      related_name="+", verbose_name="validé par")
     checked_at = models.DateTimeField(auto_now=True)
+    # Dernier état vu par kfet.solde (jamais le montant) ; vide = pas encore regardé.
+    balance_low = models.BooleanField("solde sous le seuil", null=True, editable=False)
 
     class Meta:
         verbose_name = "lien Kfet"
