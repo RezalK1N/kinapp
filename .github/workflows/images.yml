@@ -54,6 +54,7 @@ jobs:
         run: |
           curl -fsS http://localhost:8080/api/health
           curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
+          curl -fsSL http://localhost:8080/comptoir | grep -q 'src="app.js"'
           curl -fsS http://localhost:8080/manifest.webmanifest > /dev/null
           curl -fsS -o /dev/null http://localhost:8080/static/admin/css/base.css
           # Derrière un proxy https : le cookie CSRF doit être « Secure ».

@@ -1,0 +1,99 @@
+/* Caisse légère : pensée pour un Raspberry Pi 2. Pas d'animation, d'ombre, de dégradé, de
+   transparence ni de police à télécharger. Couleurs de la charte (src/styles.css). */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 18px; }
+body { background: #081426; color: #fff; font: 1rem/1.35 system-ui, "DejaVu Sans", sans-serif; }
+h1 { font-size: 2rem; color: #6cc4ff; }
+h2 { font-size: .95rem; color: #6cc4ff; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+kbd { font: 700 .85rem system-ui, "DejaVu Sans", sans-serif; background: #163355; border-radius: 4px; padding: .1rem .4rem; }
+.hint, #who-sub, #cashier, footer { color: #b3c4da; }
+
+#login, #places, #till, #box { display: none; }
+body.login #login { display: block; }
+body.places #places { display: block; }
+body.till #till { display: grid; }
+
+#login, #places { width: 26rem; max-width: 100%; margin: 0 auto; padding: 12vh 1rem 1rem; }
+#login label { display: block; margin: 1rem 0 .3rem; }
+#login-info { margin-top: .5rem; color: #b3c4da; }
+#login-error { min-height: 1.4rem; margin: .8rem 0; color: #ff8a8a; font-weight: 700; }
+#login-go, #pay, .keys button { background: #1c6fd1; border-radius: 6px; padding: .6rem 1rem; font-weight: 700; }
+#places .rows { margin: 1rem 0; }
+
+input {
+  width: 100%; font: 700 1.5rem system-ui, "DejaVu Sans", sans-serif; color: #fff; background: #10213b;
+  border: 2px solid #6cc4ff; border-radius: 6px; padding: .5rem .8rem; outline: none;
+}
+#login input { font-size: 1.2rem; border-color: #1f375a; }
+#login input:focus { border-color: #6cc4ff; }
+
+#till { grid-template: auto 1fr auto / 1fr 24rem; height: 100vh; }
+header, footer { grid-column: 1 / -1; display: flex; align-items: center; background: #10213b; padding: .5rem 1rem; }
+header > * { margin-right: 1.2rem; }
+#place { font-size: 1.15rem; color: #6cc4ff; }
+#test { color: #ffcc33; }
+#net { margin: 0 0 0 auto; font-weight: 700; color: #5be0a0; }
+#net.off { color: #ffcc33; }
+#todo { background: #d9363e; border-radius: 6px; padding: .2rem .7rem; font-weight: 700; }
+#todo:empty { display: none; }
+footer { flex-wrap: wrap; font-size: .9rem; }
+footer > * { margin-right: 1.6rem; }
+
+main { padding: 1rem; overflow: hidden; }
+aside { padding: 1rem; border-left: 1px solid #1f375a; overflow: hidden; }
+#who { display: flex; justify-content: space-between; align-items: center; min-height: 4.2rem; background: #10213b; border-radius: 6px; padding: .5rem 1rem; }
+#who-name { display: block; font-size: 1.6rem; line-height: 1.2; }
+#who-balance { font-size: 1.8rem; white-space: nowrap; }
+.neg { color: #ff8a8a; }
+#note { color: #ffcc33; font-weight: 700; }
+#note:not(:empty) { margin-top: .5rem; }
+#ask { display: block; margin: .8rem 0 .3rem; font-size: 1.05rem; }
+
+.rows { list-style: none; }
+.rows li { display: flex; align-items: baseline; padding: .28rem .8rem; border-radius: 4px; }
+.rows li[hidden] { display: none; }
+.rows i { font-style: normal; font-weight: 700; margin-right: .6rem; color: #6cc4ff; white-space: nowrap; }
+.rows i:empty { display: none; }
+.rows b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rows small { flex: 1; margin: 0 .8rem; font-size: .85rem; color: #b3c4da; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rows em { font-style: normal; font-weight: 700; white-space: nowrap; }
+.rows .on { background: #1c6fd1; }
+.rows .on i, .rows .on small, .rows .on .neg { color: #fff; }
+#options { margin-top: .4rem; }
+#cart { margin-top: .6rem; border-top: 1px solid #1f375a; padding-top: .4rem; }
+#cart:empty, #cart.none { display: none; }
+#total { display: none; align-items: center; justify-content: space-between; padding: .5rem .8rem; border-top: 1px solid #1f375a; }
+#total.show { display: flex; }
+#total b { font-size: 1.6rem; white-space: nowrap; margin: 0 1rem 0 auto; }
+
+#say { margin-top: .8rem; padding: .6rem 1rem; border-radius: 6px; font-weight: 700; font-size: 1.1rem; background: #163355; }
+#say:empty { display: none; }
+#say.ok { background: #14603b; }
+#say.bad { background: #b3262e; }
+
+/* Dernières ventes et ventes à régler : deux lignes par vente. */
+#recent li, #box-list li { flex-wrap: wrap; border-left: 4px solid #1f375a; border-radius: 0; margin-top: .4rem; padding: .1rem .7rem; }
+#recent b, #box-list b { flex: 1; }
+#recent small, #box-list small { flex: 0 0 100%; order: 9; margin: 0; }
+#recent .wait, #box-list .wait { border-color: #ffcc33; }
+#recent .done { border-color: #5be0a0; }
+#recent .refused, #box-list .refused { border-color: #ff6b6b; }
+#recent .off b, #recent .off em { text-decoration: line-through; color: #b3c4da; }
+
+#box { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: #081426; padding: 8vh 1rem 1rem; }
+#box.show { display: block; }
+#box > div { width: 46rem; max-width: 100%; margin: 0 auto; }
+#box h2 { font-size: 1.5rem; margin-bottom: .8rem; }
+#box-say { margin: .8rem 0; min-height: 1.4rem; color: #ffcc33; font-weight: 700; }
+.keys button { margin: 0 .8rem .5rem 0; }
+.keys button:empty { display: none; }
+#box-drop { background: #b3262e; }
+#box-no { background: #163355; }
+
+/* Petits écrans (vieil écran 4:3, téléphone) : une colonne. */
+@media (max-width: 900px) {
+  #till { grid-template: auto auto auto auto / 1fr; height: auto; min-height: 100vh; }
+  aside { border: 0; border-top: 1px solid #1f375a; }
+  header { flex-wrap: wrap; }
+}

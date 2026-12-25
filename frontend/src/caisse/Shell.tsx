@@ -128,6 +128,10 @@ function Frame({ session, entity, choose }: { session: Session; entity: Entity; 
             <Icon name={t.icon} size={19} /><span>{t.label}</span><kbd>{t.key?.toUpperCase()}</kbd>
           </NavLink>
         ))}
+        {entity.can_write && entity.perms.includes("debit") && (
+          // Page à part, sans React (public/comptoir) : pour les postes fixes, au clavier.
+          <a className="ks-tab" href="/comptoir/"><Icon name="kfet" size={19} /><span>Caisse légère</span></a>
+        )}
         {session.database_url && (
           <a className="ks-tab" href={session.database_url} target="_blank" rel="noopener"><Icon name="grid" size={19} /><span>Base de données</span></a>
         )}

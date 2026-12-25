@@ -57,6 +57,48 @@ entier.
   droits qu'a son propriétaire à ce moment-là. Seule l'empreinte est en base ; chaque lecture est au
   journal.
 
+## Caisse légère (`/comptoir/`)
+
+Page à part pour les postes fixes, au clavier seul, pensée pour un Raspberry Pi 2 (1 Go) :
+`frontend/public/comptoir/` (`index.html`, `style.css`, `app.js`), sans React ni bibliothèque, environ
+15 Ko à télécharger. Même API et mêmes règles que `/caisse` (porte, droits par lieu, degrés, poste
+déclaré) : la page bloque ce qu'elle sait refusé, le serveur revérifie tout.
+
+- **Parcours** : compte niki, puis bucque Entrée, code Entrée, Entrée. `3*b1`, `3 b1`, `3x pinte`, `b1*3`
+  = trois. `+` et `-` changent la quantité de l'article tapé, ou de la ligne choisie du panier (flèches,
+  `Suppr`). Prix libre : le prix est demandé. Échap annule un cran à la fois. F2 lieu, F4 ventes à régler,
+  F8 annuler la dernière vente, F9 se déconnecter.
+- **Lieu** : le dernier choisi sur ce poste, sinon celui dont l'adresse du poste est une caisse.
+- **File des ventes** : Entrée rend la main tout de suite, la vente part en arrière-plan, une à la fois.
+  Sans réseau elle reste sur le poste (`localStorage`, une entrée par vente, gardée si le poste redémarre)
+  et repart toute seule. Grâce à `key`, une vente renvoyée ne débite jamais deux fois. PG et produits ne
+  sont qu'en mémoire : après un redémarrage sans réseau, on ne peut pas vendre.
+- **À régler (F4)** : ventes refusées par le serveur après coup (solde dépensé ailleurs, prix changé) et
+  ventes laissées par un autre caissier. On renvoie (à son nom, au prix du jour) ou on abandonne.
+  Une vente porte l'heure où le serveur l'enregistre, pas celle de la coupure.
+- **Session** : 12 h au lieu de 46 jours (`poste: true` à la connexion), et déconnexion après une heure
+  sans toucher au clavier. Pas de déconnexion tant que des ventes attendent.
+- **Pas repris** (voir `/caisse`) : recharger, donner, corriger, payer pour un autre, « à servir plus tard »,
+  repas, groupé.
+- En dev : `http://localhost:4677/comptoir/index.html` (Vite ne sert pas l'adresse courte ; `npm run
+  preview` et Caddy, si).
+
+### Installer un poste
+
+**À essayer d'abord** : le guide officiel du mode kiosque demande un Raspberry Pi 3 ou plus récent et dit que
+Chromium et Firefox ne tournent pas sur les modèles plus anciens
+(<https://www.raspberrypi.com/tutorials/how-to-use-a-raspberry-pi-in-kiosk-mode/>). Debian construit
+encore Chromium pour l'ARM 32 bits, donc un Pi 2 peut marcher, mais ce n'est pas vérifié. S'il refuse :
+un autre navigateur (la page n'a besoin de rien de spécial), ou un Pi 3.
+
+1. Raspberry Pi OS 32 bits, puis dans `~/.config/labwc/autostart` :
+   `chromium https://<kinapp>/comptoir/ --kiosk --noerrdialogs --disable-infobars --no-first-run &`
+2. **Pas de `--incognito`** ni de carte SD en lecture seule : les ventes en attente seraient perdues au
+   redémarrage.
+3. Déclarer l'adresse du Pi dans Administration (point de vente, adresses des caisses). Adresse fixe.
+4. Interdire l'enregistrement des mots de passe : `/etc/chromium/policies/managed/kfet.json` avec
+   `{"PasswordManagerEnabled": false, "URLBlocklist": ["*"], "URLAllowlist": ["<kinapp>"]}`.
+
 ## Interface graphique de la base
 
 Lien « Base de données » du site, qui ouvre `/admin/caisse/` : toutes les tables, recherche, tri,

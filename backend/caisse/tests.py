@@ -103,6 +103,16 @@ class AccessTests(Base):
         self.assertTrue(self.c.get("/api/me").data["can_caisse"])
         self.assertFalse(self.client_for(self.vp).get("/api/me").data["can_caisse"])
 
+    def test_light_till_session(self):
+        """Ce dont /comptoir/ a besoin : qui est là, et pourquoi quelqu'un n'entre pas."""
+        r = self.c.get(U + "session").data
+        self.assertEqual((r["username"], r["allow_dip"]), ("team", False))
+        self.assertEqual(self.client_for(self.vp).get(U + "session").data["code"], "not_allowed")
+        self.team.profile.terms_version = ""
+        self.team.profile.save()
+        self.assertEqual(self.c.get(U + "session").data["code"], "terms")
+        self.assertNotIn("code", APIClient().get(U + "session").data)  # pas connecté : la page montre la connexion
+
     def test_every_route_goes_through_the_door(self):
         from .urls import urlpatterns
 

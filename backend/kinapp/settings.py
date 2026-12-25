@@ -128,6 +128,7 @@ KINAPP_DIRECTORY_ARCHI_MAX_PROMS = env.int("KINAPP_DIRECTORY_ARCHI_MAX_PROMS", d
 
 # --- Sécurité des cookies -------------------------------------------------
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 46  # 46 jours : on reste connecté sur son blairal
+KINAPP_SHARED_SESSION_HOURS = 12  # connexion depuis un poste partagé (caisse légère)
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_SAMESITE = "Lax"

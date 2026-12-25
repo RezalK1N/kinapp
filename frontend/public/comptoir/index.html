@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'">
+<meta name="robots" content="noindex">
+<title>Comptoir K'fet</title>
+<link rel="icon" href="/favicon-96.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Un seul écran visible à la fois : body porte la classe login, places ou till (app.js). -->
+<form id="login" autocomplete="off">
+  <h1>K'fet</h1>
+  <p id="login-info">Connexion…</p>
+  <label for="user">Identifiant niki</label>
+  <input id="user" name="user" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="150">
+  <label for="pass">Mot de passe</label>
+  <input id="pass" name="pass" type="password" autocomplete="new-password" maxlength="200">
+  <p id="login-error" role="alert"></p>
+  <button id="login-go">Entrée : se connecter</button>
+</form>
+
+<section id="places">
+  <h1>Quel point de vente ?</h1>
+  <ul id="places-list" class="rows"></ul>
+  <p class="hint">Flèches pour choisir, Entrée pour ouvrir.</p>
+</section>
+
+<section id="till">
+  <header>
+    <b id="place"></b>
+    <span id="cashier"></span>
+    <span id="test"></span>
+    <button type="button" id="todo" data-key="F4"></button>
+    <span id="net"></span>
+  </header>
+  <main>
+    <div id="who">
+      <div><b id="who-name"></b><span id="who-sub"></span></div>
+      <b id="who-balance"></b>
+    </div>
+    <p id="note"></p>
+    <label id="ask" for="q"></label>
+    <input id="q" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="60">
+    <ul id="options" class="rows"></ul>
+    <ul id="cart" class="rows"></ul>
+    <div id="total"><span id="total-label"></span><b id="total-sum"></b><button type="button" id="pay" data-key="Enter">Entrée : débucquer</button></div>
+    <p id="say" role="status"></p>
+  </main>
+  <aside>
+    <h2>Dernières ventes de ce poste</h2>
+    <ul id="recent" class="rows"></ul>
+  </aside>
+  <footer>
+    <button type="button" data-key="Escape"><kbd>Échap</kbd> annuler la saisie</button>
+    <span><kbd>+</kbd> <kbd>−</kbd> quantité</span>
+    <button type="button" data-key="F8"><kbd>F8</kbd> annuler la dernière vente</button>
+    <button type="button" data-key="F2" id="change"><kbd>F2</kbd> changer de lieu</button>
+    <button type="button" data-key="F9"><kbd>F9</kbd> se déconnecter</button>
+  </footer>
+</section>
+
+<div id="box" role="dialog" aria-labelledby="box-title">
+  <div>
+    <h2 id="box-title"></h2>
+    <p id="box-text"></p>
+    <ul id="box-list" class="rows"></ul>
+    <p id="box-say" role="status"></p>
+    <p class="keys"><button type="button" id="box-yes" data-key="Enter"></button><button type="button" id="box-drop" data-key="Delete"></button><button type="button" id="box-no" data-key="Escape"></button></p>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -37,8 +37,10 @@ export default defineConfig({
         clientsClaim: true,
         // Réception et clic des notifications push (public/push-sw.js).
         importScripts: ["push-sw.js"],
+        // La caisse légère (public/comptoir) est une page à part : ni gardée ni remplacée par l'appli.
+        globIgnores: ["**/node_modules/**/*", "comptoir/**"],
         // L'API, l'admin et les médias ne passent jamais par le cache de l'appli.
-        navigateFallbackDenylist: [/^\/api\//, /^\/admin/, /^\/media\//, /^\/static\//, /^\/office\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/admin/, /^\/media\//, /^\/static\//, /^\/office\//, /^\/comptoir/],
       },
     }),
   ],
