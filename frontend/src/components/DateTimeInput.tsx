@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
 /** Formate la saisie clavier en HH:MM (insère le « : » automatiquement). */
-function maskTime(raw: string): string {
+export function maskTime(raw: string): string {
   const d = raw.replace(/\D/g, "").slice(0, 4);
   return d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d;
 }
-const validTime = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+export const validTime = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
 
 /**
  * Date (sélecteur natif) + heure saisie au clavier (pavé numérique, HH:MM).
