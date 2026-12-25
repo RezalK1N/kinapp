@@ -24,6 +24,15 @@ class MockLoginTests(TestCase):
         self.assertFalse(me["is_admin"] or me["can_access_admin"])  # comm n'est pas admin
         self.assertIn("resident", me["roles"])
 
+    def test_shared_post_session_is_short(self):
+        post = lambda **kw: self.client.post(  # noqa: E731
+            "/api/auth/login", {"username": "pg", "password": "kinapp", **kw}, format="json", HTTP_X_CSRFTOKEN=self._csrf())
+        self.assertEqual(post(poste=True).status_code, 200)
+        self.assertEqual(self.client.session.get_expiry_age(), 12 * 3600)
+        self.client.logout()
+        self.assertEqual(post().status_code, 200)
+        self.assertGreater(self.client.session.get_expiry_age(), 40 * 86400)
+
     def test_login_bad_password(self):
         token = self._csrf()
         r = self.client.post("/api/auth/login", {"username": "pg", "password": "x"}, format="json", HTTP_X_CSRFTOKEN=token)

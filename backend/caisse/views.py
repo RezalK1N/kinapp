@@ -72,9 +72,11 @@ def caisse_view(*methods, auth=(SessionAuthentication,)):
             from accounts.views import terms_accepted
 
             if not A.can_enter(request.user):
-                return Response({"detail": "Le nouveau site Kfet est réservé à la team Rézal pendant les tests."}, status=403)
+                return Response({"detail": "Le nouveau site Kfet est réservé à la team Rézal pendant les tests.",
+                                 "code": "not_allowed"}, status=403)
             if not terms_accepted(Profile.objects.filter(user=request.user).first()):
-                return Response({"detail": "Accepte d'abord les règles d'usage."}, status=403)
+                return Response({"detail": "Accepte d'abord les règles d'usage, en ouvrant Kinapp une fois.", "code": "terms"},
+                                status=403)
             ip = client_ip(request)
             request.rights = A.Rights(request.user, ip)
             request.who = ledger.actor(request.user, ip)
@@ -187,7 +189,8 @@ def session(request):
         "test_mode": settings.CAISSE["TEST_MODE"],
         # Interface graphique de la base (/admin), pour qui y a accès.
         "database_url": "/admin/caisse/" if request.user.is_staff and request.user.has_perm("caisse.view_ticket") else None,
-        "max_amount": settings.CAISSE["MAX_AMOUNT"],
+        "max_amount": settings.CAISSE["MAX_AMOUNT"], "allow_dip": settings.CAISSE["ALLOW_DIP"],
+        "username": request.user.username,  # la caisse légère garde les ventes en attente à ce nom
         "imported_at": state.imported_at.isoformat() if state else None, "import_counts": state.counts if state else None,
         "methods": [{"key": k, "label": v} for k, v in Ticket.Method.choices],
     })

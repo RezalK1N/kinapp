@@ -1063,6 +1063,22 @@ conteneur `ssh-rebond-temp` (Rézal tape le mot de passe).
 Reste à faire : mettre en ligne la PR 53 puis `caisse_codes --apply` ; GRANT facultatif sur `users` (PG bloqués,
 chronos) ; déclarer les PC de caisse. Pour la bascule : HelloAsso et l'onglet Kfet à brancher sur la nouvelle base.
 
+### Caisse légère pour Raspberry Pi 2 (2026-12-25, branche `claude/project-thread-bw6h1r`)
+
+Demande de Rézal : page de caisse très légère pour les postes fixes, au clavier seul. Détail et installation d'un
+poste : `docs/caisse.md`, « Caisse légère ».
+- **`/comptoir/`** = `frontend/public/comptoir/` (HTML, CSS, JS **sans framework ni build**, à garder ainsi) : connexion
+  niki, bucque, `3*code`, `+` / `-`, Entrée. Même API que `/caisse`, aucune route nouvelle, rien dans niki.
+- File locale des ventes (clé unique, donc jamais de double débit), F4 = ventes refusées après coup, F8 = annuler
+  la dernière. PG et produits en mémoire seulement.
+- Serveur : `session` donne `username` et `allow_dip` ; refus à la porte avec `code` (`not_allowed`, `terms`) ; `poste: true` à la
+  connexion = session de 12 h. Caddy sert `/comptoir/` à part ; le service worker de l'appli l'ignore (`vite.config.ts`).
+- Lien « Caisse légère » dans le menu de `/caisse`. Démo à faux PG pour les admins : artifact « Caisse légère K'fet, démo ».
+Vérifié : tests `caisse` et `accounts`, `tsc`, build, parcours complet dans un navigateur (coupure, réponse perdue, session
+perdue, changement de caissier), processeur bridé 20 fois : moins de 0,15 s par touche avec 796 PG et 360 articles.
+Reste à faire : retours des admins sur la démo ; mise en ligne (aucune migration) ; **essai sur un vrai Pi 2** (le guide
+officiel annonce Chromium à partir du Pi 3) ; déclarer l'adresse des postes.
+
 ## Page Administration des rôles, façon Discord (2026-12-23, branche `claude/project-thread-dhxc2e`)
 
 Demande de Rézal : `/admin` pas assez clair ni modulable. Page Kinapp **`/gestion`** (tuile « Administration » ou

@@ -173,6 +173,8 @@ def login_view(request):
         return Response({"detail": "Identifiant ou mot de passe incorrect."}, status=status.HTTP_400_BAD_REQUEST)
     shared.delete(fails_key)
     login(request, user)
+    if request.data.get("poste") is True:  # poste partagé (caisse légère) : pas 46 jours
+        request.session.set_expiry(settings.KINAPP_SHARED_SESSION_HOURS * 3600)
     _refresh_from_kfet(user)
     return Response(serialize_me(user))
 
