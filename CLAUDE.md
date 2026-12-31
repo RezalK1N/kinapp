@@ -1263,5 +1263,6 @@ de l'essai : `docs/mes-photos.md`. AIPD (brouillon) : Claude Doc « AIPD « Mes 
 - Choix prévus : la VM de calcul ne garde rien ; empreintes chiffrées dans Kinapp hors de `backup.sh` ; selfie effacé après
   validation ; accès vérifié à chaque affichage.
 Vérifié : 3 tests, essai complet avec les vrais modèles sur des visages publics, page de correction dans un navigateur.
-Reste à faire : choix de Rézal pour les non-volontaires ; VM ; essai sur un album dont toutes les personnes sont d'accord ;
+L'essai se fera sur la VM Kinapp, avec son accès NAS en lecture seule (Rézal, 2026-12-31) ; VM à part à décider après.
+Reste à faire : choix de Rézal pour les non-volontaires ; essai sur un album dont toutes les personnes sont d'accord ;
 **accord de Rézal avant de traiter toutes les photos** ; AIPD validée par le bureau.

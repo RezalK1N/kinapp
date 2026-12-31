@@ -68,17 +68,21 @@ code, et pose `ORT_DISABLE_TELEMETRY=1` ; le pare-feu de la VM doit bloquer le r
 
 L'outil ne touche ni à Kinapp ni au NAS (lecture seule). Il refuse un album de plus de 1500 photos.
 
-1. **VM** : Ubuntu, 4 cœurs, 8 Go, Docker. Pare-feu : sortie vers le NAS seulement, une fois l'image
-   construite.
-2. **Compte NAS** en lecture seule, limité au dossier photos (`docs/photos.md`, étape 1). Fichier
-   `nas.env` (600) : `NAS_PHOTOS_URL`, `NAS_PHOTOS_USER`, `NAS_PHOTOS_PASSWORD`,
-   `NAS_PHOTOS_FINGERPRINT`.
-3. **Selfies** des admins volontaires, avec leur accord écrit : `/srv/essai/selfies/<bucque>.jpg`,
-   une seule personne par image.
+1. **Où** : la VM Kinapp suffit pour l'essai (Rézal, 2026-12-31), avec des limites pour ne pas gêner
+   l'appli. Mesuré sur 2 cœurs : 1,3 Go de mémoire, 1,8 Go de disque pour l'image. Vérifier d'abord la
+   place libre (`free -h`, `df -h`). La VM à part se décidera après, pour toutes les photos.
+2. **Accès au NAS** : le compte en lecture seule que Kinapp utilise déjà. Ne donner à l'outil que ces
+   réglages, pas tout le `.env` :
    ```
-   sudo mkdir -p /srv/essai/selfies && sudo chown -R 4677:4677 /srv/essai && sudo chmod 700 /srv/essai
+   sudo mkdir -p /srv/essai/selfies
+   grep '^NAS_PHOTOS_' /opt/kinapp/.env | sudo tee /srv/essai/nas.env >/dev/null && sudo chmod 600 /srv/essai/nas.env
+   ```
+3. **Selfies** des admins volontaires, avec leur accord écrit : `/srv/essai/selfies/<bucque>.jpg`,
+   une seule personne par image. Les poser directement sur la VM, pas dans une conversation.
+   ```
+   sudo chown -R 4677:4677 /srv/essai/selfies && sudo chown 4677 /srv/essai && sudo chmod 700 /srv/essai
    docker build -t visages-essai visages
-   alias essai='docker run --rm --env-file nas.env -v /srv/essai:/donnees visages-essai'
+   essai() { sudo docker run --rm --cpus 2 --memory 3g --env-file /srv/essai/nas.env -v /srv/essai:/donnees visages-essai "$@"; }
    essai analyser --album "/drive photss/<dossier>/<album>"
    ```
 4. **Correction à l'aveugle** : copier `/srv/essai/correction.html` sur l'ordinateur de chaque
@@ -87,6 +91,6 @@ L'outil ne touche ni à Kinapp ni au NAS (lecture seule). Il refuse un album de 
    `/srv/essai`.
 5. `essai bilan` : temps par photo, erreurs et oublis pour chaque modèle et chaque réglage.
 6. `essai effacer` : supprime selfies, résultats et miniatures ; seul `bilan.md` reste. Effacer aussi
-   les copies de `correction.html`.
+   `nas.env` et les copies de `correction.html`.
 
 Tests de l'outil : `cd visages && python -m unittest` (sans modèle ni photo de personne).
