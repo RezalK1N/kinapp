@@ -1,6 +1,7 @@
 # « Mes photos » : retrouver les photos où l'on apparaît
 
-État au 2026-12-31 : **plan, outil et premier essai faits** (voir « Résultats »). Rien n'est branché dans Kinapp. Ordre
+État au 2026-12-31 : **plan, outil et premier essai faits** (voir « Résultats »). Dans Kinapp, seule la liste des PG autorisés
+existe (page Administration, onglet « Reconnaissance faciale », admins seulement : `photos/faces.py`). Ordre
 fixé par Rézal : essai sur un seul album avec les admins, puis son accord avant de traiter toutes
 les photos, puis AIPD validée avant l'ouverture à tous.
 
@@ -21,6 +22,8 @@ photo » que chacun utilise pour soi.
 | InsightFace (buffalo, antelopev2, SCRFD) | tout | code MIT, mais **modèles réservés à la recherche non commerciale** | Écarté : une appli de résidence n'est pas de la recherche |
 | YuNet (OpenCV Zoo) | trouver les visages | MIT | Retenu |
 | SFace (OpenCV Zoo) | empreinte | Apache 2.0 ; entraîné sur CASIA-WebFace, VGGFace2 et MS-Celeb-1M, bases d'images prises sur le web | Retenu après l'essai |
+| MagFace iResNet50 (Meng et al., CVPR 2021) | empreinte | Apache 2.0 (dépôt des auteurs) ; entraîné sur MS1MV2, tiré de MS-Celeb-1M : même zone grise que SFace sur l'origine des images | Ajouté le 2026-12-31, en plus de SFace |
+| AdaFace, LVFace, EdgeFace | empreinte | poids soumis à la licence des images d'entraînement, ou recherche non commerciale | Écartés |
 | AuraFace v1 (fal) | empreinte | Apache 2.0 ; entraîné sur des données annoncées comme utilisables commercialement | Écarté après l'essai : plus lent, plus d'oublis |
 
 Piège : le dépôt d'AuraFace contient aussi quatre fichiers identiques à ceux d'InsightFace
@@ -70,14 +73,39 @@ type de processeur « host » dans Proxmox.
   ni l'outil n'ont vue n'est pas comptée ; les propositions sous les seuils n'ont pas toutes été revues.
   À refaire avec deux ou trois autres personnes avant de fixer le seuil.
 
-L'outil `essai.py` ne gère encore qu'une photo par personne : la médiane a été calculée par un script jetable.
+## Amélioration après l'essai (2026-12-31)
+
+Sans photo de la rez (tout est effacé) : visages publics, 120 personnes. Références : 4 photos plutôt de face
+(LFW). À reconnaître : d'autres photos des mêmes personnes, souvent de profil (CPLFW), telles quelles, assombries
+artificiellement et réduites à 32 px. Parmi 298 464 comparaisons avec quelqu'un d'autre, seuil réglé à 1 erreur
+sur 10 000 :
+
+| Réglage | Oublis |
+| --- | --- |
+| SFace, médiane de 4 photos (retenu au premier essai) | 27 % |
+| MagFace, même chose, visage + son miroir | 20 % |
+| **SFace + MagFace, moyenne, visage + son miroir (`mixte`)** | **19 %** (seuil 0,37) |
+
+À 1 erreur sur 100 000 : 37 % avec SFace, 24 % avec `mixte` (seuil 0,40). Incertitude : 4 points environ.
+
+- Éclaircir les visages sombres avant l'analyse **augmente** les oublis : pas repris.
+- Deuxième lecture (`mixte2`) : les visages reconnus avec certitude servent de références de plus. Sur un mélange de ces
+  visages, 20 % d'oublis deviennent 17 % : trop peu de cas pour conclure, à mesurer sur le vrai album. Les empreintes des
+  autres personnes ne sont pas gardées, l'album est donc relu (temps doublé).
+- YuNet est réglé à 0,5 (au lieu de 0,7) pour trouver les visages de profil. Effet à vérifier au prochain essai.
+- MagFace contient 4 % de poids minuscules qui le ralentissaient 5 fois ; `convertir.py` les met à zéro, réponse identique.
+- Temps : 0,3 s par visage sur un cœur pour `mixte`. Sur la VM Kinapp (sans AVX), compter plusieurs secondes par photo ; à
+  mesurer au prochain essai.
+
+Ces chiffres servent à comparer les réglages entre eux. Ils ne disent pas ce que donnera une soirée : seul un nouvel
+essai avec plusieurs volontaires fixera le seuil.
 
 ## Plan de la fonction (après accord)
 
 1. **Kinapp** garde l'état et les résultats ; **la VM de calcul** ne garde rien. Chaque nuit, elle
    demande à Kinapp (jeton secret, réseau interne) les inscrits et les photos à traiter, lit le NAS
    avec un compte en lecture seule, renvoie des couples « photo, PG » et oublie le reste.
-2. **Inscription** : écran d'information, accord explicite séparé des règles d'usage, selfie pris par
+2. **Inscription** : réservée aux PG autorisés (`photos.faces.allowed`), écran d'information, accord explicite séparé des règles d'usage, selfie pris par
    la caméra dans l'appli (pas d'import de fichier), 3 ou 4 de face d'après l'essai. Un admin, jamais l'intéressé, valide. Le selfie
    est effacé dès que l'empreinte est calculée (plus strict que la demande).
 3. **Stockage** : empreintes des volontaires chiffrées, dans un dossier **hors de `backup.sh`** (sinon
@@ -105,8 +133,8 @@ L'outil ne touche ni à Kinapp ni au NAS (lecture seule). Il refuse un album de 
    sudo mkdir -p /srv/essai/selfies
    grep '^NAS_PHOTOS_' /opt/kinapp/.env | sudo tee /srv/essai/nas.env >/dev/null && sudo chmod 600 /srv/essai/nas.env
    ```
-3. **Selfies** des admins volontaires, avec leur accord écrit : `/srv/essai/selfies/<bucque>.jpg`,
-   une seule personne par image. Les poser directement sur la VM, pas dans une conversation.
+3. **Selfies** des admins volontaires (à mettre d'abord dans la liste de l'onglet « Reconnaissance faciale »), avec
+   leur accord écrit : 3 ou 4 photos de face dans `/srv/essai/selfies/<bucque>/`, une seule personne par image. Les poser directement sur la VM, pas dans une conversation.
    ```
    sudo chown -R 4677:4677 /srv/essai/selfies && sudo chown 4677 /srv/essai && sudo chmod 700 /srv/essai
    docker build -t visages-essai visages
@@ -117,7 +145,7 @@ L'outil ne touche ni à Kinapp ni au NAS (lecture seule). Il refuse un album de 
    volontaire (il contient les photos de l'album en petit : ne pas le publier). Chacun coche les
    photos où il est, sans voir le résultat, et rend son `verite-<bucque>.json`, à poser dans
    `/srv/essai`.
-5. `essai bilan` : temps par photo, erreurs et oublis pour chaque modèle et chaque réglage.
+5. `essai bilan` : temps par photo, erreurs et oublis pour `sface`, `magface`, `mixte` et `mixte2`, à chaque seuil.
 6. `essai effacer` : supprime selfies, résultats et miniatures ; seul `bilan.md` reste. Effacer aussi
    `nas.env` et les copies de `correction.html`.
 

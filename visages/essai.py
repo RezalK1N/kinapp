@@ -4,11 +4,17 @@
     essai.py bilan                                erreurs, oublis et temps, après correction
     essai.py effacer                              supprime selfies, résultats et miniatures
 
-Dossier de travail (/donnees) : `selfies/<nom>.jpg` (un visage par fichier), puis
+Dossier de travail (/donnees) : `selfies/<nom>/*.jpg` (3 ou 4 photos de face, une seule personne
+par fichier ; `selfies/<nom>.jpg` marche aussi avec une seule), puis
 `resultats.json`, `correction.html`, `verite-<nom>.json`, `bilan.md`.
 
 Vie privée : les empreintes (volontaires comme inconnus) n'existent qu'en mémoire. Pour
 chaque photo on garde le nombre de visages et, par volontaire, la meilleure ressemblance.
+Seules les empreintes des selfies, et des visages reconnus avec certitude comme un volontaire,
+restent en mémoire jusqu'à la fin ; les autres disparaissent avec leur photo.
+
+Quatre réglages sont comparés : `sface` et `magface` seuls, `mixte` (moyenne des deux) et `mixte2`
+(deuxième lecture de l'album, où les visages sûrs de la première servent de références de plus).
 """
 import argparse
 import base64
@@ -25,22 +31,42 @@ from PIL import Image, ImageOps
 from nas import Nas, NasError
 from visages import FILES, Detector, Embedder, load
 
+SURE = 0.42  # ressemblance `mixte` à partir de laquelle un visage sert de référence (moins d'1 erreur sur 100 000)
+MAX_SURE = 12  # par volontaire
+SETTINGS = (*FILES, "mixte", "mixte2")
 SIZES = (5_000, 15_000, 20_000)
 MAX_ALBUM = 1500  # garde-fou : l'essai porte sur un album, pas sur tout le NAS
 
 
 def selfies(folder: Path, detect, models, px):
-    refs = {}
-    for f in sorted(folder.glob("*")):
+    """{nom: {modèle: une empreinte par photo de référence}}"""
+    faces_of = {}
+    for f in sorted([*folder.glob("*"), *folder.glob("*/*")]):
         if f.suffix.lower() not in {".jpg", ".jpeg", ".png"}:
             continue
         faces = detect(load(f.read_bytes(), px))
+        faces = [x for x in faces if x.width > max(y.width for y in faces) / 2]  # pas les petits visages du fond
         if len(faces) != 1:
             sys.exit(f"{f.name} : {len(faces)} visage(s) trouvé(s), il en faut exactement un. Refaire ce selfie.")
-        refs[f.stem] = {m: e(faces)[0] for m, e in models.items()}
-    if not refs:
+        faces_of.setdefault(f.stem if f.parent == folder else f.parent.name, []).extend(faces)
+    if not faces_of:
         sys.exit(f"Aucun selfie dans {folder}")
-    return refs
+    return {name: {m: e(faces) for m, e in models.items()} for name, faces in faces_of.items()}
+
+
+def compare(ref, found) -> dict:
+    """Ressemblance de chaque visage d'une photo avec un volontaire : médiane sur ses références
+    (une référence ratée ne compte pas), puis moyenne des modèles."""
+    out = {m: np.median(ref[m] @ found[m].T, axis=0) for m in FILES}
+    return {**out, "mixte": np.mean(list(out.values()), axis=0)}
+
+
+def second_look(first, seeds, found, n):
+    """`mixte2` : moyenne de la première ressemblance et de celle avec les visages sûrs des AUTRES photos."""
+    others = [e for score, k, e in seeds if k != n]
+    if not others:
+        return first
+    return (first + np.mean([np.mean([e[m] @ found[m].T for e in others], axis=0) for m in FILES], axis=0)) / 2
 
 
 def thumb(data: bytes) -> str:
@@ -64,7 +90,7 @@ def analyse(source, album, work: Path, px=2048, max_photos=MAX_ALBUM, log=print)
     if len(paths) > max_photos:
         sys.exit(f"{len(paths)} photos : trop pour un essai (maximum {max_photos}). Choisir un seul album.")
     log(f"{len(paths)} photos, {len(names)} volontaires")
-    rows, thumbs = [], []
+    rows, thumbs, seeds = [], [], {v: [] for v in names}
     for n, path in enumerate(paths, 1):
         row = {"path": path, "faces": 0, "ms": {}, "scores": {}}
         t = time.perf_counter()
@@ -81,14 +107,25 @@ def analyse(source, album, work: Path, px=2048, max_photos=MAX_ALBUM, log=print)
             lap("ouvrir")
             faces = detect(img)
             lap("visages")
+            found = {}
             for m, embed in models.items():
                 if faces:
-                    sim = np.stack([refs[v][m] for v in names]) @ embed(faces).T
-                    row["scores"][m] = {v: round(float(s), 4) for v, s in zip(names, sim.max(axis=1))}
+                    found[m] = embed(faces)
                 lap(m)
+            if faces:
+                row["scores"] = {k: {} for k in SETTINGS}
+                for v in names:
+                    sims = compare(refs[v], found)
+                    for k, s in sims.items():
+                        row["scores"][k][v] = round(float(s.max()), 4)
+                    row["scores"]["mixte2"][v] = row["scores"]["mixte"][v]  # précisé par la deuxième lecture
+                    best = int(sims["mixte"].argmax())
+                    if sims["mixte"][best] >= SURE:
+                        seeds[v].append((float(sims["mixte"][best]), n, {m: found[m][best] for m in FILES}))
+                        seeds[v] = sorted(seeds[v], key=lambda s: -s[0])[:MAX_SURE]
             row["faces"] = len(faces)
             thumbs.append(thumb(data))
-            del data, img, faces
+            del data, img, faces, found
         except NasError:
             raise
         except Exception as e:  # photo abîmée : comptée, pas bloquante
@@ -97,6 +134,24 @@ def analyse(source, album, work: Path, px=2048, max_photos=MAX_ALBUM, log=print)
         rows.append(row)
         if n % 50 == 0:
             log(f"{n}/{len(paths)}")
+    log("Deuxième lecture : " + ", ".join(f"{v} {len(seeds[v])} visage(s) sûr(s)" for v in names))
+    for n, row in enumerate(rows, 1):
+        if not row["faces"]:
+            continue
+        t = time.perf_counter()
+        try:
+            faces = detect(load(source.read(row["path"]), px))
+        except NasError:  # NAS coupé entre-temps : les résultats de la première lecture restent
+            log("Le NAS ne répond plus : `mixte2` = `mixte` pour la suite.")
+            break
+        found = {m: e(faces) for m, e in models.items()}
+        for v in names:
+            s = second_look(compare(refs[v], found)["mixte"], seeds[v], found, n)
+            row["scores"]["mixte2"][v] = round(float(s.max()), 4)
+        row["ms"]["relecture"] = round((time.perf_counter() - t) * 1000, 1)
+        del faces, found
+        if n % 50 == 0:
+            log(f"{n}/{len(rows)}")
     (work / "resultats.json").write_text(json.dumps({"album": album, "px": px, "names": names, "photos": rows}))
     (work / "correction.html").write_text(page(names, thumbs))
     log("Fini. Chaque volontaire ouvre correction.html, coche ses photos et rend son fichier verite-….json.")
@@ -141,10 +196,11 @@ def summary(work: Path) -> str:
            f"{len(res['photos'])} photos, dont {len(res['photos']) - n} illisibles ; "
            f"{sum(p['faces'] for p in photos)} visages ({sum(p['faces'] for p in photos) / n:.1f} par photo) ; "
            f"image analysée en {res['px']} px.", "", "## Temps", "",
-           "| Modèle | Par photo | " + " | ".join(f"{s:,} photos".replace(",", " ") for s in SIZES) + " |",
+           "| Réglage | Par photo | " + " | ".join(f"{s:,} photos".replace(",", " ") for s in SIZES) + " |",
            "| --- | --- |" + " --- |" * len(SIZES)]
-    for m in FILES:
-        t = ms("nas", "ouvrir", "visages", m)
+    for m in SETTINGS:
+        used = [m] if m in FILES else [*FILES, *(["relecture"] if m == "mixte2" else [])]
+        t = ms("nas", "ouvrir", "visages", *used)
         out.append(f"| {m} | {t:.0f} ms | " + " | ".join(f"{t * s / 3.6e6:.1f} h" for s in SIZES) + " |")
     out += ["", f"Détail : NAS {ms('nas'):.0f} ms, ouverture {ms('ouvrir'):.0f} ms, recherche des visages "
             f"{ms('visages'):.0f} ms.", "", "## Erreurs et oublis", ""]
@@ -154,10 +210,10 @@ def summary(work: Path) -> str:
     out += [f"Corrigé par {len(truth)} volontaire(s) sur {len(res['names'])}"
             + (f" (manque : {', '.join(missing)})." if missing else "."), "",
             "Oubli = photo cochée par la personne et pas retrouvée. Erreur = photo proposée où elle n'est pas.", "",
-            "| Modèle | Seuil | Photos à trouver | Trouvées | Oublis | Erreurs | Erreurs parmi les proposées |",
+            "| Réglage | Seuil | Photos à trouver | Trouvées | Oublis | Erreurs | Erreurs parmi les proposées |",
             "| --- | --- | --- | --- | --- | --- | --- |"]
-    for m in FILES:
-        for th in (0.30, 0.35, 0.40, 0.45, 0.50, 0.55):
+    for m in SETTINGS:
+        for th in (0.30, 0.34, 0.36, 0.38, 0.40, 0.42, 0.45, 0.50, 0.55):
             tp = fn = fp = 0
             for i, p in enumerate(res["photos"]):
                 if "error" in p:
@@ -174,10 +230,13 @@ def summary(work: Path) -> str:
 
 def wipe(work: Path):
     n = 0
-    for pattern in ("selfies/*", "resultats.json", "correction.html", "verite-*.json"):
+    for pattern in ("selfies/*/*", "selfies/*", "resultats.json", "correction.html", "verite-*.json"):
         for f in work.glob(pattern):
-            f.unlink()
-            n += 1
+            if f.is_dir():
+                f.rmdir()
+            else:
+                f.unlink()
+                n += 1
     print(f"{n} fichier(s) supprimé(s). Le bilan (sans donnée biométrique) est gardé.")
 
 

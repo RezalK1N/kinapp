@@ -2,10 +2,9 @@
 
 Modèles (licences vérifiées le 2026-12-31, voir docs/mes-photos.md) :
 - YuNet (OpenCV Zoo, licence MIT) : trouve les visages ;
-- SFace (OpenCV Zoo, licence Apache 2.0) et AuraFace v1 (fal, licence Apache 2.0) : empreinte.
-Les modèles d'InsightFace (buffalo, antelopev2, SCRFD…) sont réservés à la recherche non
-commerciale : ne pas les utiliser. Le dépôt d'AuraFace en contient des copies (scrfd_10g_bnkps,
-1k3d68, 2d106det, genderage) : seul son fichier `glintr100.onnx` est pris ici.
+- SFace (OpenCV Zoo) et MagFace iResNet50 (Meng et al., CVPR 2021), licence Apache 2.0 : empreinte.
+Les deux ensemble se trompent moins que chacun seul. Les modèles d'InsightFace (buffalo,
+antelopev2, SCRFD…) sont réservés à la recherche non commerciale : ne pas les utiliser.
 """
 import io
 import os
@@ -22,7 +21,7 @@ from PIL import Image, ImageOps
 
 Image.MAX_IMAGE_PIXELS = 120_000_000
 MODELS = Path(os.environ.get("VISAGES_MODELES", "/modeles"))
-FILES = {"sface": "face_recognition_sface_2021dec.onnx", "auraface": "glintr100.onnx"}
+FILES = {"sface": "face_recognition_sface_2021dec.onnx", "magface": "magface_iresnet50.onnx"}
 # Position des yeux, du nez et des coins de la bouche attendue par les deux modèles (112 x 112).
 TEMPLATE = np.array([[38.2946, 51.6963], [73.5318, 51.5014], [56.0252, 71.7366],
                      [41.5493, 92.3655], [70.7299, 92.2041]], np.float32)
@@ -44,7 +43,7 @@ def load(data: bytes, px: int) -> np.ndarray:
 
 
 class Detector:
-    def __init__(self, score=0.7, min_width=30):
+    def __init__(self, score=0.5, min_width=30):
         self.min_width = min_width
         self.net = cv2.FaceDetectorYN.create(str(MODELS / "face_detection_yunet_2023mar.onnx"), "", (320, 320),
                                              score, 0.3, 5000)
@@ -63,22 +62,25 @@ class Detector:
 
 
 class Embedder:
-    """Une empreinte (vecteur normé) par visage. `a @ b` = ressemblance, de -1 à 1."""
+    """Une empreinte (vecteur normé) par visage : somme du visage et de son miroir, un peu plus
+    sûre que le visage seul. `a @ b` = ressemblance, de -1 à 1."""
 
     def __init__(self, name: str, threads: int = 0):
         o = ort.SessionOptions()
         o.intra_op_num_threads = threads  # 0 = tous les cœurs
         o.log_severity_level = 3
-        self.scale = name == "auraface"
+        self.name = name
         self.net = ort.InferenceSession(str(MODELS / FILES[name]), o, providers=["CPUExecutionProvider"])
         self.input = self.net.get_inputs()[0].name
+
+    def prepare(self, crop):
+        """SFace : RVB de 0 à 255 ; MagFace : BVR de 0 à 1 (comme leurs auteurs)."""
+        x = crop[None, ..., ::-1] if self.name == "sface" else crop[None] / 255
+        return x.transpose(0, 3, 1, 2).astype(np.float32)
 
     def __call__(self, faces: list[Face]) -> np.ndarray:
         out = []
         for f in faces:
-            x = f.crop[None, ..., ::-1].transpose(0, 3, 1, 2).astype(np.float32)
-            if self.scale:
-                x = (x - 127.5) / 127.5
-            e = self.net.run(None, {self.input: x})[0][0]
+            e = sum(self.net.run(None, {self.input: self.prepare(c)})[0][0] for c in (f.crop, f.crop[:, ::-1]))
             out.append(e / np.linalg.norm(e))
         return np.array(out, np.float32)

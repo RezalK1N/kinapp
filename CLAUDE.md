@@ -1273,14 +1273,19 @@ Reste à faire : fusionner et déployer (`migrate`, aucun réglage obligatoire) 
 
 Demande de Rézal : chaque PG volontaire retrouve les photos où il apparaît. Plan, licences, mesures et mode d'emploi
 de l'essai : `docs/mes-photos.md`. AIPD (brouillon) : Claude Doc « AIPD « Mes photos » ».
-- Fait : **plan, outil et premier essai** (`visages/`, image Docker à part, hors du compose de Kinapp). Rien dans l'appli.
+- Fait : **plan, outil et premier essai** (`visages/`, image Docker à part, hors du compose de Kinapp).
+- Dans Kinapp : seulement **qui y a droit**. Administration → « Reconnaissance faciale » (admins vérifiés en direct), modèle
+  `photos.FaceAccess` (migration `photos/0004`), API `administration/reconnaissance`, `photos/faces.py`. Personne par défaut, admins
+  compris ; être dans la liste n'inscrit pas. Toute la suite passera par `faces.allowed(user)`.
 - **Bloquant avant l'ouverture** : les non-volontaires sont analysés au passage, ce que le Comité européen de la
   protection des données juge illégal sans leur accord. Ne pas coder l'ouverture à tous sans issue écrite dans l'AIPD.
-- Modèles : YuNet (MIT) + **SFace** (Apache 2.0), AuraFace écarté après l'essai. **Jamais ceux d'InsightFace** (recherche non commerciale).
+- Modèles : YuNet (MIT) + **SFace et MagFace iResNet50 ensemble** (Apache 2.0 ; réglage `mixte`, médiane des références, visage
+  + miroir) : sur visages publics, 19 % d'oublis au lieu de 27 % à 1 erreur sur 10 000. AuraFace écarté après l'essai. **Jamais ceux d'InsightFace** (recherche non commerciale).
 - `onnxruntime` reste en **1.28** : à partir de la 1.29 il envoie des statistiques à Microsoft par défaut.
-- Essai (1449 photos, un volontaire, VM Kinapp) : 0,9 s par photo ; 5 photos retrouvées sur 15 avec un selfie, **8 sur 15 sans
+- Premier essai, avec SFace seul (1449 photos, un volontaire, VM Kinapp) : 0,9 s par photo ; 5 photos retrouvées sur 15 avec un selfie, **8 sur 15 sans
   erreur avec 4 photos de face combinées par la médiane**. Profils et photos sombres jamais retrouvés. Tout effacé de la VM.
 - Choix prévus : 3 ou 4 selfies de face ; la VM de calcul ne garde rien ; empreintes chiffrées dans Kinapp hors de `backup.sh` ;
   selfies effacés après validation ; accès vérifié à chaque affichage. VM à part : processeur « host » dans Proxmox (AVX).
-Reste à faire : choix de Rézal pour les non-volontaires ; refaire l'essai avec deux ou trois autres personnes (seuil) ;
+Reste à faire : `migrate` en prod ; choix de Rézal pour les non-volontaires ; refaire l'essai avec `mixte` et deux ou trois
+autres personnes (seuil, gain réel de la 2e lecture, temps sur la VM) ;
 **accord de Rézal avant de traiter toutes les photos** ; AIPD validée par le bureau ; puis coder la fonction.
