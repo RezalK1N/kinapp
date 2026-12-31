@@ -1278,7 +1278,7 @@ de l'essai : `docs/mes-photos.md`. AIPD (brouillon) : Claude Doc « AIPD « Mes 
   `photos.FaceAccess` (migration `photos/0004`), API `administration/reconnaissance`, `photos/faces.py`. Personne par défaut, admins
   compris ; être dans la liste n'inscrit pas. Toute la suite passera par `faces.allowed(user)`.
 - **Onglet « Mes photos »** (2026-12-31, demande de Rézal) : `/photos/moi` (`PhotosMe.tsx`), montré aux seuls PG de la liste. Accord
-  explicite puis 2 à 4 photos importées (à la place du selfie en direct), vérifiées par un **autre** admin dans « Reconnaissance
+  explicite puis 2 à 4 photos, prises en direct (`components/Camera.tsx`, d'où `camera=(self)` dans le Caddyfile) ou importées, vérifiées par un **autre** admin dans « Reconnaissance
   faciale » ; toute photo ajoutée est à revérifier. `FaceSelfie` (migration `photos/0005`), fichiers chiffrés par `photos/selfies.py`
   dans `PHOTOS_CACHE_DIR/visages/`, hors base et hors `backup.sh`, 90 jours au plus. `manage.py visages_export` les donne à l'outil
   d'essai. Kinapp ne calcule aucune empreinte et n'affiche aucun résultat. Texte d'accord changé = changer `CONSENT_VERSION`.
@@ -1292,6 +1292,7 @@ de l'essai : `docs/mes-photos.md`. AIPD (brouillon) : Claude Doc « AIPD « Mes 
 - Choix prévus : 3 ou 4 selfies de face ; la VM de calcul ne garde rien ; empreintes chiffrées dans Kinapp hors de `backup.sh` ;
   selfies effacés après validation ; accès vérifié à chaque affichage. VM à part : processeur « host » dans Proxmox (AVX).
 Onglet en prod le 2026-12-31 avec les Sondages (`KINAPP_TAG=33265ee`, sauvegarde `2026-12-31_1804`, copie du `.env` à côté).
-Reste à faire : mettre en ligne l'onglet « Mes photos » (`migrate`) ; choix de Rézal pour les non-volontaires ; refaire l'essai avec `mixte` et deux ou trois
+Onglet « Mes photos » (PR #62) en prod le 2026-12-31 (`KINAPP_TAG=3330b3e`, sauvegarde `2026-12-31_1815`, copie du `.env` à côté).
+Reste à faire : choix de Rézal pour les non-volontaires ; refaire l'essai avec `mixte` et deux ou trois
 autres personnes (seuil, gain réel de la 2e lecture, temps sur la VM) ;
 **accord de Rézal avant de traiter toutes les photos** ; AIPD validée par le bureau ; puis coder la fonction.
