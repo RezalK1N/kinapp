@@ -117,12 +117,34 @@ class EssaiTests(unittest.TestCase):
         self.assertEqual({type(v) for v in res["photos"][0]["scores"]["sface"].values()}, {float})
         self.assertIn("Pas encore de fichier", essai.summary(self.work))
         (self.work / "verite-clio.json").write_text(json.dumps({"name": "clio", "photos": [0]}))
-        self.assertIn("| sface | 0.55 | 1 | 1 | 0 (0 %) | 0 | 0 % |", essai.summary(self.work))
+        for k in ("sface", "magface", "mixte", "mixte2"):
+            self.assertIn(f"| {k} | 0.55 | 1 | 1 | 0 (0 %) | 0 | 0 % |", essai.summary(self.work))
         (self.work / "verite-clio.json").write_text(json.dumps({"name": "clio", "photos": [1]}))
         self.assertIn("| sface | 0.55 | 1 | 0 | 1 (100 %) | 1 | 100 % |", essai.summary(self.work))
         (self.work / "bilan.md").write_text("x")
         essai.wipe(self.work)
         self.assertEqual([f.name for f in self.work.rglob("*") if f.is_file()], ["bilan.md"])
+
+    def test_several_selfies_and_second_look(self):
+        # Médiane : une référence ratée sur trois ne change rien.
+        a, b = np.array([1, 0], np.float32), np.array([0, 1], np.float32)
+        ref = {m: np.stack([a, a, b]) for m in essai.FILES}
+        found = {m: np.stack([b, a]) for m in essai.FILES}
+        self.assertEqual(essai.compare(ref, found)["mixte"].tolist(), [0, 1])
+        # Un visage sûr ne se confirme pas lui-même, seulement les autres photos.
+        first, seeds = np.array([0.2, 0.9]), [(0.9, 7, {m: b for m in essai.FILES})]
+        self.assertEqual(essai.second_look(first, seeds, found, 7).tolist(), [0.2, 0.9])
+        np.testing.assert_allclose(essai.second_look(first, seeds, found, 8), [0.6, 0.45])
+        # Un dossier par volontaire ; tout s'efface, sous-dossiers compris.
+        (self.work / "selfies/hibou").mkdir()
+        for n in "12":
+            (self.work / f"selfies/hibou/{n}.jpg").write_bytes(jpeg("blue"))
+        self.run_it()
+        res = json.loads((self.work / "resultats.json").read_text())
+        self.assertEqual(res["names"], ["clio", "hibou"])
+        self.assertGreater(res["photos"][1]["scores"]["mixte2"]["hibou"], 0.9)
+        essai.wipe(self.work)
+        self.assertEqual(list((self.work / "selfies").iterdir()), [])
 
     def test_refuses_more_than_one_album(self):
         with self.assertRaises(SystemExit):
