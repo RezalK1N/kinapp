@@ -1249,3 +1249,19 @@ En prod le 2026-12-25 avec la PR #56 (`KINAPP_TAG=084b379`, sauvegarde `2026-12-
 console Proxmox : migrations appliquées, health OK, `/comptoir/` servi, premier relevé fait (106 PG suivis, 0 prévenu).
 Reste à faire : vérifier la réception d'une vraie notification. À la bascule vers le nouveau site Kfet, lire le
 solde dans `caisse` (`solde._balances`).
+
+## « Mes photos » (reconnaissance des visages), 2026-12-31, branche `claude/project-thread-8xfbzb`
+
+Demande de Rézal : chaque PG volontaire retrouve les photos où il apparaît. Plan, licences, mesures et mode d'emploi
+de l'essai : `docs/mes-photos.md`. AIPD (brouillon) : Claude Doc « AIPD « Mes photos » ».
+- Fait : **plan et outil d'essai seulement** (`visages/`, image Docker à part, hors du compose de Kinapp). Rien dans l'appli.
+- **Bloquant avant l'ouverture** : les non-volontaires sont analysés au passage, ce que le Comité européen de la
+  protection des données juge illégal sans leur accord. Ne pas coder l'ouverture à tous sans issue écrite dans l'AIPD.
+- Modèles : YuNet (MIT) + SFace ou AuraFace (Apache 2.0). **Jamais ceux d'InsightFace** (recherche non commerciale) ; le
+  dépôt d'AuraFace en contient des copies, n'y prendre que `glintr100.onnx`.
+- `onnxruntime` reste en **1.28** : à partir de la 1.29 il envoie des statistiques à Microsoft par défaut.
+- Choix prévus : la VM de calcul ne garde rien ; empreintes chiffrées dans Kinapp hors de `backup.sh` ; selfie effacé après
+  validation ; accès vérifié à chaque affichage.
+Vérifié : 3 tests, essai complet avec les vrais modèles sur des visages publics, page de correction dans un navigateur.
+Reste à faire : choix de Rézal pour les non-volontaires ; VM ; essai sur un album dont toutes les personnes sont d'accord ;
+**accord de Rézal avant de traiter toutes les photos** ; AIPD validée par le bureau.

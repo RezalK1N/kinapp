@@ -1,0 +1,6 @@
+numpy==2.6.0
+# Ne pas monter au-delà de 1.28 : dès la 1.29, onnxruntime envoie des statistiques à Microsoft par défaut.
+onnxruntime==1.28.0
+opencv-python-headless==5.1.0.95
+pillow==13.0.0
+requests==2.34.2
