@@ -342,6 +342,9 @@ def delete_kinapp_user(user):
     on_pages = AssociationMember.objects.filter(username__iexact=user.get_username())
     on_pages.filter(hidden=False).delete()
     on_pages.update(title="")
+    from surveys import rules
+
+    rules.forget(user)
     uid = str(user.pk)
     for s in Session.objects.all().iterator():
         if s.get_decoded().get("_auth_user_id") == uid:

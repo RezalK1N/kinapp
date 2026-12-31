@@ -1249,3 +1249,22 @@ En prod le 2026-12-25 avec la PR #56 (`KINAPP_TAG=084b379`, sauvegarde `2026-12-
 console Proxmox : migrations appliquées, health OK, `/comptoir/` servi, premier relevé fait (106 PG suivis, 0 prévenu).
 Reste à faire : vérifier la réception d'une vraie notification. À la bascule vers le nouveau site Kfet, lire le
 solde dans `caisse` (`solde._balances`).
+
+## Sondages (2026-12-25, branche `claude/project-thread-04bn4j`)
+
+Demande de Rézal : remplacer les Google Forms. Séparé des votes d'élection. Détail : `docs/sondages.md`.
+- App `backend/surveys/` (`rules.py` = droits, réponses, anonymat, résultats ; `notify.py` ; `views.py`, `/api/sondages…`),
+  page `/sondages` (tuile Services, bandeau d'accueil `SurveyBanner` tant qu'on n'a pas répondu).
+- Créent : Com int, Zidents, admins (`rules.can_create`, donc pas tous ceux qui publient des infos). Pour toute la rez, des
+  prom's ou des boquettes, y compris une boquette dont on n'est pas : là, son Zident ou Com int valide.
+- **Aucune notification sans l'accord de Com int**, même pour un admin ou un Zident dans sa boquette (plus strict que
+  les infos). « Com int » = rôle qui valide « Tout le monde », hors rôle verrouillé des admins (`rules.is_com_int`). L'état de la
+  notification (`Survey.notify`) est à part de celui du sondage (`status`) : il peut être en ligne pendant que l'accord attend.
+- Questions : choix unique ou multiples, texte, note de 1 à 5, date ou créneaux. Une réponse par PG, modifiable jusqu'à la clôture.
+  Verrouillées dès la première réponse. Passer par `rules.answer` / `rules.lock` pour écrire.
+- Résultats et export CSV : l'auteur et les PG qu'il désigne seulement, **pas les admins de Kinapp** (modèles absents de /admin exprès).
+- Anonyme : `Response.who` est une empreinte, remplacée par du hasard à la clôture ; ne pas ajouter de date à ces réponses.
+- `KINAPP_SURVEY_DAYS` (365) : effacement par `purge_profils`. Brouillon d'un nouveau sondage gardé dans `localStorage`.
+Vérifié : 406 tests (21 nouveaux, envoi des notifications simulé), les 21 aussi sous PostgreSQL avec 40 PG qui répondent en même temps,
+`tsc`, build, parcours complet dans un navigateur (téléphone et ordi).
+Reste à faire : fusionner et déployer (`migrate`, aucun réglage obligatoire) ; réception réelle d'une notification.

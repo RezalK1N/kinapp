@@ -40,6 +40,7 @@ const PATHS: Record<string, string> = {
   // Marteau, marmite et machine à coudre, serrés dans le même carré.
   maboquette: "M7 2l3 3-1.5 1.5-3-3zM6.2 4.2L1.5 9 3 10.500 7.700 5.800M13 5h8.500M13.500 5v3.500a2 2 0 0 0 2 2h3.500a2 2 0 0 0 2-2V5M16 2.800V1.500M18.500 2.800V1.500M5 21.500h14v-2H5zM16.500 19.500v-5.500a2 2 0 0 0-2-2h-6a2 2 0 0 0-2 2v1.500h3V14h3.500v5.500M8 15.500v2.500",
   vote: "M4 12h16v9H4zM8 12V3h8v9M10 7.5l1.5 1.5L14.5 6M8 16h8",
+  poll: "M5 3h14v18H5zM8 8l1.5 1.5L12 7M8 15l1.5 1.5L12 14M14.5 8.5H17M14.5 15.5H17",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.5 4.5",
 };
 

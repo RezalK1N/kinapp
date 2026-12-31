@@ -15,6 +15,7 @@
 | Tags | permission « Gérer les associations et les canaux » | sujets proposés à la publication (« Soirée »…) ; chaque association a déjà son tag |
 | À valider | qui valide au moins un canal | accepter, refuser |
 | (page `/votes`) | permission « Organiser les votes » | séances, présents, votes, résultats (`docs/votes.md`) |
+| (page `/sondages`) | Com int, Zidents, admins (pas de permission à part) | créer un sondage ; Com int accepte les notifications (`docs/sondages.md`) |
 | Journal | permission « Voir le journal » | qui a changé quoi, gardé `KINAPP_LOG_DAYS` jours |
 
 Un Zident règle sa boquette sur sa page (`/boquettes/<clé>`, tuile « Ma Boquette ») : présentation, logo, rôle et
