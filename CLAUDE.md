@@ -1267,7 +1267,7 @@ Demande de Rézal : remplacer les Google Forms. Séparé des votes d'élection. 
 - `KINAPP_SURVEY_DAYS` (365) : effacement par `purge_profils`. Brouillon d'un nouveau sondage gardé dans `localStorage`.
 Vérifié : 406 tests (21 nouveaux, envoi des notifications simulé), les 21 aussi sous PostgreSQL avec 40 PG qui répondent en même temps,
 `tsc`, build, parcours complet dans un navigateur (téléphone et ordi).
-Reste à faire : fusionner et déployer (`migrate`, aucun réglage obligatoire) ; réception réelle d'une notification.
+En prod le 2026-12-31 (`KINAPP_TAG=33265ee`). Reste à faire : réception réelle d'une notification.
 
 ## « Mes photos » (reconnaissance des visages), 2026-12-31, branche `claude/project-thread-8xfbzb`
 
@@ -1286,6 +1286,7 @@ de l'essai : `docs/mes-photos.md`. AIPD (brouillon) : Claude Doc « AIPD « Mes 
   erreur avec 4 photos de face combinées par la médiane**. Profils et photos sombres jamais retrouvés. Tout effacé de la VM.
 - Choix prévus : 3 ou 4 selfies de face ; la VM de calcul ne garde rien ; empreintes chiffrées dans Kinapp hors de `backup.sh` ;
   selfies effacés après validation ; accès vérifié à chaque affichage. VM à part : processeur « host » dans Proxmox (AVX).
-Reste à faire : `migrate` en prod ; choix de Rézal pour les non-volontaires ; refaire l'essai avec `mixte` et deux ou trois
+Onglet en prod le 2026-12-31 avec les Sondages (`KINAPP_TAG=33265ee`, sauvegarde `2026-12-31_1804`, copie du `.env` à côté).
+Reste à faire : choix de Rézal pour les non-volontaires ; refaire l'essai avec `mixte` et deux ou trois
 autres personnes (seuil, gain réel de la 2e lecture, temps sur la VM) ;
 **accord de Rézal avant de traiter toutes les photos** ; AIPD validée par le bureau ; puis coder la fonction.
