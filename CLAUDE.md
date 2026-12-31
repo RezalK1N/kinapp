@@ -1268,3 +1268,19 @@ Demande de Rézal : remplacer les Google Forms. Séparé des votes d'élection. 
 Vérifié : 406 tests (21 nouveaux, envoi des notifications simulé), les 21 aussi sous PostgreSQL avec 40 PG qui répondent en même temps,
 `tsc`, build, parcours complet dans un navigateur (téléphone et ordi).
 Reste à faire : fusionner et déployer (`migrate`, aucun réglage obligatoire) ; réception réelle d'une notification.
+
+## « Mes photos » (reconnaissance des visages), 2026-12-31, branche `claude/project-thread-8xfbzb`
+
+Demande de Rézal : chaque PG volontaire retrouve les photos où il apparaît. Plan, licences, mesures et mode d'emploi
+de l'essai : `docs/mes-photos.md`. AIPD (brouillon) : Claude Doc « AIPD « Mes photos » ».
+- Fait : **plan, outil et premier essai** (`visages/`, image Docker à part, hors du compose de Kinapp). Rien dans l'appli.
+- **Bloquant avant l'ouverture** : les non-volontaires sont analysés au passage, ce que le Comité européen de la
+  protection des données juge illégal sans leur accord. Ne pas coder l'ouverture à tous sans issue écrite dans l'AIPD.
+- Modèles : YuNet (MIT) + **SFace** (Apache 2.0), AuraFace écarté après l'essai. **Jamais ceux d'InsightFace** (recherche non commerciale).
+- `onnxruntime` reste en **1.28** : à partir de la 1.29 il envoie des statistiques à Microsoft par défaut.
+- Essai (1449 photos, un volontaire, VM Kinapp) : 0,9 s par photo ; 5 photos retrouvées sur 15 avec un selfie, **8 sur 15 sans
+  erreur avec 4 photos de face combinées par la médiane**. Profils et photos sombres jamais retrouvés. Tout effacé de la VM.
+- Choix prévus : 3 ou 4 selfies de face ; la VM de calcul ne garde rien ; empreintes chiffrées dans Kinapp hors de `backup.sh` ;
+  selfies effacés après validation ; accès vérifié à chaque affichage. VM à part : processeur « host » dans Proxmox (AVX).
+Reste à faire : choix de Rézal pour les non-volontaires ; refaire l'essai avec deux ou trois autres personnes (seuil) ;
+**accord de Rézal avant de traiter toutes les photos** ; AIPD validée par le bureau ; puis coder la fonction.
