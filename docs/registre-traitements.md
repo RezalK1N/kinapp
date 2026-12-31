@@ -6,7 +6,7 @@
 > les tenir à jour. Les vraies coordonnées ne vont pas dans ce repo public : elles sont
 > dans le `.env` (`KINAPP_LEGAL_*`) et dans la copie interne de ce registre.
 
-Mise à jour : 2026-12-24 (votes et élections).
+Mise à jour : 2026-12-25 (sondages).
 
 ## Fiche
 
@@ -45,6 +45,7 @@ Mise à jour : 2026-12-24 (votes et élections).
 | Drive | compte NAS du PG, jeton de session NAS (chiffré), dates ; noms et contenus des fichiers des dossiers d'équipe ouverts par le PG ; documents ouverts dans l'éditeur (chemin, dates) | NAS de l'asso, avec le compte du PG (ses droits, rien de plus) | Jeton de session : oui (table `drive_drivesession`). Fichiers : non, relayés à la demande ; un document en cours d'édition est gardé par l'éditeur le temps de l'édition puis réenregistré sur le NAS |
 | Nouveau site Kfet (en test) | copie des fiches Kfet (bucque, fam's, prom's, nom, prénom, mail, téléphone, description, solde, chrono) ; opérations (produits, montants, auteur, adresse IP du poste) ; participants des repas ; droits de caisse ; clés d'export (empreinte) ; journal d'administration | Kfet GestionKIN (lecture seule), débucqueurs | Oui, visible pendant les tests de la team Rézal et des trésoriers (groupe Grip'ssO), qui peuvent exporter soldes et opérations |
 | Votes et élections | noms des candidats ; PG présents à une séance (validé ou ajouté par qui) ; PG ayant voté à un scrutin (vu des organisateurs, jamais pour qui) ; bulletins sans nom, reliés à leur auteur par un lien chiffré jusqu'au dépouillement seulement (retrait du vote d'un absent) ; résultats | Les organisateurs, les électeurs | Oui (tables `votes_*`) |
+| Sondages | questions, réponses (avec l'identifiant du PG et la date, ou sans rien de tel si le sondage est anonyme : une empreinte sert à modifier sa réponse jusqu'à la clôture, puis elle est effacée), PG désignés pour lire les résultats | Com int, Zidents et admins (questions), les PG visés (réponses). Lues seulement par l'auteur du sondage et ceux qu'il désigne, affichés avant de répondre | Oui (tables `surveys_*`) |
 | Règles d'usage | version acceptée, date | Le PG | Oui |
 | Technique | cookie de session, date de dernière connexion, journaux serveur | Kinapp | Oui |
 
@@ -61,6 +62,7 @@ qu'au PG lui-même et n'est stocké que chiffré.
 | Journal de l'administration | `KINAPP_LOG_DAYS` (365 j par défaut), effacé par `manage.py purge_profils` |
 | Suspensions | Effacées avec le profil |
 | Votes | Bulletins et liens : détruits au dépouillement. Présents et votants : `KINAPP_VOTE_DAYS` (30 j) après la séance, effacés par `purge_profils` (la suppression du profil ne les efface pas avant, pour qu'on ne puisse pas voter deux fois). Résultats : gardés |
+| Sondages | `KINAPP_SURVEY_DAYS` (365 j) après la clôture, effacés par `purge_profils`. À la suppression du profil : ses réponses aussi, sauf celles déjà anonymisées |
 | Rôle affiché sur la page d'une boquette | Jusqu'à son retrait par le Zident ou à la suppression du profil (« ne plus m'afficher » est gardé, pour rester respecté) |
 | Photo de profil, bool'ss, « j'aime » | Jusqu'au retrait par le PG ou à la suppression du profil |
 | Informations et événements | Tant qu'ils sont utiles ; l'auteur est retiré à la suppression du profil. Épinglage à l'accueil : 7 jours au plus |

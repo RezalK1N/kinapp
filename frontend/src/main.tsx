@@ -6,6 +6,7 @@ import App from "./App";
 import "./styles.css";
 import "./charte.css";
 import "./votes.css";
+import "./surveys.css";
 import { setupPwaUpdates } from "./pwa";
 
 setupPwaUpdates();

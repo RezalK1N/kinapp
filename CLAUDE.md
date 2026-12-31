@@ -1250,19 +1250,21 @@ console Proxmox : migrations appliquées, health OK, `/comptoir/` servi, premier
 Reste à faire : vérifier la réception d'une vraie notification. À la bascule vers le nouveau site Kfet, lire le
 solde dans `caisse` (`solde._balances`).
 
-## « Mes photos » (reconnaissance des visages), 2026-12-31, branche `claude/project-thread-8xfbzb`
+## Sondages (2026-12-25, branche `claude/project-thread-04bn4j`)
 
-Demande de Rézal : chaque PG volontaire retrouve les photos où il apparaît. Plan, licences, mesures et mode d'emploi
-de l'essai : `docs/mes-photos.md`. AIPD (brouillon) : Claude Doc « AIPD « Mes photos » ».
-- Fait : **plan et outil d'essai seulement** (`visages/`, image Docker à part, hors du compose de Kinapp). Rien dans l'appli.
-- **Bloquant avant l'ouverture** : les non-volontaires sont analysés au passage, ce que le Comité européen de la
-  protection des données juge illégal sans leur accord. Ne pas coder l'ouverture à tous sans issue écrite dans l'AIPD.
-- Modèles : YuNet (MIT) + SFace ou AuraFace (Apache 2.0). **Jamais ceux d'InsightFace** (recherche non commerciale) ; le
-  dépôt d'AuraFace en contient des copies, n'y prendre que `glintr100.onnx`.
-- `onnxruntime` reste en **1.28** : à partir de la 1.29 il envoie des statistiques à Microsoft par défaut.
-- Choix prévus : la VM de calcul ne garde rien ; empreintes chiffrées dans Kinapp hors de `backup.sh` ; selfie effacé après
-  validation ; accès vérifié à chaque affichage.
-Vérifié : 3 tests, essai complet avec les vrais modèles sur des visages publics, page de correction dans un navigateur.
-L'essai se fera sur la VM Kinapp, avec son accès NAS en lecture seule (Rézal, 2026-12-31) ; VM à part à décider après.
-Reste à faire : choix de Rézal pour les non-volontaires ; essai sur un album dont toutes les personnes sont d'accord ;
-**accord de Rézal avant de traiter toutes les photos** ; AIPD validée par le bureau.
+Demande de Rézal : remplacer les Google Forms. Séparé des votes d'élection. Détail : `docs/sondages.md`.
+- App `backend/surveys/` (`rules.py` = droits, réponses, anonymat, résultats ; `notify.py` ; `views.py`, `/api/sondages…`),
+  page `/sondages` (tuile Services, bandeau d'accueil `SurveyBanner` tant qu'on n'a pas répondu).
+- Créent : Com int, Zidents, admins (`rules.can_create`, donc pas tous ceux qui publient des infos). Pour toute la rez, des
+  prom's ou des boquettes, y compris une boquette dont on n'est pas : là, son Zident ou Com int valide.
+- **Aucune notification sans l'accord de Com int**, même pour un admin ou un Zident dans sa boquette (plus strict que
+  les infos). « Com int » = rôle qui valide « Tout le monde », hors rôle verrouillé des admins (`rules.is_com_int`). L'état de la
+  notification (`Survey.notify`) est à part de celui du sondage (`status`) : il peut être en ligne pendant que l'accord attend.
+- Questions : choix unique ou multiples, texte, note de 1 à 5, date ou créneaux. Une réponse par PG, modifiable jusqu'à la clôture.
+  Verrouillées dès la première réponse. Passer par `rules.answer` / `rules.lock` pour écrire.
+- Résultats et export CSV : l'auteur et les PG qu'il désigne seulement, **pas les admins de Kinapp** (modèles absents de /admin exprès).
+- Anonyme : `Response.who` est une empreinte, remplacée par du hasard à la clôture ; ne pas ajouter de date à ces réponses.
+- `KINAPP_SURVEY_DAYS` (365) : effacement par `purge_profils`. Brouillon d'un nouveau sondage gardé dans `localStorage`.
+Vérifié : 406 tests (21 nouveaux, envoi des notifications simulé), les 21 aussi sous PostgreSQL avec 40 PG qui répondent en même temps,
+`tsc`, build, parcours complet dans un navigateur (téléphone et ordi).
+Reste à faire : fusionner et déployer (`migrate`, aucun réglage obligatoire) ; réception réelle d'une notification.

@@ -10,9 +10,10 @@ import Band from "../components/Band";
 import Icon from "../components/Icon";
 import NextEvent from "../components/NextEvent";
 import { RechargeBubble } from "../components/Recharge";
-import { fmtAgo, isoDate } from "../format";
+import { fmtAgo, fmtDay, isoDate } from "../format";
 import { useApi } from "../hooks";
-import type { MeetingList } from "../votes";
+import type { SurveyList } from "../surveys";
+import { plural, type MeetingList } from "../votes";
 
 // « Sal's » (un seul s) pour la prom's la plus récente (1res années), « Sal'ss » pour les autres.
 // La plus récente = proms_choices[0], calculée côté API d'après l'année en cours.
@@ -37,6 +38,7 @@ export default function Home() {
       <Band me={me} title={salut(me)} avatar={<Avatar who={me} size={54} />} />
       <Balance />
       <VoteBanner />
+      <SurveyBanner />
 
       <h2 className="titre">Prochain événement</h2>
       {next.data ? <NextEvent e={next.data} /> : <p className="muted">{next.loading ? "Chargement…" : "Rien de prévu."}</p>}
@@ -66,6 +68,25 @@ function VoteBanner() {
       <Icon name="vote" size={26} /><span><b>{m.title}</b><span className="small">Vote en cours, entre dans la salle ›</span></span>
     </Link>
   ));
+}
+
+/** Sondages ouverts où je n'ai pas répondu, et ceux que je dois valider. */
+function SurveyBanner() {
+  const list = useApi<SurveyList>("sondages").data?.surveys ?? [];
+  const todo = list.filter((s) => s.can_answer && !s.answered);
+  const review = list.filter((s) => s.to_decide.length > 0);
+  return (
+    <>
+      {todo.length > 0 && (
+        <Link to={todo.length === 1 ? `/sondages/${todo[0].id}` : "/sondages"} className="vt-banner sd-banner">
+          <Icon name="poll" size={26} />
+          <span><b>{todo.length === 1 ? todo[0].title : `${todo.length} sondages à remplir`}</b>
+            <span className="small">{todo.length === 1 ? `Sondage ouvert jusqu'au ${fmtDay(todo[0].closes_at)} ›` : "Voir la liste ›"}</span></span>
+        </Link>
+      )}
+      {review.length > 0 && <Link to="/sondages" className="more lien">{plural(review.length, "sondage")} à valider ›</Link>}
+    </>
+  );
 }
 
 /** Le solde K'fet, à cheval sur le bandeau. */

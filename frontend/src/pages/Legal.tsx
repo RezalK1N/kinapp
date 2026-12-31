@@ -98,6 +98,7 @@ export function Confidentialite() {
           <li><b>Ce que tu saisis</b> dans ton profil : bucque, nom, prénom, kgib's, fam's, prom's, « masquer mon numéro », et ta photo de profil si tu en mets une (recadrée et réduite, l'original n'est pas gardé).</li>
           <li><b>Bool'ss</b> que tu demandes : leur nom, la boquette, et la réponse donnée. <b>J'aime</b> : les infal'ss que tu as aimées.</li>
           <li><b>Votes</b> : ta présence à une séance et le fait que tu as voté, vus par les organisateurs, jamais pour qui. Un lien chiffré avec ton bulletin existe jusqu'au dépouillement (pour retirer le vote d'un absent), puis il est détruit. Présences et votants sont effacés 30 jours après la séance, même si tu supprimes ton profil avant.</li>
+          <li><b>Sondages</b> : tes réponses, avec ton nom ou anonymes selon le sondage. C'est écrit avant que tu répondes. Une réponse anonyme reste reliée à toi par une empreinte illisible jusqu'à la clôture, pour que tu puisses la modifier, puis ce lien est détruit.</li>
           <li><b>Cours de l'école</b>, si tu le choisis : ton identifiant Lise et ton emploi du temps, sans mot de passe.</li>
           <li><b>Notes et absences</b>, si tu te connectes à Lise dans ces onglets : la dernière copie de tes notes et absences, et ton mot de passe de l'école <b>seulement si tu coches « Rester connecté »</b>. Tout est chiffré avec une clé gardée par ton appareil. Dans Moyennes, ton choix pour relier le code d'une évaluation à sa ligne de l'Excel, effacé quand le vote est terminé (jamais la note ni la moyenne).</li>
           <li><b>Photos</b> : les photos des albums publiés par les admins, où tu peux apparaître, et tes éventuelles demandes de retrait.</li>
@@ -156,6 +157,7 @@ export function Confidentialite() {
           <li>Le Drive montre seulement ce que le NAS t'ouvre. L'éditeur de documents tourne sur le serveur de Kinapp : tes documents ne partent chez aucun service extérieur.</li>
           <li>Les changements de droits, validations et suspensions sont notés dans un journal, gardé un an et lu par les admins.</li>
           <li>Une info publiée est visible par tous les résidents connectés, avec le nom, la bucque, la fam's, la prom's et la photo de profil de son auteur, et le bool'ss qu'il a choisi d'afficher.</li>
+          <li>Tes réponses à un sondage ne sont lues que par son auteur et les PG qu'il a désignés, nommés au-dessus des questions.</li>
           <li>La page d'une boquette montre aux résidents connectés ses membres présents dans l'annuaire (bucque, nom, fam's, prom's, photo de profil, rôle écrit par le Zident). Si tu en fais partie, un bouton sur la page t'en retire tout de suite.</li>
           <li>Sous une infal'ss, on voit le nombre de « j'aime », jamais qui a aimé. Une demande de bool'ss est lue par les admins et le Zident de la boquette.</li>
           <li>
@@ -177,6 +179,7 @@ export function Confidentialite() {
           <li>La trace d'un rechargement est gardée pour la comptabilité de l'asso, même après suppression du profil.</li>
           <li>La copie réduite d'une photo reste tant que son album est publié et que la photo est sur le NAS ; une photo retirée n'est plus montrée.</li>
           <li>Ta session Drive dure 7 jours, ou jusqu'à « Déconnecter le Drive » ; les fichiers restent sur le NAS, Kinapp n'en garde pas de copie.</li>
+          <li>Un sondage et ses réponses sont effacés un an après la clôture. Tes réponses partent avec ton profil, sauf celles déjà anonymisées.</li>
           <li>L'abonnement d'un appareil aux notifications est effacé dès que tu les coupes, que ton navigateur l'abandonne, ou avec ton profil.</li>
         </ul>
       </section>

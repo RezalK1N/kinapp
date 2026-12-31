@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "drive",
     "caisse",
     "votes",
+    "surveys",
 ]
 
 MIDDLEWARE = [
@@ -448,6 +449,8 @@ KINAPP_INFOS = {
 KINAPP_LOG_DAYS = env.int("KINAPP_LOG_DAYS", default=365)
 # Votes : qui était présent et qui a voté, effacés tant de jours après la séance (purge_profils).
 KINAPP_VOTE_DAYS = env.int("KINAPP_VOTE_DAYS", default=30)
+# Sondages : effacés avec leurs réponses tant de jours après leur clôture (purge_profils).
+KINAPP_SURVEY_DAYS = env.int("KINAPP_SURVEY_DAYS", default=365)
 # Web Push (VAPID). Clés générées par `manage.py vapid_keys`, uniquement dans le .env.
 # Clé privée vide = notifications désactivées (rien n'est proposé aux PG).
 PUSH = {

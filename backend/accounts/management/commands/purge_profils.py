@@ -37,6 +37,9 @@ class Command(BaseCommand):
             from votes import ballot
 
             ballot.purge()  # présents et votants des vieilles séances (KINAPP_VOTE_DAYS)
+            from surveys import rules
+
+            rules.purge()  # sondages anonymes terminés à détacher, vieux sondages (KINAPP_SURVEY_DAYS)
             # Accès à Lise expirés (mot de passe chiffré, copie des notes) : effacés aussi.
             LiseDevice.objects.filter(expires__lte=timezone.now()).delete()
         verb = "à supprimer" if dry_run else "supprimés"
