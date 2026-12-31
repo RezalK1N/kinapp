@@ -346,3 +346,21 @@ label.aud-row { min-height: 42px; border-bottom: 1px solid var(--line); font-siz
 .credit { opacity: 0.75; }
 .credit p { margin: 0; }
 .ad-color input[type="color"] { width: 40px; height: 32px; padding: 2px; }
+
+/* « Mes photos » : photos de référence, et leur vérification dans l'administration */
+.ph-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 0 0 14px; }
+.ph-tabs a { min-height: 44px; padding: 10px 12px; color: var(--mute); text-decoration: none; }
+.ph-tabs a[aria-current] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--ink); }
+.pi-tips { margin: 0 0 16px; padding-left: 20px; color: var(--mute); }
+.pi-grid { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); max-width: 640px; }
+.pi-grid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius); background: var(--panel); }
+.pi-grid button { min-height: 44px; }
+.pi-pick { position: relative; cursor: pointer; }
+.pi-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.pi-pick:focus-within { outline: 2px solid var(--acc); outline-offset: 2px; }
+.pi-consent { margin: 16px 0; }
+.pi-consent .check { align-items: flex-start; }
+.pi-consent input { flex: none; margin-top: 4px; }
+.pi-consent ul { margin: 8px 0 0; padding-left: 38px; }
+.pi-review .ph-row { justify-content: flex-start; }
+.pi-review { padding: 12px 0; border-bottom: 1px solid var(--line); }

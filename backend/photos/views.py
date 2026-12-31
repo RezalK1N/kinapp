@@ -13,7 +13,7 @@ from rest_framework.response import Response
 from accounts.models import Profile
 from accounts.views import terms_accepted
 
-from . import access, images, nas, quota
+from . import access, faces, images, nas, quota
 from .models import Album, Folder, Photo, RemovalRequest
 
 SIZES = {"thumb", "large"}
@@ -69,7 +69,8 @@ def albums(request):
     fdata = [{"id": f.pk, "title": f.title, "parent": f.parent_id if f.parent_id in counts else None,
               "albums": counts[f.pk]} for f in folders.values() if f.pk in counts]
     return Response({"available": nas.configured() or bool(data), "albums": data, "folders": fdata,
-                     "originals": settings.PHOTOS["ORIGINALS_PER_DAY"] > 0, "can_manage": who["manager"]})
+                     "originals": settings.PHOTOS["ORIGINALS_PER_DAY"] > 0, "can_manage": who["manager"],
+                     "faces": faces.allowed(request.user)})
 
 
 @api_view(["GET"])

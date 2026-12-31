@@ -102,6 +102,7 @@ export function Confidentialite() {
           <li><b>Cours de l'école</b>, si tu le choisis : ton identifiant Lise et ton emploi du temps, sans mot de passe.</li>
           <li><b>Notes et absences</b>, si tu te connectes à Lise dans ces onglets : la dernière copie de tes notes et absences, et ton mot de passe de l'école <b>seulement si tu coches « Rester connecté »</b>. Tout est chiffré avec une clé gardée par ton appareil. Dans Moyennes, ton choix pour relier le code d'une évaluation à sa ligne de l'Excel, effacé quand le vote est terminé (jamais la note ni la moyenne).</li>
           <li><b>Photos</b> : les photos des albums publiés par les admins, où tu peux apparaître, et tes éventuelles demandes de retrait.</li>
+          <li><b>« Mes photos »</b> (essai, seulement pour les PG choisis par un admin et volontaires) : 2 à 4 photos de ton visage que tu donnes toi-même, et la date de ton accord. Elles servent à calculer l'empreinte de ton visage pour te chercher dans un album d'essai : c'est une donnée biométrique, utilisée seulement avec ton accord explicite.</li>
           <li><b>Drive</b>, si tu t'y connectes : ton compte NAS, le jeton de ta session NAS (chiffré, jamais ton mot de passe), et les fichiers que tu ouvres ou déposes.</li>
           <li><b>Technique</b> : un cookie de session pour rester connecté, et la date de ta dernière connexion.</li>
         </ul>
@@ -154,6 +155,7 @@ export function Confidentialite() {
             admins. Sur chaque photo, <b>« Demander le retrait »</b> la masque tout de suite pour tout le monde ; un
             admin vérifie ensuite la demande.
           </li>
+          <li>Tes photos de référence (« Mes photos ») sont chiffrées et ne sont dans aucune sauvegarde. Un admin les voit une fois, pour vérifier que c'est bien toi ; ensuite, elles ne sont plus visibles dans Kinapp que par toi.</li>
           <li>Le Drive montre seulement ce que le NAS t'ouvre. L'éditeur de documents tourne sur le serveur de Kinapp : tes documents ne partent chez aucun service extérieur.</li>
           <li>Les changements de droits, validations et suspensions sont notés dans un journal, gardé un an et lu par les admins.</li>
           <li>Une info publiée est visible par tous les résidents connectés, avec le nom, la bucque, la fam's, la prom's et la photo de profil de son auteur, et le bool'ss qu'il a choisi d'afficher.</li>
@@ -178,6 +180,7 @@ export function Confidentialite() {
           <li>Ton accès à Lise et la copie de tes notes et absences : 12 h, ou 180 jours si tu coches « Rester connecté ». Effacés tout de suite avec « Oublier mon accès à Lise », ta déconnexion de Kinapp sur cet appareil, ou ton profil.</li>
           <li>La trace d'un rechargement est gardée pour la comptabilité de l'asso, même après suppression du profil.</li>
           <li>La copie réduite d'une photo reste tant que son album est publié et que la photo est sur le NAS ; une photo retirée n'est plus montrée.</li>
+          <li>Tes photos de référence (« Mes photos ») : effacées dès que tu retires ton accord, qu'un admin te retire l'accès ou que tu supprimes ton profil, et au plus tard 90 jours après la dernière ajoutée. La copie utilisée pour l'essai est effacée à la fin de l'essai.</li>
           <li>Ta session Drive dure 7 jours, ou jusqu'à « Déconnecter le Drive » ; les fichiers restent sur le NAS, Kinapp n'en garde pas de copie.</li>
           <li>Un sondage et ses réponses sont effacés un an après la clôture. Tes réponses partent avec ton profil, sauf celles déjà anonymisées.</li>
           <li>L'abonnement d'un appareil aux notifications est effacé dès que tu les coupes, que ton navigateur l'abandonne, ou avec ton profil.</li>

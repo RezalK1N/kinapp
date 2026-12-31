@@ -690,6 +690,8 @@ function Journal() {
 // --- Reconnaissance faciale -----------------------------------------------------------
 
 /** PG autorisés à utiliser « Mes photos ». Donner l'accès n'inscrit personne : l'accord vient du PG. */
+const FACE_STATE = { "": "pas encore de photos", pending: "photos à valider", accepted: "photos validées", refused: "photos refusées" };
+
 function Faces() {
   const { data: loaded, error } = useApi<FaceAccess[]>("administration/reconnaissance");
   const [fresh, setFresh] = useState<FaceAccess[] | null>(null);
@@ -715,13 +717,42 @@ function Faces() {
       setFailed(errorOf(e));
     }
   };
+  const review = async (p: FaceAccess, decision: "accept" | "refuse") => {
+    if (decision === "refuse" && !window.confirm(`Refuser et effacer les photos de ${p.name} ?`)) return;
+    setFailed(null);
+    try {
+      await api(`administration/reconnaissance/${encodeURIComponent(p.username)}/validation`, { method: "POST", json: { decision } });
+      setFresh(await api<FaceAccess[]>("administration/reconnaissance"));
+    } catch (e) {
+      setFailed(errorOf(e));
+    }
+  };
+  const waiting = rows.filter((p) => p.photos.length > 0);
   return (
     <div className="ad-narrow">
       <p className="muted small">
-        Seuls les PG de cette liste pourront utiliser « Mes photos », admins compris. Donner l'accès n'inscrit
-        personne : chacun donne ensuite son accord et ses selfies lui-même. La recherche n'est pas encore ouverte
-        dans Kinapp, la liste sert pour l'instant à choisir qui participe aux essais.
+        Seuls les PG de cette liste voient l'onglet « Mes photos » dans Phot'ss, admins compris. Donner l'accès
+        n'inscrit personne : chacun donne ensuite son accord et 2 à 4 photos de son visage. La recherche n'est pas
+        encore ouverte dans Kinapp, ces photos servent aux essais. Retirer l'accès les efface.
       </p>
+      {waiting.length > 0 && (
+        <section>
+          <h3>À vérifier ({waiting.length})</h3>
+          <p className="muted small">C'est bien cette personne, seule sur chaque photo ? Une fois validées, ces photos ne sont plus visibles par les admins.</p>
+          {waiting.map((p) => (
+            <div key={p.username} className="pi-review">
+              <b>{p.name}</b> <span className="muted small">{p.sub}</span>
+              <ul className="pi-grid">
+                {p.photos.map((u, i) => <li key={u}><img src={u} alt={`Photo ${i + 1} envoyée par ${p.name}`} /></li>)}
+              </ul>
+              <div className="ph-row">
+                <button type="button" className="btn go" onClick={() => review(p, "accept")}>C'est bien cette personne</button>
+                <button type="button" className="btn ghost" onClick={() => review(p, "refuse")}>Refuser et effacer</button>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
       <PersonPicker label="Donner l'accès à un PG" onPick={(p) => add(p.username)} />
       {failed && <p className="error" role="alert">{failed}</p>}
       <section>
@@ -731,7 +762,7 @@ function Faces() {
           <div key={p.username} className="ad-row">
             <span className="ad-row-label">
               <b>{p.name}</b>
-              <span className="muted small">{[p.sub, `ajouté le ${fmt(p.at, false)}${p.by ? ` par ${p.by}` : ""}`].filter(Boolean).join(" · ")}</span>
+              <span className="muted small">{[p.sub, FACE_STATE[p.status] + (p.own && p.status === "pending" ? " par un autre admin" : ""), `ajouté le ${fmt(p.at, false)}${p.by ? ` par ${p.by}` : ""}`].filter(Boolean).join(" · ")}</span>
             </span>
             <button type="button" className="link danger" aria-label={`Retirer l'accès de ${p.name}`} onClick={() => remove(p)}>Retirer</button>
           </div>

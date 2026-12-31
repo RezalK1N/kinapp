@@ -144,12 +144,20 @@ class QuotaAlert(models.Model):
 
 class FaceAccess(models.Model):
     """PG autorisé par un admin à utiliser la reconnaissance des visages (« Mes photos »,
-    docs/mes-photos.md). Autorisé ne veut pas dire inscrit : l'accord et les selfies viennent
-    du PG lui-même. Aucune donnée de visage ici. Effacé avec le profil."""
+    docs/mes-photos.md). Autorisé ne veut pas dire inscrit : l'accord et les photos viennent
+    du PG lui-même (`status` vide tant qu'il n'a rien donné). Aucune donnée de visage dans la
+    base, donc dans les sauvegardes. Effacé avec le profil."""
+
+    PENDING, ACCEPTED, REFUSED = "pending", "accepted", "refused"
+    STATUSES = [("", "pas inscrit"), (PENDING, "à valider"), (ACCEPTED, "validé"), (REFUSED, "refusé")]
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="face_access")
     added_by = models.CharField("ajouté par", max_length=177, blank=True)
     added_at = models.DateTimeField("ajouté le", auto_now_add=True)
+    status = models.CharField("inscription", max_length=10, choices=STATUSES, blank=True, default="")
+    consent_at = models.DateTimeField("accord donné le", null=True, blank=True)
+    consent_version = models.CharField("version du texte accepté", max_length=20, blank=True)
+    reviewed_by = models.CharField("validé ou refusé par", max_length=177, blank=True)
 
     class Meta:
         ordering = ["-added_at"]
@@ -158,3 +166,15 @@ class FaceAccess(models.Model):
 
     def __str__(self):
         return str(self.user)
+
+
+class FaceSelfie(models.Model):
+    """Photo de référence donnée par un PG. Le fichier est chiffré, dans le cache des photos
+    (`photos/selfies.py`), hors de la base et des sauvegardes ; effacé avec cette ligne."""
+
+    access = models.ForeignKey(FaceAccess, on_delete=models.CASCADE, related_name="selfies")
+    file = models.CharField(max_length=40, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]

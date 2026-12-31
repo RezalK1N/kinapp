@@ -42,7 +42,7 @@ def selfies(folder: Path, detect, models, px):
     """{nom: {modèle: une empreinte par photo de référence}}"""
     faces_of = {}
     for f in sorted([*folder.glob("*"), *folder.glob("*/*")]):
-        if f.suffix.lower() not in {".jpg", ".jpeg", ".png"}:
+        if f.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
             continue
         faces = detect(load(f.read_bytes(), px))
         faces = [x for x in faces if x.width > max(y.width for y in faces) / 2]  # pas les petits visages du fond
