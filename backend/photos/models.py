@@ -140,3 +140,21 @@ class QuotaAlert(models.Model):
 
     def __str__(self):
         return f"{self.user} : {self.get_kind_display()} ({self.day})"
+
+
+class FaceAccess(models.Model):
+    """PG autorisé par un admin à utiliser la reconnaissance des visages (« Mes photos »,
+    docs/mes-photos.md). Autorisé ne veut pas dire inscrit : l'accord et les selfies viennent
+    du PG lui-même. Aucune donnée de visage ici. Effacé avec le profil."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="face_access")
+    added_by = models.CharField("ajouté par", max_length=177, blank=True)
+    added_at = models.DateTimeField("ajouté le", auto_now_add=True)
+
+    class Meta:
+        ordering = ["-added_at"]
+        verbose_name = "accès à la reconnaissance des visages"
+        verbose_name_plural = "accès à la reconnaissance des visages"
+
+    def __str__(self):
+        return str(self.user)

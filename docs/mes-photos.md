@@ -1,6 +1,6 @@
 # « Mes photos » : retrouver les photos où l'on apparaît
 
-État au 2026-12-31 : **plan et outil d'essai seulement**. Rien n'est branché dans Kinapp. Ordre
+État au 2026-12-31 : **plan, outil et premier essai faits** (voir « Résultats »). Rien n'est branché dans Kinapp. Ordre
 fixé par Rézal : essai sur un seul album avec les admins, puis son accord avant de traiter toutes
 les photos, puis AIPD validée avant l'ouverture à tous.
 
@@ -20,8 +20,8 @@ photo » que chacun utilise pour soi.
 | --- | --- | --- | --- |
 | InsightFace (buffalo, antelopev2, SCRFD) | tout | code MIT, mais **modèles réservés à la recherche non commerciale** | Écarté : une appli de résidence n'est pas de la recherche |
 | YuNet (OpenCV Zoo) | trouver les visages | MIT | Retenu |
-| SFace (OpenCV Zoo) | empreinte | Apache 2.0 ; entraîné sur CASIA-WebFace, VGGFace2 et MS-Celeb-1M, bases d'images prises sur le web | À l'essai |
-| AuraFace v1 (fal) | empreinte | Apache 2.0 ; entraîné sur des données annoncées comme utilisables commercialement | À l'essai |
+| SFace (OpenCV Zoo) | empreinte | Apache 2.0 ; entraîné sur CASIA-WebFace, VGGFace2 et MS-Celeb-1M, bases d'images prises sur le web | Retenu après l'essai |
+| AuraFace v1 (fal) | empreinte | Apache 2.0 ; entraîné sur des données annoncées comme utilisables commercialement | Écarté après l'essai : plus lent, plus d'oublis |
 
 Piège : le dépôt d'AuraFace contient aussi quatre fichiers identiques à ceux d'InsightFace
 (`scrfd_10g_bnkps`, `1k3d68`, `2d106det`, `genderage`, mêmes empreintes SHA-256). Seul
@@ -44,13 +44,41 @@ donnent les soirées, les profils et le flou.
 modèles) envoie par défaut des statistiques d'usage à Microsoft. L'image fixe la 1.28, qui n'a pas ce
 code, et pose `ORT_DISABLE_TELEMETRY=1` ; le pare-feu de la VM doit bloquer le reste.
 
+## Résultats du premier essai (2026-12-31)
+
+Album « Usin'ss 225-26 » (1449 photos, 5415 visages), un seul volontaire, sur la VM Kinapp. Rézal a confirmé
+l'accord des personnes visibles. Photo de référence : l'avatar Kinapp (256 px). Tout a été effacé de la VM ensuite.
+
+**Temps** (VM Kinapp, 1,5 cœur, NAS compris) : 0,9 s par photo avec SFace, 2,6 s avec AuraFace, soit 3,9 h ou 10,8 h
+pour 15 000 photos. Cette VM a un processeur QEMU générique, **sans AVX** : pour une VM à part, choisir le
+type de processeur « host » dans Proxmox.
+
+**Erreurs et oublis.** Le volontaire avait coché 8 photos ; l'outil lui en a fait découvrir 7 autres, donc 15 vraies.
+
+| Référence (SFace) | Retrouvées sans aucune erreur | Avec 5 erreurs au plus |
+| --- | --- | --- |
+| 1 photo | 5 sur 15 (seuil 0,44) | 6 |
+| 4 photos de face, **médiane** des ressemblances | 8 sur 15 (seuil 0,41) | 8 |
+| 4 photos de face, meilleure ressemblance | 0 | 4 |
+
+- AuraFace avec 1 photo : 1 sur 15 sans erreur. **SFace est retenu.**
+- Les 7 oublis sont tous de profil ou dans le noir. Baisser le seuil de YuNet à 0,5 y trouve les visages, mais pas
+  la bonne personne. Ajouter une référence de profil (sombre) a fait exploser les erreurs.
+- Donc pour l'inscription : **3 ou 4 selfies de face**, combinés par la médiane, seuil vers 0,41 à revoir.
+- Limites : une seule personne ; seuils choisis après coup sur le même album ; 3 des 4 références venaient de cet
+  album (la photo jugée et sa rafale étaient exclues de ses propres références) ; une photo que ni le volontaire
+  ni l'outil n'ont vue n'est pas comptée ; les propositions sous les seuils n'ont pas toutes été revues.
+  À refaire avec deux ou trois autres personnes avant de fixer le seuil.
+
+L'outil `essai.py` ne gère encore qu'une photo par personne : la médiane a été calculée par un script jetable.
+
 ## Plan de la fonction (après accord)
 
 1. **Kinapp** garde l'état et les résultats ; **la VM de calcul** ne garde rien. Chaque nuit, elle
    demande à Kinapp (jeton secret, réseau interne) les inscrits et les photos à traiter, lit le NAS
    avec un compte en lecture seule, renvoie des couples « photo, PG » et oublie le reste.
 2. **Inscription** : écran d'information, accord explicite séparé des règles d'usage, selfie pris par
-   la caméra dans l'appli (pas d'import de fichier). Un admin, jamais l'intéressé, valide. Le selfie
+   la caméra dans l'appli (pas d'import de fichier), 3 ou 4 de face d'après l'essai. Un admin, jamais l'intéressé, valide. Le selfie
    est effacé dès que l'empreinte est calculée (plus strict que la demande).
 3. **Stockage** : empreintes des volontaires chiffrées, dans un dossier **hors de `backup.sh`** (sinon
    une désactivation laisserait des copies pendant 14 jours).
