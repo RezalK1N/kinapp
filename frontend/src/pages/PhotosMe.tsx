@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, type MyFace } from "../api";
+import Camera from "../components/Camera";
 import { useApi } from "../hooks";
 
 const MAX_MB = 8; // comme KINAPP_INFO_IMAGE_MAX_MB côté serveur
@@ -28,6 +29,7 @@ export default function PhotosMe() {
   const { data: loaded, error } = useApi<MyFace>("photos/moi");
   const [fresh, setFresh] = useState<MyFace | null>(null);
   const [files, setFiles] = useState<File[]>([]);
+  const [camera, setCamera] = useState(false);
   const [ok, setOk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -40,7 +42,7 @@ export default function PhotosMe() {
   const room = me.max - me.photos.length - files.length;
   const missing = me.min - me.photos.length - files.length;
 
-  const pick = (list: FileList | null) => {
+  const pick = (list: FileList | File[] | null) => {
     setFailed(null);
     const chosen = Array.from(list ?? []);
     const good = chosen.filter((f) => f.size <= MAX_MB * 1024 * 1024);
@@ -119,10 +121,13 @@ export default function PhotosMe() {
             </ul>
           )}
           {room > 0 && (
-            <label className="btn ghost pi-pick">
-              {files.length || me.photos.length ? "Ajouter une autre photo" : "Choisir mes photos"}
-              <input type="file" accept="image/*" multiple disabled={busy} onChange={(e) => { pick(e.target.files); e.target.value = ""; }} />
-            </label>
+            <div className="ph-row pi-add">
+              <button type="button" className="btn ghost" disabled={busy} onClick={() => setCamera(true)}>Prendre une photo</button>
+              <label className="btn ghost pi-pick">
+                Choisir dans ma galerie
+                <input type="file" accept="image/*" multiple disabled={busy} onChange={(e) => { pick(e.target.files); e.target.value = ""; }} />
+              </label>
+            </div>
           )}
           {files.length > 0 && (
             <>
@@ -144,6 +149,7 @@ export default function PhotosMe() {
           )}
         </form>
       )}
+      {camera && <Camera onPhoto={(f) => pick([f])} onClose={() => setCamera(false)} />}
       {failed && <p className="error" role="alert">{failed}</p>}
       {me.photos.length > 0 && <p><button type="button" className="link danger" disabled={busy} onClick={dropAll}>Tout effacer et retirer mon accord</button></p>}
     </div>

@@ -105,7 +105,7 @@ essai avec plusieurs volontaires fixera le seuil.
 - **Qui** : Administration → « Reconnaissance faciale », liste tenue par les admins (`FaceAccess`). Seuls ces PG voient
   l'onglet « Mes photos » dans Phot'ss (`/photos/moi`).
 - **Photos** : le PG coche son accord et envoie 2 à 4 photos (3 ou 4 donnent de meilleurs résultats, voir l'essai).
-  Import de fichiers accepté à la demande de Rézal le 2026-12-31, à la place du selfie pris en direct : c'est la
+  Au choix (Rézal, 2026-12-31) : prises en direct dans Kinapp (`components/Camera.tsx`) ou choisies dans la galerie. C'est la
   vérification par un admin qui empêche d'inscrire le visage d'un autre. Une photo ajoutée remet le tout à valider.
 - **Vérification** : un autre admin accepte ou refuse (refus = photos effacées). Une fois validées, plus aucun admin ne
   les voit dans Kinapp. Noté au journal, sans photo.

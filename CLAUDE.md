@@ -1278,7 +1278,7 @@ de l'essai : `docs/mes-photos.md`. AIPD (brouillon) : Claude Doc « AIPD « Mes 
   `photos.FaceAccess` (migration `photos/0004`), API `administration/reconnaissance`, `photos/faces.py`. Personne par défaut, admins
   compris ; être dans la liste n'inscrit pas. Toute la suite passera par `faces.allowed(user)`.
 - **Onglet « Mes photos »** (2026-12-31, demande de Rézal) : `/photos/moi` (`PhotosMe.tsx`), montré aux seuls PG de la liste. Accord
-  explicite puis 2 à 4 photos importées (à la place du selfie en direct), vérifiées par un **autre** admin dans « Reconnaissance
+  explicite puis 2 à 4 photos, prises en direct (`components/Camera.tsx`, d'où `camera=(self)` dans le Caddyfile) ou importées, vérifiées par un **autre** admin dans « Reconnaissance
   faciale » ; toute photo ajoutée est à revérifier. `FaceSelfie` (migration `photos/0005`), fichiers chiffrés par `photos/selfies.py`
   dans `PHOTOS_CACHE_DIR/visages/`, hors base et hors `backup.sh`, 90 jours au plus. `manage.py visages_export` les donne à l'outil
   d'essai. Kinapp ne calcule aucune empreinte et n'affiche aucun résultat. Texte d'accord changé = changer `CONSENT_VERSION`.
