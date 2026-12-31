@@ -20,6 +20,7 @@ import Boquettes, { BoquettePage } from "./pages/Boquettes";
 import Surveys, { SurveyPage } from "./pages/Surveys";
 import Votes, { VoteRoom } from "./pages/Votes";
 import Photos, { PhotoAlbum } from "./pages/Photos";
+import PhotosMe from "./pages/PhotosMe";
 import PhotosManage, { PhotosManageAlbum } from "./pages/PhotosManage";
 import Recharger, { RechargeReturn } from "./pages/Recharger";
 import Kfet, { KfetGeneralStats, KfetHistory, KfetPgView } from "./pages/Kfet";
@@ -74,6 +75,7 @@ export default function App() {
         <Route path="photos/dossier/:fid" element={<Photos />} />
         <Route path="photos/gestion" element={<PhotosManage />} />
         <Route path="photos/gestion/:id" element={<PhotosManageAlbum />} />
+        <Route path="photos/moi" element={<PhotosMe />} />
         <Route path="photos/:id" element={<PhotoAlbum />} />
         <Route path="drive" element={<Drive />} />
         <Route path="drive/doc" element={<DriveDoc />} />

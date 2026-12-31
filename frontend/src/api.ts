@@ -167,7 +167,14 @@ export type AssociationPage = {
   key: string; label: string; group: string; members: (AdminPerson & { zident: boolean; level: AdminLevel })[];
 };
 /** PG autorisé à utiliser la reconnaissance des visages (« Mes photos »). */
-export type FaceAccess = AdminPerson & { by: string; at: string };
+export type FaceStatus = "" | "pending" | "accepted" | "refused";
+export type FaceAccess = AdminPerson & {
+  by: string; at: string; status: FaceStatus;
+  /** Photos à vérifier : seulement s'il y en a assez, et jamais les siennes (`own`). */
+  photos: string[]; own: boolean;
+};
+/** Ses propres photos de référence : `GET /api/photos/moi`. */
+export type MyFace = { status: FaceStatus; min: number; max: number; keep_days: number; photos: { id: number; url: string }[] };
 export type JournalPage = { items: { id: number; at: string; who: string; text: string }[]; next: number | null };
 
 /** État d'une publication : une proposition attend la validation (Com int…). */
@@ -459,6 +466,8 @@ export type PhotoAlbums = {
   available: boolean; albums: PhotoAlbum[]; folders: PhotoFolder[]; originals: boolean;
   /** Phot'ss ou admin : bouton « Gérer ». */
   can_manage: boolean;
+  /** PG choisi pour l'essai de « Mes photos ». */
+  faces: boolean;
 };
 export type PhotoItem = { id: number; w: number; h: number; name: string; taken_at: string | null; thumb: string; large: string };
 export type PhotoAlbumPage = {

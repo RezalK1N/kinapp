@@ -5,6 +5,7 @@ import Icon from "../components/Icon";
 import SearchBox from "../components/SearchBox";
 import { useApi } from "../hooks";
 import { matches } from "../text";
+import { PhotoTabs } from "./PhotosMe";
 
 // Pastels de la charte : chaque album et chaque dossier garde la sienne.
 const TINTS = ["#8fc8f0", "#ffcc33", "#ff9d7a", "#4be39a", "#c3a6ff", "#6cc4ff", "#ffb3d1", "#d7e86b", "#e8d5b0"];
@@ -35,6 +36,7 @@ export default function Photos() {
         <h1>{here ? here.title : "Phot'ss"}</h1>
         {data?.can_manage && <Link to="/photos/gestion" className="btn ghost sm">Gérer</Link>}
       </div>
+      {data?.faces && folderId === null && <PhotoTabs mine={false} />}
       {folderId !== null && (
         <nav className="ph-trail small" aria-label="Dossiers">
           <Link to="/photos">Phot'ss</Link>

@@ -1,7 +1,7 @@
 # « Mes photos » : retrouver les photos où l'on apparaît
 
 État au 2026-12-31 : **plan, outil et premier essai faits** (voir « Résultats »). Dans Kinapp, seule la liste des PG autorisés
-existe (page Administration, onglet « Reconnaissance faciale », admins seulement : `photos/faces.py`). Ordre
+et leurs photos de référence existent (voir « Dans Kinapp aujourd'hui ») ; la recherche n'y est pas. Ordre
 fixé par Rézal : essai sur un seul album avec les admins, puis son accord avant de traiter toutes
 les photos, puis AIPD validée avant l'ouverture à tous.
 
@@ -100,14 +100,29 @@ sur 10 000 :
 Ces chiffres servent à comparer les réglages entre eux. Ils ne disent pas ce que donnera une soirée : seul un nouvel
 essai avec plusieurs volontaires fixera le seuil.
 
+## Dans Kinapp aujourd'hui (`photos/faces.py`)
+
+- **Qui** : Administration → « Reconnaissance faciale », liste tenue par les admins (`FaceAccess`). Seuls ces PG voient
+  l'onglet « Mes photos » dans Phot'ss (`/photos/moi`).
+- **Photos** : le PG coche son accord et envoie 2 à 4 photos (3 ou 4 donnent de meilleurs résultats, voir l'essai).
+  Import de fichiers accepté à la demande de Rézal le 2026-12-31, à la place du selfie pris en direct : c'est la
+  vérification par un admin qui empêche d'inscrire le visage d'un autre. Une photo ajoutée remet le tout à valider.
+- **Vérification** : un autre admin accepte ou refuse (refus = photos effacées). Une fois validées, plus aucun admin ne
+  les voit dans Kinapp. Noté au journal, sans photo.
+- **Stockage** (`photos/selfies.py`) : réduites, sans EXIF, chiffrées (clé tirée de `SECRET_KEY`), dans
+  `PHOTOS_CACHE_DIR/visages/`, donc hors de la base et de `backup.sh`. Effacées avec l'accord, l'accès ou le profil, et par
+  `purge_profils` 90 jours après la dernière photo (`KEEP_DAYS`).
+- **Pas d'empreinte calculée par Kinapp**, pas de résultat affiché. `manage.py visages_export` donne les photos validées à
+  l'outil d'essai.
+
 ## Plan de la fonction (après accord)
 
 1. **Kinapp** garde l'état et les résultats ; **la VM de calcul** ne garde rien. Chaque nuit, elle
    demande à Kinapp (jeton secret, réseau interne) les inscrits et les photos à traiter, lit le NAS
    avec un compte en lecture seule, renvoie des couples « photo, PG » et oublie le reste.
-2. **Inscription** : réservée aux PG autorisés (`photos.faces.allowed`), écran d'information, accord explicite séparé des règles d'usage, selfie pris par
-   la caméra dans l'appli (pas d'import de fichier), 3 ou 4 de face d'après l'essai. Un admin, jamais l'intéressé, valide. Le selfie
-   est effacé dès que l'empreinte est calculée (plus strict que la demande).
+2. **Inscription** : réservée aux PG autorisés (`photos.faces.allowed`), écran d'information, accord explicite séparé des règles d'usage, 3 ou 4 photos de face. Un admin, jamais l'intéressé, valide : fait, voir
+   plus haut (texte d'accord à refaire pour toutes les photos, et redemander l'accord). Les photos
+   seront effacées dès que l'empreinte est calculée (plus strict que la demande).
 3. **Stockage** : empreintes des volontaires chiffrées, dans un dossier **hors de `backup.sh`** (sinon
    une désactivation laisserait des copies pendant 14 jours).
 4. **Recherche** : albums publiés seulement. Nouvel inscrit = toutes les photos (inscrits regroupés
@@ -133,9 +148,10 @@ L'outil ne touche ni à Kinapp ni au NAS (lecture seule). Il refuse un album de 
    sudo mkdir -p /srv/essai/selfies
    grep '^NAS_PHOTOS_' /opt/kinapp/.env | sudo tee /srv/essai/nas.env >/dev/null && sudo chmod 600 /srv/essai/nas.env
    ```
-3. **Selfies** des admins volontaires (à mettre d'abord dans la liste de l'onglet « Reconnaissance faciale »), avec
-   leur accord écrit : 3 ou 4 photos de face dans `/srv/essai/selfies/<bucque>/`, une seule personne par image. Les poser directement sur la VM, pas dans une conversation.
+3. **Photos des volontaires** : chacun les ajoute dans Phot'ss → « Mes photos », un admin les valide, puis Kinapp les
+   donne à l'outil (un dossier par login).
    ```
+   cd /opt/kinapp && docker compose exec -T api python manage.py visages_export | sudo tar x -C /srv/essai/selfies
    sudo chown -R 4677:4677 /srv/essai/selfies && sudo chown 4677 /srv/essai && sudo chmod 700 /srv/essai
    docker build -t visages-essai visages
    essai() { sudo docker run --rm --cpus 2 --memory 3g --env-file /srv/essai/nas.env -v /srv/essai:/donnees visages-essai "$@"; }
