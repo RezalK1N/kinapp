@@ -1,0 +1,96 @@
+# « Mes photos » : retrouver les photos où l'on apparaît
+
+État au 2026-12-31 : **plan et outil d'essai seulement**. Rien n'est branché dans Kinapp. Ordre
+fixé par Rézal : essai sur un seul album avec les admins, puis son accord avant de traiter toutes
+les photos, puis AIPD validée avant l'ouverture à tous.
+
+## Point bloquant avant l'ouverture
+
+Chercher un volontaire oblige à calculer l'empreinte de tous les visages de chaque photo. Le
+Comité européen de la protection des données juge illégal un système très proche (lignes
+directrices 3/2019, exemple 6 : reconnaître des clients VIP consentants parmi des clients qui ne
+le sont pas), même si les autres empreintes sont effacées aussitôt. Donc : essai seulement sur un
+album où toutes les personnes visibles sont d'accord, et avis de la CNIL (ou autre issue de
+l'AIPD) avant d'aller plus loin. Solution de repli sans biométrie : un bouton « Je suis sur cette
+photo » que chacun utilise pour soi.
+
+## Modèles et licences (vérifiés le 2026-12-31)
+
+| Modèle | Rôle | Licence | Décision |
+| --- | --- | --- | --- |
+| InsightFace (buffalo, antelopev2, SCRFD) | tout | code MIT, mais **modèles réservés à la recherche non commerciale** | Écarté : une appli de résidence n'est pas de la recherche |
+| YuNet (OpenCV Zoo) | trouver les visages | MIT | Retenu |
+| SFace (OpenCV Zoo) | empreinte | Apache 2.0 ; entraîné sur CASIA-WebFace, VGGFace2 et MS-Celeb-1M, bases d'images prises sur le web | À l'essai |
+| AuraFace v1 (fal) | empreinte | Apache 2.0 ; entraîné sur des données annoncées comme utilisables commercialement | À l'essai |
+
+Piège : le dépôt d'AuraFace contient aussi quatre fichiers identiques à ceux d'InsightFace
+(`scrfd_10g_bnkps`, `1k3d68`, `2d106det`, `genderage`, mêmes empreintes SHA-256). Seul
+`glintr100.onnx` est à prendre.
+
+Mesures faites sur 4 cœurs (Xeon 2,1 GHz), sans GPU, sur des visages publics (base LFW) :
+
+| | SFace | AuraFace |
+| --- | --- | --- |
+| Empreinte d'un visage | 15 ms | 62 ms |
+| Oublis, réglé à 1 fausse ressemblance sur 10 000 (visage de 93 px) | 1,4 % | 3,9 % |
+| Idem, visage de 38 px | 2,5 % | 5,1 % |
+
+Ouvrir une image de 24 Mpx et y trouver les visages prend environ 0,4 s. Avec 5 visages par photo :
+0,5 à 0,7 s par photo, soit 2 à 3 h pour 15 000 photos, hors lecture du NAS. LFW est une base
+facile (visages de face, personnalités publiques) : seul l'essai sur un vrai album dira ce que
+donnent les soirées, les profils et le flou.
+
+« Aucun envoi à l'extérieur » : depuis la version 1.29, `onnxruntime` (le moteur qui fait tourner les
+modèles) envoie par défaut des statistiques d'usage à Microsoft. L'image fixe la 1.28, qui n'a pas ce
+code, et pose `ORT_DISABLE_TELEMETRY=1` ; le pare-feu de la VM doit bloquer le reste.
+
+## Plan de la fonction (après accord)
+
+1. **Kinapp** garde l'état et les résultats ; **la VM de calcul** ne garde rien. Chaque nuit, elle
+   demande à Kinapp (jeton secret, réseau interne) les inscrits et les photos à traiter, lit le NAS
+   avec un compte en lecture seule, renvoie des couples « photo, PG » et oublie le reste.
+2. **Inscription** : écran d'information, accord explicite séparé des règles d'usage, selfie pris par
+   la caméra dans l'appli (pas d'import de fichier). Un admin, jamais l'intéressé, valide. Le selfie
+   est effacé dès que l'empreinte est calculée (plus strict que la demande).
+3. **Stockage** : empreintes des volontaires chiffrées, dans un dossier **hors de `backup.sh`** (sinon
+   une désactivation laisserait des copies pendant 14 jours).
+4. **Recherche** : albums publiés seulement. Nouvel inscrit = toutes les photos (inscrits regroupés
+   dans la même passe) ; sinon seulement les nouvelles. Les photos sans visage sont notées pour ne
+   plus être relues.
+5. **« Mes photos »** : même contrôle que l'onglet Photos (`photos.access.album_visible` et
+   `Photo.shown`) à **chaque affichage**, donc un album refermé disparaît aussi d'ici. « Ce n'est pas
+   moi » retire la photo et elle n'est plus proposée.
+6. **Désactivation** : efface tout de suite accord, selfie, empreinte et résultats ; pareil pour la
+   suppression du profil et `purge_profils`.
+7. Registre, Confidentialité et règles d'usage à compléter (`KINAPP_TERMS_VERSION`).
+
+## Essai sur un album (`visages/`)
+
+L'outil ne touche ni à Kinapp ni au NAS (lecture seule). Il refuse un album de plus de 1500 photos.
+
+1. **Où** : la VM Kinapp suffit pour l'essai (Rézal, 2026-12-31), avec des limites pour ne pas gêner
+   l'appli. Mesuré sur 2 cœurs : 1,3 Go de mémoire, 1,8 Go de disque pour l'image. Vérifier d'abord la
+   place libre (`free -h`, `df -h`). La VM à part se décidera après, pour toutes les photos.
+2. **Accès au NAS** : le compte en lecture seule que Kinapp utilise déjà. Ne donner à l'outil que ces
+   réglages, pas tout le `.env` :
+   ```
+   sudo mkdir -p /srv/essai/selfies
+   grep '^NAS_PHOTOS_' /opt/kinapp/.env | sudo tee /srv/essai/nas.env >/dev/null && sudo chmod 600 /srv/essai/nas.env
+   ```
+3. **Selfies** des admins volontaires, avec leur accord écrit : `/srv/essai/selfies/<bucque>.jpg`,
+   une seule personne par image. Les poser directement sur la VM, pas dans une conversation.
+   ```
+   sudo chown -R 4677:4677 /srv/essai/selfies && sudo chown 4677 /srv/essai && sudo chmod 700 /srv/essai
+   docker build -t visages-essai visages
+   essai() { sudo docker run --rm --cpus 2 --memory 3g --env-file /srv/essai/nas.env -v /srv/essai:/donnees visages-essai "$@"; }
+   essai analyser --album "/drive photss/<dossier>/<album>"
+   ```
+4. **Correction à l'aveugle** : copier `/srv/essai/correction.html` sur l'ordinateur de chaque
+   volontaire (il contient les photos de l'album en petit : ne pas le publier). Chacun coche les
+   photos où il est, sans voir le résultat, et rend son `verite-<bucque>.json`, à poser dans
+   `/srv/essai`.
+5. `essai bilan` : temps par photo, erreurs et oublis pour chaque modèle et chaque réglage.
+6. `essai effacer` : supprime selfies, résultats et miniatures ; seul `bilan.md` reste. Effacer aussi
+   `nas.env` et les copies de `correction.html`.
+
+Tests de l'outil : `cd visages && python -m unittest` (sans modèle ni photo de personne).

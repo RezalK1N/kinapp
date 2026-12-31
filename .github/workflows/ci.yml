@@ -20,6 +20,22 @@ jobs:
       - run: python manage.py makemigrations --check --dry-run
       - run: python manage.py test
 
+  # Outil d'essai « Mes photos » (docs/mes-photos.md) : tests sans modèle, puis construction de l'image.
+  visages:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: visages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: python -m unittest
+      - run: docker build -t visages-essai .
+      - run: docker run --rm visages-essai --help
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
