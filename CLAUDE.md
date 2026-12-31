@@ -1292,6 +1292,7 @@ de l'essai : `docs/mes-photos.md`. AIPD (brouillon) : Claude Doc « AIPD « Mes 
 - Choix prévus : 3 ou 4 selfies de face ; la VM de calcul ne garde rien ; empreintes chiffrées dans Kinapp hors de `backup.sh` ;
   selfies effacés après validation ; accès vérifié à chaque affichage. VM à part : processeur « host » dans Proxmox (AVX).
 Onglet en prod le 2026-12-31 avec les Sondages (`KINAPP_TAG=33265ee`, sauvegarde `2026-12-31_1804`, copie du `.env` à côté).
-Reste à faire : mettre en ligne l'onglet « Mes photos » (`migrate`) ; choix de Rézal pour les non-volontaires ; refaire l'essai avec `mixte` et deux ou trois
+Onglet « Mes photos » (PR #62) en prod le 2026-12-31 (`KINAPP_TAG=3330b3e`, sauvegarde `2026-12-31_1815`, copie du `.env` à côté).
+Reste à faire : choix de Rézal pour les non-volontaires ; refaire l'essai avec `mixte` et deux ou trois
 autres personnes (seuil, gain réel de la 2e lecture, temps sur la VM) ;
 **accord de Rézal avant de traiter toutes les photos** ; AIPD validée par le bureau ; puis coder la fonction.
