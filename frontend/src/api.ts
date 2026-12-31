@@ -166,6 +166,8 @@ export type AdminPg = AdminPerson & {
 export type AssociationPage = {
   key: string; label: string; group: string; members: (AdminPerson & { zident: boolean; level: AdminLevel })[];
 };
+/** PG autorisé à utiliser la reconnaissance des visages (« Mes photos »). */
+export type FaceAccess = AdminPerson & { by: string; at: string };
 export type JournalPage = { items: { id: number; at: string; who: string; text: string }[]; next: number | null };
 
 /** État d'une publication : une proposition attend la validation (Com int…). */

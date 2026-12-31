@@ -1,8 +1,11 @@
 from django.urls import path
 
-from . import manage, views
+from . import faces, manage, views
 
 urlpatterns = [
+    # Page Administration, onglet « Reconnaissance faciale »
+    path("administration/reconnaissance", faces.access_list),
+    path("administration/reconnaissance/<str:username>", faces.access_detail),
     path("photos/albums", views.albums),
     path("photos/albums/<int:pk>", views.album),
     # Gestion (phot'ss et admins)

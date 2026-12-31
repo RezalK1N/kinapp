@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "re
 import { Link, useSearchParams } from "react-router-dom";
 import {
   api, type AdminChannel, type AdminLevel, type AdminOverview, type AdminPg, type AdminRight, type AdminRole,
-  type AssociationPage, type BoolRow, type JournalPage,
+  type AssociationPage, type BoolRow, type FaceAccess, type JournalPage,
 } from "../api";
 import { useAuth, useMe } from "../auth";
 import { CertBadge, RolePill } from "../components/Cert";
@@ -50,6 +50,7 @@ export default function Administration() {
       ? [{ key: "boolss", label: `Bool'ss${me.boolss_to_review ? ` (${me.boolss_to_review})` : ""}` }] : []),
     ...(has("channels") ? [{ key: "tags", label: "Tags" }] : []),
     ...(me.can_review ? [{ key: "valider", label: "À valider" }] : []),
+    ...(data?.admin ? [{ key: "visages", label: "Reconnaissance faciale" }] : []),
     ...(has("log") ? [{ key: "journal", label: "Journal" }] : []),
   ];
   const first = has("roles") ? "roles" : tabs[0]?.key;
@@ -93,6 +94,7 @@ export default function Administration() {
       {tab === "boolss" && <Boolss onChange={refresh} />}
       {tab === "tags" && <Topics />}
       {tab === "valider" && <ReviewQueue onChange={() => undefined} />}
+      {tab === "visages" && <Faces />}
       {tab === "journal" && <Journal />}
     </div>
   );
@@ -681,6 +683,60 @@ function Journal() {
           setMore([...more, page]);
         }}>Voir la suite</button>
       )}
+    </div>
+  );
+}
+
+// --- Reconnaissance faciale -----------------------------------------------------------
+
+/** PG autorisés à utiliser « Mes photos ». Donner l'accès n'inscrit personne : l'accord vient du PG. */
+function Faces() {
+  const { data: loaded, error } = useApi<FaceAccess[]>("administration/reconnaissance");
+  const [fresh, setFresh] = useState<FaceAccess[] | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const rows = fresh ?? loaded;
+  if (error) return <p className="error">{error}</p>;
+  if (!rows) return <p className="muted">Chargement…</p>;
+  const add = async (username: string) => {
+    setFailed(null);
+    try {
+      setFresh(await api<FaceAccess[]>("administration/reconnaissance", { method: "POST", json: { username } }));
+    } catch (e) {
+      setFailed(errorOf(e));
+    }
+  };
+  const remove = async (p: FaceAccess) => {
+    if (!window.confirm(`Retirer à ${p.name} l'accès à la reconnaissance faciale ?`)) return;
+    setFailed(null);
+    try {
+      await api(`administration/reconnaissance/${encodeURIComponent(p.username)}`, { method: "DELETE" });
+      setFresh(rows.filter((x) => x.username !== p.username));
+    } catch (e) {
+      setFailed(errorOf(e));
+    }
+  };
+  return (
+    <div className="ad-narrow">
+      <p className="muted small">
+        Seuls les PG de cette liste pourront utiliser « Mes photos », admins compris. Donner l'accès n'inscrit
+        personne : chacun donne ensuite son accord et ses selfies lui-même. La recherche n'est pas encore ouverte
+        dans Kinapp, la liste sert pour l'instant à choisir qui participe aux essais.
+      </p>
+      <PersonPicker label="Donner l'accès à un PG" onPick={(p) => add(p.username)} />
+      {failed && <p className="error" role="alert">{failed}</p>}
+      <section>
+        <h3>Ont accès ({rows.length})</h3>
+        {!rows.length && <p className="muted">Personne pour l'instant.</p>}
+        {rows.map((p) => (
+          <div key={p.username} className="ad-row">
+            <span className="ad-row-label">
+              <b>{p.name}</b>
+              <span className="muted small">{[p.sub, `ajouté le ${fmt(p.at, false)}${p.by ? ` par ${p.by}` : ""}`].filter(Boolean).join(" · ")}</span>
+            </span>
+            <button type="button" className="link danger" aria-label={`Retirer l'accès de ${p.name}`} onClick={() => remove(p)}>Retirer</button>
+          </div>
+        ))}
+      </section>
     </div>
   );
 }

@@ -16,6 +16,7 @@
 | À valider | qui valide au moins un canal | accepter, refuser |
 | (page `/votes`) | permission « Organiser les votes » | séances, présents, votes, résultats (`docs/votes.md`) |
 | (page `/sondages`) | Com int, Zidents, admins (pas de permission à part) | créer un sondage ; Com int accepte les notifications (`docs/sondages.md`) |
+| Reconnaissance faciale | admins seulement | liste des PG autorisés à utiliser « Mes photos » (`photos.FaceAccess`, `docs/mes-photos.md`) ; n'inscrit personne, l'accord vient du PG |
 | Journal | permission « Voir le journal » | qui a changé quoi, gardé `KINAPP_LOG_DAYS` jours |
 
 Un Zident règle sa boquette sur sa page (`/boquettes/<clé>`, tuile « Ma Boquette ») : présentation, logo, rôle et
