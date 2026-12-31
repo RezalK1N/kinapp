@@ -93,6 +93,9 @@ sur 10 000 :
   visages, 20 % d'oublis deviennent 17 % : trop peu de cas pour conclure, à mesurer sur le vrai album. Les empreintes des
   autres personnes ne sont pas gardées, l'album est donc relu (temps doublé).
 - YuNet est réglé à 0,5 (au lieu de 0,7) pour trouver les visages de profil. Effet à vérifier au prochain essai.
+- Gros plans (selfies) : au-dessus de 300 px de large, YuNet rate le visage ou le compte plusieurs fois (vu le 2026-12-31 sur les
+  photos de deux volontaires). L'image est maintenant relue au quart de sa taille pour ces visages : sur 40 visages publics agrandis
+  en 1536 px, 31 lus correctement au lieu de 18 (32 à leur taille d'origine).
 - MagFace contient 4 % de poids minuscules qui le ralentissaient 5 fois ; `convertir.py` les met à zéro, réponse identique.
 - Temps : 0,3 s par visage sur un cœur pour `mixte`. Sur la VM Kinapp (sans AVX), compter plusieurs secondes par photo ; à
   mesurer au prochain essai.
