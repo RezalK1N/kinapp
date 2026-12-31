@@ -117,7 +117,7 @@ class EssaiTests(unittest.TestCase):
         self.assertEqual({type(v) for v in res["photos"][0]["scores"]["sface"].values()}, {float})
         self.assertIn("Pas encore de fichier", essai.summary(self.work))
         (self.work / "verite-clio.json").write_text(json.dumps({"name": "clio", "photos": [0]}))
-        for k in ("sface", "magface", "mixte", "mixte2"):
+        for k in ("sface", "mixte", "mixte2"):
             self.assertIn(f"| {k} | 0.55 | 1 | 1 | 0 (0 %) | 0 | 0 % |", essai.summary(self.work))
         (self.work / "verite-clio.json").write_text(json.dumps({"name": "clio", "photos": [1]}))
         self.assertIn("| sface | 0.55 | 1 | 0 | 1 (100 %) | 1 | 100 % |", essai.summary(self.work))
@@ -130,7 +130,14 @@ class EssaiTests(unittest.TestCase):
         a, b = np.array([1, 0], np.float32), np.array([0, 1], np.float32)
         ref = {m: np.stack([a, a, b]) for m in essai.FILES}
         found = {m: np.stack([b, a]) for m in essai.FILES}
-        self.assertEqual(essai.compare(ref, found)["mixte"].tolist(), [0, 1])
+        self.assertEqual(essai.mixed(ref, found).tolist(), [0, 1])
+        # MagFace ne voit que les visages proches d'un volontaire selon SFace, et rien s'il n'y en a pas.
+        calls = []
+        models = {"sface": lambda faces: np.stack(faces), "magface": lambda faces: calls.append(len(faces)) or np.stack(faces)}
+        best, near = essai.embed([a, b], {"clio": {"sface": np.stack([a, a])}}, models)
+        self.assertEqual((best, len(near["sface"]), calls), ({"clio": 1.0}, 1, [1]))
+        best, near = essai.embed([b], {"clio": {"sface": np.stack([a, a])}}, models)
+        self.assertEqual((best, "magface" in near, calls), ({"clio": 0.0}, False, [1]))
         # Un visage sûr ne se confirme pas lui-même, seulement les autres photos.
         first, seeds = np.array([0.2, 0.9]), [(0.9, 7, {m: b for m in essai.FILES})]
         self.assertEqual(essai.second_look(first, seeds, found, 7).tolist(), [0.2, 0.9])

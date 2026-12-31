@@ -96,6 +96,9 @@ sur 10 000 :
 - Gros plans (selfies) : au-dessus de 300 px de large, YuNet rate le visage ou le compte plusieurs fois (vu le 2026-12-31 sur les
   photos de deux volontaires). L'image est maintenant relue au quart de sa taille pour ces visages : sur 40 visages publics agrandis
   en 1536 px, 31 lus correctement au lieu de 18 (32 à leur taille d'origine).
+- MagFace ne regarde que les visages qui ressemblent un peu à un volontaire selon SFace (0,15 ou plus) : sur 320 visages
+  publics, un visage étranger sur cinq lui est encore montré, et aucun des 313 bons n'est perdu. La deuxième lecture ne
+  reprend que les photos hésitantes ou reconnues (0,20 ou plus).
 - MagFace contient 4 % de poids minuscules qui le ralentissaient 5 fois ; `convertir.py` les met à zéro, réponse identique.
 - Temps : 0,3 s par visage sur un cœur pour `mixte`. Sur la VM Kinapp (sans AVX), compter plusieurs secondes par photo ; à
   mesurer au prochain essai.
@@ -164,7 +167,7 @@ L'outil ne touche ni à Kinapp ni au NAS (lecture seule). Il refuse un album de 
    volontaire (il contient les photos de l'album en petit : ne pas le publier). Chacun coche les
    photos où il est, sans voir le résultat, et rend son `verite-<bucque>.json`, à poser dans
    `/srv/essai`.
-5. `essai bilan` : temps par photo, erreurs et oublis pour `sface`, `magface`, `mixte` et `mixte2`, à chaque seuil.
+5. `essai bilan` : temps par photo, erreurs et oublis pour `sface`, `mixte` et `mixte2`, à chaque seuil.
 6. `essai effacer` : supprime selfies, résultats et miniatures ; seul `bilan.md` reste. Effacer aussi
    `nas.env` et les copies de `correction.html`.
 
