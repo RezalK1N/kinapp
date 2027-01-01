@@ -20,7 +20,9 @@ stamp="$(date +%Y-%m-%d_%H%M)"
 db="$BACKUP_DIR/kinapp-db-$stamp.dump"
 media="$BACKUP_DIR/kinapp-media-$stamp.tar.gz"
 
-docker compose exec -T db pg_dump -U kinapp -d kinapp --format=custom --no-owner > "$db.part"
+# « Mes photos » : qui a été reconnu sur quelle photo n'est pas copié, pour qu'un retrait d'accord efface tout.
+docker compose exec -T db pg_dump -U kinapp -d kinapp --format=custom --no-owner \
+    --exclude-table-data=photos_facematch > "$db.part"
 mv "$db.part" "$db"
 docker compose exec -T api tar czf - -C /data media > "$media.part"
 mv "$media.part" "$media"

@@ -50,6 +50,10 @@ class Album(models.Model):
         "visible par les prom's", max_length=200, blank=True,
         help_text="Numéros séparés par des virgules (224,225). Vide = tous les PG connectés, "
         "y compris les prom's à venir.")
+    face_search = models.BooleanField(
+        "recherche des visages", default=False,
+        help_text="Les PG inscrits à « Mes photos » y sont cherchés. À cocher dans Administration → Reconnaissance "
+        "faciale, seulement si les personnes visibles sont d'accord.")
     cover = models.ForeignKey("Photo", verbose_name="couverture", null=True, blank=True,
                               on_delete=models.SET_NULL, related_name="+")
     photo_count = models.PositiveIntegerField("photos prêtes", default=0, editable=False)
@@ -84,6 +88,9 @@ class Photo(models.Model):
     failed = models.BooleanField(default=False)
     hidden = models.BooleanField("masquée", default=False,
                                  help_text="Masquée dans Kinapp (le fichier reste sur le NAS).")
+    # « Mes photos » : dernière lecture, et nombre de visages (0 = ne sera plus relue). Aucune empreinte.
+    faces_at = models.DateTimeField(null=True, blank=True, editable=False)
+    face_count = models.PositiveIntegerField(default=0, editable=False)
 
     class Meta:
         ordering = ["taken_at", "name"]
@@ -145,8 +152,8 @@ class QuotaAlert(models.Model):
 class FaceAccess(models.Model):
     """PG autorisé par un admin à utiliser la reconnaissance des visages (« Mes photos »,
     docs/mes-photos.md). Autorisé ne veut pas dire inscrit : l'accord et les photos viennent
-    du PG lui-même (`status` vide tant qu'il n'a rien donné). Aucune donnée de visage dans la
-    base, donc dans les sauvegardes. Effacé avec le profil."""
+    du PG lui-même (`status` vide tant qu'il n'a rien donné). L'empreinte du visage est dans un fichier
+    chiffré (`face_file`, photos/selfies.py), hors de la base et des sauvegardes. Effacé avec le profil."""
 
     PENDING, ACCEPTED, REFUSED = "pending", "accepted", "refused"
     STATUSES = [("", "pas inscrit"), (PENDING, "à valider"), (ACCEPTED, "validé"), (REFUSED, "refusé")]
@@ -158,6 +165,10 @@ class FaceAccess(models.Model):
     consent_at = models.DateTimeField("accord donné le", null=True, blank=True)
     consent_version = models.CharField("version du texte accepté", max_length=20, blank=True)
     reviewed_by = models.CharField("validé ou refusé par", max_length=177, blank=True)
+    face_file = models.CharField(max_length=40, blank=True, default="", editable=False)
+    # Empreinte prête : seules les photos lues après cette date ont été comparées à ce PG.
+    ready_at = models.DateTimeField(null=True, blank=True, editable=False)
+    notified_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["-added_at"]
@@ -178,3 +189,19 @@ class FaceSelfie(models.Model):
 
     class Meta:
         ordering = ["pk"]
+
+
+class FaceMatch(models.Model):
+    """Photo où un PG inscrit a sans doute été reconnu. Affichée seulement si `score` atteint le seuil et si le PG
+    a le droit de voir la photo (vérifié à chaque affichage). Table exclue de `backup.sh`."""
+
+    access = models.ForeignKey(FaceAccess, on_delete=models.CASCADE, related_name="matches")
+    photo = models.ForeignKey(Photo, on_delete=models.CASCADE, related_name="face_matches")
+    score = models.FloatField()
+    final = models.BooleanField(default=False)  # deuxième lecture faite
+    rejected = models.BooleanField(default=False)  # « Ce n'est pas moi »
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+        unique_together = [("access", "photo")]

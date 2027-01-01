@@ -1,11 +1,8 @@
 # « Mes photos » : retrouver les photos où l'on apparaît
 
-État au 2027-01-01 : **plan, outil et deux essais faits** (voir « Résultats »). Dans Kinapp, seule la liste des PG autorisés
-et leurs photos de référence existent (voir « Dans Kinapp aujourd'hui ») ; la recherche n'y est pas. Ordre
-fixé par Rézal : essai sur un seul album avec les admins, puis son accord avant de traiter toutes
-les photos, puis AIPD validée avant l'ouverture à tous.
+État au 2027-01-01 : plan, outil, deux essais (voir « Résultats »), et la fonction dans Kinapp (voir « Dans Kinapp »).
 
-## Point bloquant avant l'ouverture
+## Point ouvert : les personnes visibles qui ne sont pas inscrites
 
 Chercher un volontaire oblige à calculer l'empreinte de tous les visages de chaque photo. Le
 Comité européen de la protection des données juge illégal un système très proche (lignes
@@ -15,8 +12,10 @@ album où toutes les personnes visibles sont d'accord, et avis de la CNIL (ou au
 l'AIPD) avant d'aller plus loin. Solution de repli sans biométrie : un bouton « Je suis sur cette
 photo » que chacun utilise pour soi.
 
-**Choix de Rézal (2027-01-01)** : essai limité à un album où tout le monde est d'accord (fait), puis avis de la CNIL avant
-l'ouverture à tous. Tant que cet avis manque, ne pas coder l'ouverture.
+**Choix de Rézal (2027-01-01)** : d'abord « avis de la CNIL avant l'ouverture à tous » ; puis, le même jour, après la réponse de l'école
+(l'asso n'est pas rattachée à elle et elle donne son accord) et un sondage de la promotion (tous d'accord), ouverture à tous ceux
+qu'il ajoute. L'album n'est donc cherché que si un admin le coche, et l'avis de la CNIL reste à demander : ni l'école ni un
+sondage ne peuvent donner l'accord à la place des autres prom's, des anciens ou des invités.
 
 ## Modèles et licences (vérifiés le 2026-12-31)
 
@@ -129,40 +128,50 @@ ci-dessus. Les volontaires n'ont pas coché l'album : ils ont trié, par oui ou 
   référence venaient de cet album, ce qui flatterait le résultat.
 - Tout a été effacé de la VM le 2027-01-01 (photos, résultats, accès NAS, conteneur et image).
 
-## Dans Kinapp aujourd'hui (`photos/faces.py`)
+## Dans Kinapp (2027-01-01)
 
-- **Qui** : Administration → « Reconnaissance faciale », liste tenue par les admins (`FaceAccess`). Seuls ces PG voient
-  l'onglet « Mes photos » dans Phot'ss (`/photos/moi`).
-- **Photos** : le PG coche son accord et envoie 2 à 4 photos (3 ou 4 donnent de meilleurs résultats, voir l'essai).
-  Au choix (Rézal, 2026-12-31) : prises en direct dans Kinapp (`components/Camera.tsx`) ou choisies dans la galerie. C'est la
-  vérification par un admin qui empêche d'inscrire le visage d'un autre. Une photo ajoutée remet le tout à valider.
-- **Vérification** : un autre admin accepte ou refuse (refus = photos effacées). Une fois validées, plus aucun admin ne
-  les voit dans Kinapp. Noté au journal, sans photo.
-- **Stockage** (`photos/selfies.py`) : réduites, sans EXIF, chiffrées (clé tirée de `SECRET_KEY`), dans
-  `PHOTOS_CACHE_DIR/visages/`, donc hors de la base et de `backup.sh`. Effacées avec l'accord, l'accès ou le profil, et par
-  `purge_profils` 90 jours après la dernière photo (`KEEP_DAYS`).
-- **Pas d'empreinte calculée par Kinapp**, pas de résultat affiché. `manage.py visages_export` donne les photos validées à
-  l'outil d'essai.
+Demande de Rézal : chaque PG ajouté dans « Reconnaissance faciale » donne ses photos et reçoit son dossier, ou l'heure à
+laquelle il sera prêt.
 
-## Plan de la fonction (après accord)
+**Parcours**
+1. Un admin ajoute le PG (Administration → « Reconnaissance faciale », `FaceAccess`). Il voit alors « Mes photos » dans Phot'ss.
+2. Le PG donne son accord et 2 à 4 photos (`components/Camera.tsx` ou galerie). Le service vérifie tout de suite qu'il y a un
+   visage et un seul sur chacune. Les admins reçoivent une notification.
+3. Un **autre** admin confirme que c'est bien lui (refus = photos effacées). C'est ce qui empêche de chercher quelqu'un d'autre.
+4. L'empreinte est calculée, les photos de référence sont effacées, la recherche démarre. La page donne l'heure de fin estimée
+   et montre les photos trouvées au fur et à mesure. Notification à la fin, puis au plus une fois par jour s'il y a du nouveau.
+5. « Ce n'est pas moi » retire la photo pour de bon (annulable tout de suite).
 
-1. **Kinapp** garde l'état et les résultats ; **la VM de calcul** ne garde rien. Chaque nuit, elle
-   demande à Kinapp (jeton secret, réseau interne) les inscrits et les photos à traiter, lit le NAS
-   avec un compte en lecture seule, renvoie des couples « photo, PG » et oublie le reste.
-2. **Inscription** : réservée aux PG autorisés (`photos.faces.allowed`), écran d'information, accord explicite séparé des règles d'usage, 3 ou 4 photos de face. Un admin, jamais l'intéressé, valide : fait, voir
-   plus haut (texte d'accord à refaire pour toutes les photos, et redemander l'accord). Les photos
-   seront effacées dès que l'empreinte est calculée (plus strict que la demande).
-3. **Stockage** : empreintes des volontaires chiffrées, dans un dossier **hors de `backup.sh`** (sinon
-   une désactivation laisserait des copies pendant 14 jours).
-4. **Recherche** : albums publiés seulement. Nouvel inscrit = toutes les photos (inscrits regroupés
-   dans la même passe) ; sinon seulement les nouvelles. Les photos sans visage sont notées pour ne
-   plus être relues.
-5. **« Mes photos »** : même contrôle que l'onglet Photos (`photos.access.album_visible` et
-   `Photo.shown`) à **chaque affichage**, donc un album refermé disparaît aussi d'ici. « Ce n'est pas
-   moi » retire la photo et elle n'est plus proposée.
-6. **Désactivation** : efface tout de suite accord, selfie, empreinte et résultats ; pareil pour la
-   suppression du profil et `purge_profils`.
-7. Registre, Confidentialité et règles d'usage à compléter (`KINAPP_TERMS_VERSION`).
+**Où l'on cherche** : seulement les albums publiés **cochés par un admin** au même endroit (`Album.face_search`, rien
+d'office, même pour un nouvel album). Tous les visages de ces albums sont analysés au passage : ne cocher que les albums où les
+personnes visibles sont d'accord. Décocher efface ce qui y a été trouvé. « Tout cocher » demande confirmation.
+
+**Technique**
+- `visages/serveur.py` (conteneur `visages`) : calcule, ne garde rien. Ni réseau extérieur, ni `.env`, ni disque en écriture.
+  1,5 cœur au plus, priorité basse. Pour passer sur une VM plus rapide : y lancer ce conteneur et changer `VISAGES_URL`
+  (à protéger alors par un pare-feu et du https : aujourd'hui il n'est joignable que par les conteneurs de Kinapp).
+- `manage.py visages` (conteneur `visages-recherche`, `photos/search.py`) : lit le NAS en lecture seule, une photo à la fois, les
+  albums les plus récents d'abord. `Photo.faces_at` = dernière lecture, `face_count` = 0 : jamais relue. Un nouvel inscrit fait
+  relire toutes les photos qui ont un visage (les empreintes des autres ne sont pas gardées), pour tous ceux qui attendent à la fois.
+  Deuxième lecture (`mixte2`) des photos hésitantes, seuil 0,36.
+- Empreinte et 12 visages sûrs au plus : fichier chiffré dans `PHOTOS_CACHE_DIR/visages/` (`photos/selfies.py`). Résultats :
+  table `photos_facematch`. Ni l'un ni l'autre n'est dans `backup.sh` ; `restore.sh` remet toutes les photos à lire, et un PG
+  dont le fichier manque doit se réinscrire.
+- Droit de voir la photo vérifié à **chaque affichage** (`search.results` : `album_visible`, photo ni masquée ni disparue).
+- Retirer son accord, perdre l'accès ou supprimer son profil efface tout. Au bout d'un an (`CONSENT_DAYS`) aussi.
+- Changer le texte d'accord = changer `CONSENT_VERSION` : la recherche s'arrête pour chacun jusqu'à son nouvel accord, sans
+  nouvelle vérification. Les deux volontaires de l'essai sont dans ce cas.
+
+**Durée** (VM Kinapp) : environ 3 s par photo, donc 20 minutes pour 400 photos, 1 h 15 pour 1450 et 13 h pour 15 000. Inscrire
+les gens par groupes évite de tout relire pour chacun. Des inscriptions tous les jours sur 15 000 photos occuperaient la VM en
+continu : il faudra alors la VM à part (processeur « host »).
+
+**Mise en route** (une fois) : dans le `.env`, ajouter `visages` à `COMPOSE_PROFILES` et `VISAGES_URL=http://visages:7747`, puis la
+mise à jour habituelle (`docs/deploiement.md`). L'image pèse 1,8 Go et sa construction en demande davantage : vérifier `df -h`.
+Suivi : `docker compose logs -f visages-recherche`. Arrêt : `docker compose stop visages-recherche visages`.
+
+**Reste ouvert** : la base légale pour les personnes visibles non inscrites (voir plus haut et l'AIPD). Un sondage de la promotion et
+l'accord de l'école ne valent pas l'accord de chaque personne visible, surtout des autres prom's et des invités.
 
 ## Essai sur un album (`visages/`)
 
@@ -177,10 +186,9 @@ L'outil ne touche ni à Kinapp ni au NAS (lecture seule). Il refuse un album de 
    sudo mkdir -p /srv/essai/selfies
    grep '^NAS_PHOTOS_' /opt/kinapp/.env | sudo tee /srv/essai/nas.env >/dev/null && sudo chmod 600 /srv/essai/nas.env
    ```
-3. **Photos des volontaires** : chacun les ajoute dans Phot'ss → « Mes photos », un admin les valide, puis Kinapp les
-   donne à l'outil (un dossier par login).
+3. **Photos des volontaires** : 3 ou 4 par personne, dans `/srv/essai/selfies/<nom>/`. Kinapp ne les donne plus (elles sont
+   effacées dès l'empreinte calculée) : chaque volontaire les fournit exprès pour l'essai.
    ```
-   cd /opt/kinapp && docker compose exec -T api python manage.py visages_export | sudo tar x -C /srv/essai/selfies
    sudo chown -R 4677:4677 /srv/essai/selfies && sudo chown 4677 /srv/essai && sudo chmod 700 /srv/essai
    docker build -t visages-essai visages
    essai() { sudo docker run --rm --cpus 2 --memory 3g --env-file /srv/essai/nas.env -v /srv/essai:/donnees visages-essai "$@"; }

@@ -21,12 +21,16 @@ read -r -p "Taper « restaurer » pour continuer : " ok
 "$(dirname "$0")/backup.sh" || echo "Attention : la sauvegarde de sécurité a échoué." >&2
 
 docker compose stop web jobs api
+docker compose --profile visages stop visages-recherche 2>/dev/null || true
 docker compose up -d db
 until docker compose exec -T db pg_isready -U kinapp -d kinapp > /dev/null; do sleep 1; done
 
 docker compose exec -T db psql -U kinapp -d postgres -v ON_ERROR_STOP=1 \
     -c "DROP DATABASE IF EXISTS kinapp WITH (FORCE);" -c "CREATE DATABASE kinapp OWNER kinapp;"
 docker compose exec -T db pg_restore -U kinapp -d kinapp --no-owner --exit-on-error < "$db"
+# Les résultats de « Mes photos » ne sont pas sauvegardés (backup.sh) : toutes les photos sont à relire.
+docker compose exec -T db psql -U kinapp -d kinapp -c "UPDATE photos_photo SET faces_at = NULL, face_count = 0;" \
+    2>/dev/null || true  # sauvegarde d'avant cette fonction : colonnes absentes
 
 if [ -n "$media" ]; then
     docker compose run --rm --no-deps -T --entrypoint sh api \

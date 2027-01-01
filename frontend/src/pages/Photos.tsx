@@ -168,13 +168,15 @@ export function PhotoAlbum() {
   );
 }
 
-function Viewer({ photos, index, originals, onIndex, onClose, onRemoved }: {
+export function Viewer({ photos, index, originals, onIndex, onClose, onRemoved, onNotMe }: {
   photos: PhotoItem[];
   index: number;
   originals: boolean;
   onIndex: (i: number) => void;
   onClose: () => void;
   onRemoved: (id: number) => void;
+  /** Dans « Mes photos » seulement. */
+  onNotMe?: (id: number) => void;
 }) {
   const p = photos[index];
   const [asking, setAsking] = useState(false);
@@ -249,6 +251,7 @@ function Viewer({ photos, index, originals, onIndex, onClose, onRemoved }: {
         ) : (
           <div className="ph-row">
             {originals && <a className="btn go" href={`/api/photos/${p.id}/original`} download>Télécharger l'original</a>}
+            {onNotMe && <button type="button" className="btn ghost" onClick={() => onNotMe(p.id)}>Ce n'est pas moi</button>}
             <button type="button" className="btn ghost" onClick={() => setAsking(true)}>Demander le retrait</button>
           </div>
         )}

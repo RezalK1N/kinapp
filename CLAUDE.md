@@ -1269,34 +1269,26 @@ Vérifié : 406 tests (21 nouveaux, envoi des notifications simulé), les 21 aus
 `tsc`, build, parcours complet dans un navigateur (téléphone et ordi).
 En prod le 2026-12-31 (`KINAPP_TAG=33265ee`). Reste à faire : réception réelle d'une notification.
 
-## « Mes photos » (reconnaissance des visages), 2026-12-31, branche `claude/project-thread-8xfbzb`
+## « Mes photos » (reconnaissance des visages), 2027-01-01, branche `claude/project-thread-8xfbzb`
 
-Demande de Rézal : chaque PG volontaire retrouve les photos où il apparaît. Plan, licences, mesures et mode d'emploi
-de l'essai : `docs/mes-photos.md`. AIPD (brouillon) : Claude Doc « AIPD « Mes photos » ».
-- Fait : **plan, outil et premier essai** (`visages/`, image Docker à part, hors du compose de Kinapp).
-- Dans Kinapp : seulement **qui y a droit**. Administration → « Reconnaissance faciale » (admins vérifiés en direct), modèle
-  `photos.FaceAccess` (migration `photos/0004`), API `administration/reconnaissance`, `photos/faces.py`. Personne par défaut, admins
-  compris ; être dans la liste n'inscrit pas. Toute la suite passera par `faces.allowed(user)`.
-- **Onglet « Mes photos »** (2026-12-31, demande de Rézal) : `/photos/moi` (`PhotosMe.tsx`), montré aux seuls PG de la liste. Accord
-  explicite puis 2 à 4 photos, prises en direct (`components/Camera.tsx`, d'où `camera=(self)` dans le Caddyfile) ou importées, vérifiées par un **autre** admin dans « Reconnaissance
-  faciale » ; toute photo ajoutée est à revérifier. `FaceSelfie` (migration `photos/0005`), fichiers chiffrés par `photos/selfies.py`
-  dans `PHOTOS_CACHE_DIR/visages/`, hors base et hors `backup.sh`, 90 jours au plus. `manage.py visages_export` les donne à l'outil
-  d'essai. Kinapp ne calcule aucune empreinte et n'affiche aucun résultat. Texte d'accord changé = changer `CONSENT_VERSION`.
-- **Bloquant avant l'ouverture** : les non-volontaires sont analysés au passage, ce que le Comité européen de la
-  protection des données juge illégal sans leur accord. Ne pas coder l'ouverture à tous sans issue écrite dans l'AIPD.
-- Modèles : YuNet (MIT) + **SFace et MagFace iResNet50 ensemble** (Apache 2.0 ; réglage `mixte`, médiane des références, visage
-  + miroir) : sur visages publics, 19 % d'oublis au lieu de 27 % à 1 erreur sur 10 000. AuraFace écarté après l'essai. **Jamais ceux d'InsightFace** (recherche non commerciale).
-- `onnxruntime` reste en **1.28** : à partir de la 1.29 il envoie des statistiques à Microsoft par défaut.
-- Premier essai, avec SFace seul (1449 photos, un volontaire, VM Kinapp) : 0,9 s par photo ; 5 photos retrouvées sur 15 avec un selfie, **8 sur 15 sans
-  erreur avec 4 photos de face combinées par la médiane**. Profils et photos sombres jamais retrouvés. Tout effacé de la VM.
-- Choix prévus : 3 ou 4 selfies de face ; la VM de calcul ne garde rien ; empreintes chiffrées dans Kinapp hors de `backup.sh` ;
-  selfies effacés après validation ; accès vérifié à chaque affichage. VM à part : processeur « host » dans Proxmox (AVX).
-Onglet en prod le 2026-12-31 avec les Sondages (`KINAPP_TAG=33265ee`, sauvegarde `2026-12-31_1804`, copie du `.env` à côté).
-Onglet « Mes photos » (PR #62) en prod le 2026-12-31 (`KINAPP_TAG=3330b3e`, sauvegarde `2026-12-31_1815`, copie du `.env` à côté).
-Bouton « Prendre une photo » (PR #63) en prod le 2026-12-31 (`KINAPP_TAG=64ddbae`, sauvegarde `2026-12-31_1842`).
-- **Deuxième essai** (même album, 2 volontaires, photos de « Mes photos », trié le 2027-01-01) : `mixte2` au seuil 0,36 montre 30 photos,
-  toutes bonnes (9 et 21). Ratées : environ 6 sur 15 pour l'un, au moins 3 sur 24 pour l'autre (profils, photos sombres). 3,1 s par photo sur la VM Kinapp,
-  environ 13 h pour 15 000. MagFace ne regarde que les visages proches d'un volontaire selon SFace. Tout effacé de la VM.
-**Choix de Rézal (2027-01-01) pour les non-volontaires** : essai limité (fait), puis avis de la CNIL avant l'ouverture à tous.
-Reste à faire : compléter l'AIPD (responsable, suivi, avis d'un DPO et de résidents), signature du bureau, envoi à la CNIL ;
-**accord de Rézal avant de traiter toutes les photos** ; puis coder la fonction.
+Demande de Rézal : chaque PG qu'il ajoute donne ses photos et reçoit le dossier des phot'ss où il est, ou l'heure à laquelle il sera
+prêt. Parcours, technique, mesures, licences et mise en route : `docs/mes-photos.md`. AIPD (brouillon) : Claude Doc « AIPD « Mes photos » ».
+- **Qui** : Administration → « Reconnaissance faciale » (admins vérifiés en direct), `photos.FaceAccess`. Tout passe par `faces.allowed(user)`.
+- **Parcours** (`/photos/moi`, `PhotosMe.tsx`) : accord, 2 à 4 photos (un visage chacune, vérifié à l'envoi), validation par un **autre** admin
+  (notifié), puis empreinte calculée et photos de référence effacées, recherche, heure de fin estimée, photos au fur et à mesure,
+  notification à la fin. « Ce n'est pas moi » annulable. Tout effacer = `faces.withdraw`.
+- **Où** : albums publiés **cochés par un admin** (`Album.face_search`), rien d'office, car tous les visages y sont analysés au passage.
+- `visages/serveur.py` (conteneur `visages`) calcule et ne garde rien, sans réseau extérieur ; `photos/search.py` + `manage.py visages` (conteneur
+  `visages-recherche`) lisent le NAS et enregistrent. Profil compose `visages` et `VISAGES_URL` dans le `.env` (vide = coupé).
+- Empreinte : fichier chiffré (`photos/selfies.py`), jamais en base. Résultats : `FaceMatch`, exclue de `backup.sh`. **Ne jamais écrire
+  l'empreinte d'un non-inscrit**, ni afficher un résultat sans passer par `search.results` (droit de voir l'album, à chaque affichage).
+- Texte d'accord changé = changer `faces.CONSENT_VERSION` (chacun redonne son accord). `KINAPP_TERMS_VERSION` = `2027-01-visages` : tout le
+  monde réaccepte les règles, qui annoncent la fonction et comment s'y opposer.
+- Modèles : YuNet (MIT) + SFace et MagFace ensemble (Apache 2.0), deuxième lecture, seuil 0,36 : 30 photos montrées sans erreur au deuxième
+  essai, mais environ un tiers d'oublis (profils, photos sombres). **Jamais ceux d'InsightFace**. `onnxruntime` reste en **1.28** (la suite
+  envoie des statistiques à Microsoft).
+- Environ 3 s par photo sur la VM Kinapp, et chaque nouvel inscrit fait tout relire : inscrire par groupes. VM à part (processeur « host ») si besoin.
+- **Point ouvert** : base légale pour les personnes visibles non inscrites. L'école (pas rattachée à l'asso) est d'accord et la promotion,
+  sondée par Rézal, aussi ; les autres prom's et les invités n'ont pas été consultés. AIPD à faire signer et à envoyer à la CNIL.
+Vérifié : essai complet en local avec le vrai calcul et des visages publics (10 photos sur 10, aucune erreur), faux NAS, navigateur.
+Reste à faire : mise en ligne (migration `photos/0006`, `.env`), cocher les albums avec Rézal, notification réelle, essai sur un vrai téléphone.

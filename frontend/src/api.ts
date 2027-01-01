@@ -173,8 +173,21 @@ export type FaceAccess = AdminPerson & {
   /** Photos à vérifier : seulement s'il y en a assez, et jamais les siennes (`own`). */
   photos: string[]; own: boolean;
 };
-/** Ses propres photos de référence : `GET /api/photos/moi`. */
-export type MyFace = { status: FaceStatus; min: number; max: number; keep_days: number; photos: { id: number; url: string }[] };
+/** Ses propres photos de référence et l'avancement de la recherche : `GET /api/photos/moi`. */
+export type MyFace = {
+  status: FaceStatus; min: number; max: number; keep_days: number; photos: { id: number; url: string }[];
+  /** Validé sur un ancien texte d'accord : à redonner avant que la recherche démarre. */
+  outdated: boolean;
+  /** Seulement une fois validé. `left` : photos encore à lire ; `eta` : heure de fin estimée. */
+  search: { total: number; left: number; alive: boolean; eta: string | null } | null;
+};
+/** Une page de photos où je suis : `GET /api/photos/moi/trouvees`. */
+export type FoundPage = { total: number; next: number | null; photos: (PhotoItem & { album: { id: number; title: string } })[] };
+/** `GET /api/administration/visages` : avancement, et albums publiés où l'on cherche (`on`). */
+export type FaceSearch = {
+  configured: boolean; alive: boolean; left: number; eta: string | null; people: number;
+  albums: { id: number; title: string; date: string | null; count: number; on: boolean; left: number | null }[];
+};
 export type JournalPage = { items: { id: number; at: string; who: string; text: string }[]; next: number | null };
 
 /** État d'une publication : une proposition attend la validation (Com int…). */
@@ -466,7 +479,7 @@ export type PhotoAlbums = {
   available: boolean; albums: PhotoAlbum[]; folders: PhotoFolder[]; originals: boolean;
   /** Phot'ss ou admin : bouton « Gérer ». */
   can_manage: boolean;
-  /** PG choisi pour l'essai de « Mes photos ». */
+  /** PG autorisé à utiliser « Mes photos ». */
   faces: boolean;
 };
 export type PhotoItem = { id: number; w: number; h: number; name: string; taken_at: string | null; thumb: string; large: string };

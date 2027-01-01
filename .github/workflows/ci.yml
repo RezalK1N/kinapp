@@ -35,6 +35,13 @@ jobs:
       - run: python -m unittest
       - run: docker build -t visages-essai .
       - run: docker run --rm visages-essai --help
+      # Le service de « Mes photos », dans les mêmes conditions qu'en prod (docker-compose.yml).
+      - name: Démarrer le service de calcul
+        run: |
+          docker run -d --name visages --read-only --tmpfs /tmp --cap-drop ALL --entrypoint python -p 7747:7747 visages-essai serveur.py
+          for i in $(seq 30); do curl -fsS http://localhost:7747/sante && break; sleep 1; done
+          python -c "import base64, io, json; from PIL import Image; b = io.BytesIO(); Image.new('RGB', (900, 600)).save(b, 'JPEG'); print(json.dumps({'image': base64.b64encode(b.getvalue()).decode()}))" > demande.json
+          curl -fsS -d @demande.json http://localhost:7747/reference | grep '"faces": 0'
 
   frontend:
     runs-on: ubuntu-latest

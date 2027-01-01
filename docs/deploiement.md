@@ -15,6 +15,7 @@ vraies adresses et les secrets ne vont que dans le `.env` de la VM.
 | `db` | `postgres:17-alpine` | Base propre à Kinapp (profils, actus, agenda, rechargements). Volume `pgdata`. Pas exposée hors des conteneurs. |
 | `migrate` | image API | Applique les migrations puis s'arrête. L'API n'attend que lui. |
 | `api` | `kinapp-api` | Django + gunicorn (port interne 7746). Lit niki, la Kfet, le LDAP, la page machines et la VM HelloAsso sur le réseau local. |
+| `visages`, `visages-recherche` | `visages/`, image API | Facultatif (profil `visages`) : « Mes photos », voir `docs/mes-photos.md`. |
 | `jobs` | image API | Tâches périodiques : stats Kfet (chaque heure), purge des profils inactifs (chaque jour). |
 | `web` | `kinapp-web` | Caddy : sert le front (PWA) et relaie `/api`, `/admin`, `/static` vers l'API, `/media` depuis le volume. Seul service exposé (ports 80/443 de la VM). |
 
