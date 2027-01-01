@@ -351,8 +351,9 @@ if ONLYOFFICE["INTERNAL_URL"] and ONLYOFFICE["JWT_SECRET"]:
 LISE = {
     "ICAL_URL": env("LISE_ICAL_URL", default="https://lise.ensam.eu/ical_apprenant/{id}"),
     "TIMEOUT": env.float("LISE_TIMEOUT", default=8),
-    # Lise relue au plus une fois par heure et par PG ; copie de secours gardée 7 jours.
-    "TTL": env.int("LISE_TTL", default=3600),
+    # Lise relue au plus toutes les 15 min par PG (le bouton « Actualiser » : 1 fois par minute) ;
+    # copie de secours gardée 7 jours.
+    "TTL": env.int("LISE_TTL", default=900),
     "STALE_TTL": env.int("LISE_STALE_TTL", default=7 * 86400),
     "RETRY": env.int("LISE_RETRY", default=600),
     "PAST_DAYS": env.int("LISE_PAST_DAYS", default=56),

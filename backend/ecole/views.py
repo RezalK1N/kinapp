@@ -51,7 +51,7 @@ def edt(request):
         return Response({"available": False, "reason": "no_id", "stale": False, "updated_at": None,
                          "has_courses": False, "events": []})
 
-    data = lise.get_events(lise_id)
+    data = lise.get_events(lise_id, force=request.query_params.get("refresh") == "1")
     events = [ev for ev in data["events"] if lise.overlaps(ev, start, end)]
     return Response({**data, "has_courses": bool(data["events"]), "events": events})
 

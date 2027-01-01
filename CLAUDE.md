@@ -114,7 +114,8 @@ Détail, risques et vérifications : `docs/edt-lise.md`. Branche `claude/project
   passe Lise, jamais demandé ni stocké.
 - Le PG saisit son identifiant une fois dans Profil (`Profile.lise_id`, migration
   `accounts/0008`, `PATCH /api/me`, masqué dans l'admin). `GET /api/edt?from=&to=` lit le flux
-  de SON identifiant seulement (`backend/ecole/lise.py`, app `ecole`) : cache mémoire 1 h,
+  de SON identifiant seulement (`backend/ecole/lise.py`, app `ecole`) : cache mémoire 15 min
+  (`LISE_TTL`, 1 h avant le 2027-01-01 ; `?refresh=1` = bouton « Actualiser mes cours » de l'Agenda, 1 lecture/min/PG),
   copie de secours 7 j, pas de nouvel essai 10 min après un échec, toujours 200
   (`reason` = `no_id` / `not_configured` / `unreachable`, `stale`). Rien en base, cours hors
   de `content.Event`. Identifiant jamais dans les logs (empreinte HMAC).

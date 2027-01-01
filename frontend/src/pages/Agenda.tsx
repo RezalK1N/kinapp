@@ -55,7 +55,10 @@ export default function Agenda() {
   const { data: rez, error, loading: rezLoading, reload } = useApi<EventItem[]>(`events?${range}`);
   // Cours Lise : seulement si le PG a saisi son identifiant (une fois, dans son profil).
   const me = useMe();
-  const edt = useApi<Edt>(me.lise_id ? `edt?${range}` : null);
+  const [forceEdt, setForceEdt] = useState(false);
+  const edt = useApi<Edt>(me.lise_id ? `edt?${range}${forceEdt ? "&refresh=1" : ""}` : null);
+  // « Actualiser » relit Lise une fois ; la réponse reçue, on revient aux lectures normales.
+  useEffect(() => { if (forceEdt && !edt.loading) setForceEdt(false); }, [forceEdt, edt.loading]);
   const kinds = useHiddenKinds();
   const anyCourse = COURSES.some((k) => !kinds.hidden.includes(k));
   const loading = rezLoading || (!!me.lise_id && anyCourse && edt.loading);
@@ -147,7 +150,7 @@ export default function Agenda() {
         <button className="week-go" onClick={() => move(1)} aria-label="Semaine suivante">›</button>
       </div>
       {error && <p className="error">{error}</p>}
-      <CoursesStatus edt={me.lise_id ? edt.data : null} liseId={me.lise_id} show={anyCourse} onToggle={(on) => { kinds.showCourses(on); setSelected(null); }} />
+      <CoursesStatus edt={me.lise_id ? edt.data : null} liseId={me.lise_id} refreshing={forceEdt || edt.loading} onRefresh={() => setForceEdt(true)} show={anyCourse} onToggle={(on) => { kinds.showCourses(on); setSelected(null); }} />
       <Legend kinds={kinds} courses={!!me.lise_id} />
 
       <div key={isoDate(monday)} className={`wk${hasAllDay ? " has-allday" : ""}${dir ? ` wk-anim from-${dir}` : ""}`} style={{ "--hours": HOURS, "--days": days.length } as CSSProperties} aria-busy={loading}>
@@ -281,8 +284,9 @@ function Found({ q, onPick }: { q: string; onPick: (e: EventItem) => void }) {
 }
 
 /** Ligne d'état des cours Lise, au-dessus de la grille. */
-function CoursesStatus({ edt, liseId, show, onToggle }: {
+function CoursesStatus({ edt, liseId, show, onToggle, refreshing, onRefresh }: {
   edt: Edt | null; liseId: string; show: boolean; onToggle: (on: boolean) => void;
+  refreshing: boolean; onRefresh: () => void;
 }) {
   if (!liseId) {
     return (
@@ -308,6 +312,12 @@ function CoursesStatus({ edt, liseId, show, onToggle }: {
         <input type="checkbox" checked={show} onChange={(e) => onToggle(e.target.checked)} />
         Afficher mes cours (Lise)
       </label>
+      {show && (
+        <p className="muted small">
+          {edt?.updated_at && !edt.stale ? `Cours lus sur Lise à ${new Date(edt.updated_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}. ` : ""}
+          <button className="link" onClick={onRefresh} disabled={refreshing}>{refreshing ? "Actualisation…" : "Actualiser mes cours"}</button>
+        </p>
+      )}
       {note && <p className="muted small">{note}</p>}
     </div>
   );
