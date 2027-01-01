@@ -1293,6 +1293,9 @@ de l'essai : `docs/mes-photos.md`. AIPD (brouillon) : Claude Doc « AIPD « Mes 
   selfies effacés après validation ; accès vérifié à chaque affichage. VM à part : processeur « host » dans Proxmox (AVX).
 Onglet en prod le 2026-12-31 avec les Sondages (`KINAPP_TAG=33265ee`, sauvegarde `2026-12-31_1804`, copie du `.env` à côté).
 Onglet « Mes photos » (PR #62) en prod le 2026-12-31 (`KINAPP_TAG=3330b3e`, sauvegarde `2026-12-31_1815`, copie du `.env` à côté).
-Reste à faire : choix de Rézal pour les non-volontaires ; refaire l'essai avec `mixte` et deux ou trois
-autres personnes (seuil, gain réel de la 2e lecture, temps sur la VM) ;
-**accord de Rézal avant de traiter toutes les photos** ; AIPD validée par le bureau ; puis coder la fonction.
+Bouton « Prendre une photo » (PR #63) en prod le 2026-12-31 (`KINAPP_TAG=64ddbae`, sauvegarde `2026-12-31_1842`).
+- **Deuxième essai** (même album, 2 volontaires, photos de « Mes photos », trié le 2027-01-01) : `mixte2` au seuil 0,36 montre 30 photos,
+  toutes bonnes (9 et 21). Ratées : environ 6 sur 15 pour l'un, au moins 3 sur 24 pour l'autre (profils, photos sombres). 3,1 s par photo sur la VM Kinapp,
+  environ 13 h pour 15 000. MagFace ne regarde que les visages proches d'un volontaire selon SFace. Tout effacé de la VM.
+Reste à faire : choix de Rézal pour les non-volontaires ; **accord de Rézal avant de traiter toutes les photos** ; AIPD validée par le
+bureau ; puis coder la fonction.

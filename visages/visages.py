@@ -43,22 +43,41 @@ def load(data: bytes, px: int) -> np.ndarray:
 
 
 class Detector:
+    """YuNet voit mal un visage de plus de 300 px (selfie, gros plan) : il le rate ou le compte
+    plusieurs fois. L'image est donc relue en petit, et les grands visages viennent de là."""
+    SMALL, BIG = 1 / 4, 250
+
     def __init__(self, score=0.5, min_width=30):
         self.min_width = min_width
         self.net = cv2.FaceDetectorYN.create(str(MODELS / "face_detection_yunet_2023mar.onnx"), "", (320, 320),
                                              score, 0.3, 5000)
 
-    def __call__(self, img) -> list[Face]:
+    def boxes(self, img):
+        """Cadre (x, y, largeur, hauteur) puis 5 points de chaque visage."""
         self.net.setInputSize((img.shape[1], img.shape[0]))
         found = self.net.detect(img)[1]
+        return [] if found is None else list(found[:, :14])
+
+    def __call__(self, img) -> list[Face]:
+        k = self.SMALL
+        small = cv2.resize(img, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+        big = [f for f in self.boxes(small) if f[2] >= self.BIG * k * 0.8]
+        rest = [f for f in self.boxes(img)
+                if self.min_width <= f[2] <= self.BIG and all(overlap(f * k, g) < 0.3 for g in big)]
         out = []
-        for f in found if found is not None else []:
-            if f[2] < self.min_width:
-                continue
+        for f, source, scale in [*((f, small, k) for f in big), *((f, img, 1) for f in rest)]:
             m, _ = cv2.estimateAffinePartial2D(f[4:14].reshape(5, 2).astype(np.float32), TEMPLATE, method=cv2.LMEDS)
             if m is not None:
-                out.append(Face(float(f[2]), cv2.warpAffine(img, m, (112, 112))))
+                out.append(Face(float(f[2] / scale), cv2.warpAffine(source, m, (112, 112))))
         return out
+
+
+def overlap(a, b) -> float:
+    """Part commune de deux cadres (0 = aucune, 1 = identiques)."""
+    w = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])
+    h = min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
+    common = max(0, w) * max(0, h)
+    return common / (a[2] * a[3] + b[2] * b[3] - common)
 
 
 class Embedder:

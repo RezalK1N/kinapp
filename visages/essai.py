@@ -13,8 +13,9 @@ chaque photo on garde le nombre de visages et, par volontaire, la meilleure ress
 Seules les empreintes des selfies, et des visages reconnus avec certitude comme un volontaire,
 restent en mémoire jusqu'à la fin ; les autres disparaissent avec leur photo.
 
-Quatre réglages sont comparés : `sface` et `magface` seuls, `mixte` (moyenne des deux) et `mixte2`
-(deuxième lecture de l'album, où les visages sûrs de la première servent de références de plus).
+Trois réglages sont comparés : `sface` seul, `mixte` (moyenne de SFace et MagFace) et `mixte2`
+(deuxième lecture des photos hésitantes, où les visages sûrs de la première servent de références de plus).
+MagFace, cinq fois plus lent, ne regarde que les visages qui ressemblent un peu à un volontaire selon SFace.
 """
 import argparse
 import base64
@@ -33,7 +34,9 @@ from visages import FILES, Detector, Embedder, load
 
 SURE = 0.42  # ressemblance `mixte` à partir de laquelle un visage sert de référence (moins d'1 erreur sur 100 000)
 MAX_SURE = 12  # par volontaire
-SETTINGS = (*FILES, "mixte", "mixte2")
+NEAR = 0.15  # ressemblance SFace en dessous de laquelle MagFace n'est pas consulté (aucun oubli sur 313 vrais visages publics)
+DOUBT = 0.20  # en dessous, la deuxième lecture ne changerait rien
+SETTINGS = ("sface", "mixte", "mixte2")
 SIZES = (5_000, 15_000, 20_000)
 MAX_ALBUM = 1500  # garde-fou : l'essai porte sur un album, pas sur tout le NAS
 
@@ -54,11 +57,27 @@ def selfies(folder: Path, detect, models, px):
     return {name: {m: e(faces) for m, e in models.items()} for name, faces in faces_of.items()}
 
 
-def compare(ref, found) -> dict:
-    """Ressemblance de chaque visage d'une photo avec un volontaire : médiane sur ses références
-    (une référence ratée ne compte pas), puis moyenne des modèles."""
-    out = {m: np.median(ref[m] @ found[m].T, axis=0) for m in FILES}
-    return {**out, "mixte": np.mean(list(out.values()), axis=0)}
+def median(ref, found):
+    """Ressemblance de chaque visage avec un volontaire : médiane sur ses références (une ratée ne compte pas)."""
+    return np.median(ref @ found.T, axis=0)
+
+
+def embed(faces, refs, models, lap=lambda key: None):
+    """Empreintes d'une photo : ({volontaire: meilleure ressemblance SFace}, {modèle: empreintes}). Les empreintes
+    rendues sont celles des seuls visages proches d'un volontaire."""
+    sface = models["sface"](faces)
+    lap("sface")
+    sims = {v: median(r["sface"], sface) for v, r in refs.items()}
+    near = np.flatnonzero(np.max(list(sims.values()), axis=0) >= NEAR)
+    found = {"sface": sface[near]}
+    if len(near):
+        found["magface"] = models["magface"]([faces[i] for i in near])
+    lap("magface")
+    return {v: float(s.max()) for v, s in sims.items()}, found
+
+
+def mixed(ref, found):
+    return np.mean([median(ref[m], found[m]) for m in FILES], axis=0)
 
 
 def second_look(first, seeds, found, n):
@@ -108,20 +127,17 @@ def analyse(source, album, work: Path, px=2048, max_photos=MAX_ALBUM, log=print)
             faces = detect(img)
             lap("visages")
             found = {}
-            for m, embed in models.items():
-                if faces:
-                    found[m] = embed(faces)
-                lap(m)
             if faces:
-                row["scores"] = {k: {} for k in SETTINGS}
-                for v in names:
-                    sims = compare(refs[v], found)
-                    for k, s in sims.items():
-                        row["scores"][k][v] = round(float(s.max()), 4)
-                    row["scores"]["mixte2"][v] = row["scores"]["mixte"][v]  # précisé par la deuxième lecture
-                    best = int(sims["mixte"].argmax())
-                    if sims["mixte"][best] >= SURE:
-                        seeds[v].append((float(sims["mixte"][best]), n, {m: found[m][best] for m in FILES}))
+                best, found = embed(faces, refs, models, lap)
+                row["scores"] = {k: dict.fromkeys(names, 0.0) for k in SETTINGS}
+                row["scores"]["sface"] = {v: round(x, 4) for v, x in best.items()}
+                for v in names if "magface" in found else []:
+                    sims = mixed(refs[v], found)
+                    top = int(sims.argmax())
+                    # `mixte2` : précisé par la deuxième lecture
+                    row["scores"]["mixte"][v] = row["scores"]["mixte2"][v] = round(float(sims[top]), 4)
+                    if sims[top] >= SURE:
+                        seeds[v].append((float(sims[top]), n, {m: found[m][top] for m in FILES}))
                         seeds[v] = sorted(seeds[v], key=lambda s: -s[0])[:MAX_SURE]
             row["faces"] = len(faces)
             thumbs.append(thumb(data))
@@ -134,24 +150,23 @@ def analyse(source, album, work: Path, px=2048, max_photos=MAX_ALBUM, log=print)
         rows.append(row)
         if n % 50 == 0:
             log(f"{n}/{len(paths)}")
-    log("Deuxième lecture : " + ", ".join(f"{v} {len(seeds[v])} visage(s) sûr(s)" for v in names))
-    for n, row in enumerate(rows, 1):
-        if not row["faces"]:
-            continue
+    doubtful = [(n, row) for n, row in enumerate(rows, 1)
+                if row["scores"] and max(row["scores"]["mixte"].values()) >= DOUBT]
+    log(f"Deuxième lecture de {len(doubtful)} photos : "
+        + ", ".join(f"{v} {len(seeds[v])} visage(s) sûr(s)" for v in names))
+    for n, row in doubtful:
         t = time.perf_counter()
         try:
             faces = detect(load(source.read(row["path"]), px))
         except NasError:  # NAS coupé entre-temps : les résultats de la première lecture restent
             log("Le NAS ne répond plus : `mixte2` = `mixte` pour la suite.")
             break
-        found = {m: e(faces) for m, e in models.items()}
+        found = embed(faces, refs, models)[1]
         for v in names:
-            s = second_look(compare(refs[v], found)["mixte"], seeds[v], found, n)
+            s = second_look(mixed(refs[v], found), seeds[v], found, n)
             row["scores"]["mixte2"][v] = round(float(s.max()), 4)
         row["ms"]["relecture"] = round((time.perf_counter() - t) * 1000, 1)
         del faces, found
-        if n % 50 == 0:
-            log(f"{n}/{len(rows)}")
     (work / "resultats.json").write_text(json.dumps({"album": album, "px": px, "names": names, "photos": rows}))
     (work / "correction.html").write_text(page(names, thumbs))
     log("Fini. Chaque volontaire ouvre correction.html, coche ses photos et rend son fichier verite-….json.")
@@ -199,7 +214,7 @@ def summary(work: Path) -> str:
            "| Réglage | Par photo | " + " | ".join(f"{s:,} photos".replace(",", " ") for s in SIZES) + " |",
            "| --- | --- |" + " --- |" * len(SIZES)]
     for m in SETTINGS:
-        used = [m] if m in FILES else [*FILES, *(["relecture"] if m == "mixte2" else [])]
+        used = ["sface"] if m == "sface" else [*FILES, *(["relecture"] if m == "mixte2" else [])]
         t = ms("nas", "ouvrir", "visages", *used)
         out.append(f"| {m} | {t:.0f} ms | " + " | ".join(f"{t * s / 3.6e6:.1f} h" for s in SIZES) + " |")
     out += ["", f"Détail : NAS {ms('nas'):.0f} ms, ouverture {ms('ouvrir'):.0f} ms, recherche des visages "

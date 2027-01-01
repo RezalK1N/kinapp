@@ -93,12 +93,38 @@ sur 10 000 :
   visages, 20 % d'oublis deviennent 17 % : trop peu de cas pour conclure, à mesurer sur le vrai album. Les empreintes des
   autres personnes ne sont pas gardées, l'album est donc relu (temps doublé).
 - YuNet est réglé à 0,5 (au lieu de 0,7) pour trouver les visages de profil. Effet à vérifier au prochain essai.
+- Gros plans (selfies) : au-dessus de 300 px de large, YuNet rate le visage ou le compte plusieurs fois (vu le 2026-12-31 sur les
+  photos de deux volontaires). L'image est maintenant relue au quart de sa taille pour ces visages : sur 40 visages publics agrandis
+  en 1536 px, 31 lus correctement au lieu de 18 (32 à leur taille d'origine).
+- MagFace ne regarde que les visages qui ressemblent un peu à un volontaire selon SFace (0,15 ou plus) : sur 320 visages
+  publics, un visage étranger sur cinq lui est encore montré, et aucun des 313 bons n'est perdu. La deuxième lecture ne
+  reprend que les photos hésitantes ou reconnues (0,20 ou plus).
 - MagFace contient 4 % de poids minuscules qui le ralentissaient 5 fois ; `convertir.py` les met à zéro, réponse identique.
-- Temps : 0,3 s par visage sur un cœur pour `mixte`. Sur la VM Kinapp (sans AVX), compter plusieurs secondes par photo ; à
-  mesurer au prochain essai.
+- Temps : 0,3 s par visage sur un cœur pour `mixte`.
 
-Ces chiffres servent à comparer les réglages entre eux. Ils ne disent pas ce que donnera une soirée : seul un nouvel
-essai avec plusieurs volontaires fixera le seuil.
+Ces chiffres servent à comparer les réglages entre eux. Le deuxième essai, ci-dessous, mesure de vraies soirées.
+
+## Résultats du deuxième essai (2026-12-31)
+
+Même album (1449 photos, 6895 visages trouvés), deux volontaires avec leurs photos de « Mes photos » (4 et 3), réglages
+ci-dessus. Les volontaires n'ont pas coché l'album : ils ont trié, par oui ou non, ce que l'outil proposait à partir de 0,28.
+
+| Réglage (seuil 0,36) | Bonnes photos sur les 34 connues | Erreurs |
+| --- | --- | --- |
+| SFace seul | 23 | 1 |
+| `mixte` | 28 | 0 |
+| **`mixte2` (deuxième lecture), retenu** | **30** | **0** |
+
+- Par volontaire, avec `mixte2` : 9 photos montrées, toutes bonnes, et 21 montrées, toutes bonnes.
+- **Seuil retenu : 0,36.** À 0,34 le résultat est le même ; à 0,30, 33 bonnes photos mais 11 erreurs.
+- Photos jamais proposées : inconnues par construction. Pour le premier volontaire, on en connaissait 15 au premier essai, donc il
+  en manque encore environ 6 sur 15 (profil, photos sombres). Pour l'autre, 3 photos ratées repérées dans les hésitations (21 sur 24
+  au mieux).
+- **Temps** (VM Kinapp, 1,5 cœur, sans AVX, NAS compris) : 2,1 s par photo, 3,1 s avec la deuxième lecture, soit 76 minutes pour
+  l'album et environ 13 h pour 15 000 photos. Kinapp est resté utilisable pendant le calcul.
+- Limites : deux personnes, un seul album ; seuil choisi après coup sur les mêmes photos ; on n'a pas vérifié si des photos de
+  référence venaient de cet album, ce qui flatterait le résultat.
+- Tout a été effacé de la VM le 2027-01-01 (photos, résultats, accès NAS, conteneur et image).
 
 ## Dans Kinapp aujourd'hui (`photos/faces.py`)
 
@@ -161,7 +187,7 @@ L'outil ne touche ni à Kinapp ni au NAS (lecture seule). Il refuse un album de 
    volontaire (il contient les photos de l'album en petit : ne pas le publier). Chacun coche les
    photos où il est, sans voir le résultat, et rend son `verite-<bucque>.json`, à poser dans
    `/srv/essai`.
-5. `essai bilan` : temps par photo, erreurs et oublis pour `sface`, `magface`, `mixte` et `mixte2`, à chaque seuil.
+5. `essai bilan` : temps par photo, erreurs et oublis pour `sface`, `mixte` et `mixte2`, à chaque seuil.
 6. `essai effacer` : supprime selfies, résultats et miniatures ; seul `bilan.md` reste. Effacer aussi
    `nas.env` et les copies de `correction.html`.
 
