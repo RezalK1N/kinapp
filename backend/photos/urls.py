@@ -8,8 +8,11 @@ urlpatterns = [
     path("administration/reconnaissance/<str:username>", faces.access_detail),
     path("administration/reconnaissance/<str:username>/validation", faces.review),
     path("administration/reconnaissance/<str:username>/<int:pk>", faces.review_image),
-    # « Mes photos » : le PG donne ses photos de référence
+    path("administration/visages", faces.albums),
+    # « Mes photos » : le PG donne ses photos de référence, puis voit celles où il est
     path("photos/moi", faces.mine),
+    path("photos/moi/trouvees", faces.found),
+    path("photos/moi/trouvees/<int:pk>", faces.not_me),
     path("photos/moi/<int:pk>", faces.mine_photo),
     path("photos/albums", views.albums),
     path("photos/albums/<int:pk>", views.album),

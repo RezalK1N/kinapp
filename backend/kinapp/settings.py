@@ -301,6 +301,9 @@ PHOTOS = {
     # publication, prom's qui voient chaque album, photos masquées, demandes de retrait.
     # Lus en direct dans le LDAP (pas besoin de se reconnecter). Les admins Kinapp aussi.
     "MANAGER_GROUPS": [g.lower() for g in env.list("PHOTOS_MANAGER_GROUPS", default=["phot_ss"])],
+    # « Mes photos » : service de calcul des visages (conteneur « visages », profil compose du même
+    # nom). Vide = la recherche ne tourne pas. Voir docs/mes-photos.md.
+    "FACES_URL": env("VISAGES_URL", default="").rstrip("/"),
 }
 
 # --- Drive : dossiers d'équipe du NAS, avec le compte LDAP de chaque PG (File Station) ---
@@ -484,7 +487,7 @@ KINAPP_LEGAL = {
     # Durée sans connexion après laquelle un profil Kinapp est supprimé (purge_profils).
     "RETENTION_DAYS": env.int("KINAPP_RETENTION_DAYS", default=365),
     # Changer la version fait réaccepter les règles d'usage à tout le monde.
-    "TERMS_VERSION": env("KINAPP_TERMS_VERSION", default="2026-12-photos"),
+    "TERMS_VERSION": env("KINAPP_TERMS_VERSION", default="2027-01-visages"),
     "UPDATED": env("KINAPP_LEGAL_UPDATED", default="4 décembre 2026"),
 }
 

@@ -367,3 +367,51 @@ def _deliver_boolss(pk):
 def schedule_boolss(boolss):
     """Prévient un PG que son bool'ss est accepté ou refusé."""
     _later(_deliver_boolss, boolss.pk)
+
+
+# --- « Mes photos » (reconnaissance des visages) --------------------------------------
+
+def _deliver_my_photos(user_id, total, fresh):
+    from accounts.models import Profile
+
+    if Profile.objects.filter(user_id=user_id, notif_level=Profile.NOTIF_NONE).exists():
+        return
+    n = total if fresh is None else fresh
+    found = f"{n} {'nouvelle ' if fresh and n == 1 else 'nouvelles ' if fresh else ''}photo{'s' if n > 1 else ''}"
+    send(_subs_of([user_id]), {
+        "title": "Mes photos",
+        "body": f"{found} de toi dans les albums." if n else "Recherche finie : aucune photo de toi pour l'instant.",
+        "url": "/photos/moi",
+        "tag": "mes-photos",
+        "important": False,
+    })
+
+
+def schedule_my_photos(user, total: int, fresh: int | None):
+    """Recherche finie (`fresh` None), ou nouvelles photos trouvées depuis la dernière notification."""
+    _later(_deliver_my_photos, user.pk, total, fresh)
+
+
+def _deliver_faces_to_review(user_id):
+    from django.contrib.auth import get_user_model
+
+    from content.audiences import ldap_groups
+    from content.rights import is_live_admin
+
+    from .models import PushSubscription
+
+    users = get_user_model().objects.filter(pk__in=PushSubscription.objects.values("user_id")).exclude(pk=user_id)
+    groups = ldap_groups()
+    who = author_line(get_user_model().objects.select_related("profile").filter(pk=user_id).first())
+    send(_subs_of(u for u in users.select_related("profile") if is_live_admin(u, groups)), {
+        "title": "Photos à vérifier",
+        "body": f"{who} s'inscrit à « Mes photos ». C'est bien cette personne ?",
+        "url": "/gestion?onglet=visages",
+        "tag": f"visages-{user_id}",
+        "important": False,
+    })
+
+
+def schedule_faces_to_review(user):
+    """Prévient les admins (sauf l'intéressé) qu'une inscription à « Mes photos » les attend."""
+    _later(_deliver_faces_to_review, user.pk)

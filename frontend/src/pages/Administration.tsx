@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "re
 import { Link, useSearchParams } from "react-router-dom";
 import {
   api, type AdminChannel, type AdminLevel, type AdminOverview, type AdminPg, type AdminRight, type AdminRole,
-  type AssociationPage, type BoolRow, type FaceAccess, type JournalPage,
+  type AssociationPage, type BoolRow, type FaceAccess, type FaceSearch, type JournalPage,
 } from "../api";
 import { useAuth, useMe } from "../auth";
 import { CertBadge, RolePill } from "../components/Cert";
@@ -11,6 +11,7 @@ import PersonPicker from "../components/PersonPicker";
 import ReviewQueue from "../components/ReviewQueue";
 import { TagChip, useTagList } from "../components/Tags";
 import { useApi } from "../hooks";
+import { around } from "./PhotosMe";
 
 /** Page Administration, façon modération Discord : rôles, PG, canaux, propositions, journal.
  *  Chacun ne voit que les onglets de ses permissions. Un Zident règle ses membres sur la page de sa
@@ -690,7 +691,69 @@ function Journal() {
 // --- Reconnaissance faciale -----------------------------------------------------------
 
 /** PG autorisés à utiliser « Mes photos ». Donner l'accès n'inscrit personne : l'accord vient du PG. */
-const FACE_STATE = { "": "pas encore de photos", pending: "photos à valider", accepted: "photos validées", refused: "photos refusées" };
+const FACE_STATE = { "": "pas encore de photos", pending: "photos à valider", accepted: "inscription validée", refused: "photos refusées" };
+
+/** Albums publiés où les PG inscrits sont cherchés, et avancement. Rien n'est coché d'office. */
+function FaceAlbums() {
+  const { data: loaded, error } = useApi<FaceSearch>("administration/visages");
+  const [fresh, setFresh] = useState<FaceSearch | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const data = fresh ?? loaded;
+  const running = !!data && data.left > 0;
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => api<FaceSearch>("administration/visages").then(setFresh).catch(() => {}), 30_000);
+    return () => clearInterval(t);
+  }, [running]);
+  if (error) return <p className="error">{error}</p>;
+  if (!data) return <p className="muted">Chargement…</p>;
+  const on = data.albums.filter((a) => a.on);
+  const off = data.albums.filter((a) => !a.on);
+  const set = async (ids: number[], value: boolean) => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      setFresh(await api<FaceSearch>("administration/visages", { method: "POST", json: { albums: ids, on: value } }));
+    } catch (e) {
+      setFailed(errorOf(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const all = () => {
+    if (window.confirm(`Chercher dans les ${data.albums.length} albums publiés ? Toutes les personnes visibles y seront analysées au passage, même celles qui ne sont pas inscrites. Coche tout seulement si elles sont d'accord.`)) {
+      void set(off.map((a) => a.id), true);
+    }
+  };
+  const state = !data.configured ? "Le service de calcul n'est pas encore branché sur le serveur."
+    : !on.length ? "Aucun album coché : la recherche attend."
+    : !data.people ? "Personne n'est encore inscrit : la recherche attend."
+    : !data.alive ? "La recherche est arrêtée sur le serveur."
+    : data.left ? `${data.left.toLocaleString("fr-FR")} photos à lire, fin ${data.eta ? around(data.eta) : "inconnue"}.`
+    : "Tout est à jour. Les nouvelles photos sont cherchées toutes seules.";
+  return (
+    <section>
+      <h3>Albums où chercher ({on.length} sur {data.albums.length})</h3>
+      <p role="status">{state}</p>
+      <p className="muted small">
+        Pour trouver les inscrits, tous les visages d'un album sont analysés un instant, puis oubliés. Ne coche que les
+        albums où les personnes visibles sont d'accord. Décocher efface ce qui y a été trouvé. Un nouvel album n'est pas coché tout seul.
+      </p>
+      {data.albums.map((a) => (
+        <label key={a.id} className="check ad-row">
+          <input type="checkbox" checked={a.on} disabled={busy} onChange={(e) => set([a.id], e.target.checked)} />
+          <span className="ad-row-label">
+            <b>{a.title}</b>
+            <span className="muted small">{[a.date && fmt(a.date, false), `${a.count} photos`, a.left ? `${a.left} à lire` : ""].filter(Boolean).join(" · ")}</span>
+          </span>
+        </label>
+      ))}
+      {off.length > 1 && <p><button type="button" className="btn ghost" disabled={busy} onClick={all}>Tout cocher</button></p>}
+      {failed && <p className="error" role="alert">{failed}</p>}
+    </section>
+  );
+}
 
 function Faces() {
   const { data: loaded, error } = useApi<FaceAccess[]>("administration/reconnaissance");
@@ -732,13 +795,13 @@ function Faces() {
     <div className="ad-narrow">
       <p className="muted small">
         Seuls les PG de cette liste voient l'onglet « Mes photos » dans Phot'ss, admins compris. Donner l'accès
-        n'inscrit personne : chacun donne ensuite son accord et 2 à 4 photos de son visage. La recherche n'est pas
-        encore ouverte dans Kinapp, ces photos servent aux essais. Retirer l'accès les efface.
+        n'inscrit personne : chacun donne ensuite son accord et 2 à 4 photos de son visage, qu'un autre admin vérifie.
+        La recherche démarre alors toute seule. Retirer l'accès efface tout.
       </p>
       {waiting.length > 0 && (
         <section>
           <h3>À vérifier ({waiting.length})</h3>
-          <p className="muted small">C'est bien cette personne, seule sur chaque photo ? Une fois validées, ces photos ne sont plus visibles par les admins.</p>
+          <p className="muted small">C'est bien cette personne, seule sur chaque photo ? Une fois validées, ces photos servent à calculer l'empreinte, puis sont effacées.</p>
           {waiting.map((p) => (
             <div key={p.username} className="pi-review">
               <b>{p.name}</b> <span className="muted small">{p.sub}</span>
@@ -768,6 +831,7 @@ function Faces() {
           </div>
         ))}
       </section>
+      <FaceAlbums />
     </div>
   );
 }

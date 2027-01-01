@@ -29,6 +29,7 @@ jobs:
           sed -i 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=ci/' .env
           docker compose config --quiet
           docker compose config --services
+          docker compose --profile visages --profile office config --quiet
 
   smoke:
     name: démarrage complet (compose)

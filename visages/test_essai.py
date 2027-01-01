@@ -1,4 +1,5 @@
 """Tests sans modèle ni image de personne : `python -m unittest` dans ce dossier."""
+import base64
 import io
 import json
 import tempfile
@@ -10,9 +11,11 @@ from unittest import mock
 from urllib.parse import parse_qs
 
 import numpy as np
+import requests
 from PIL import Image
 
 import essai
+import serveur
 from nas import Nas, NasError
 from visages import Face
 
@@ -156,6 +159,49 @@ class EssaiTests(unittest.TestCase):
     def test_refuses_more_than_one_album(self):
         with self.assertRaises(SystemExit):
             self.run_it(max_photos=2)
+
+
+class ServeurTests(unittest.TestCase):
+    """Le service appelé par Kinapp : mêmes calculs que l'essai, rien de gardé."""
+
+    def setUp(self):
+        def embedder(name, threads=0):
+            def embed(faces):  # l'empreinte ne dépend que de la couleur du visage
+                v = np.zeros((len(faces), serveur.DIMS[name]), np.float32)
+                v[:, :3] = [f.crop.reshape(3) for f in faces]
+                return v / np.linalg.norm(v, axis=1, keepdims=True)
+            return embed
+
+        with mock.patch.object(serveur, "Detector", lambda: fake_detect), mock.patch.object(serveur, "Embedder", embedder):
+            serveur.Handler.engine = serveur.Engine()
+        srv = serveur.ThreadingHTTPServer(("127.0.0.1", 0), serveur.Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        self.url = f"http://127.0.0.1:{srv.server_port}"
+
+    def post(self, path, image, **q):
+        return requests.post(self.url + path, json={"image": base64.b64encode(image).decode(), **q}, timeout=5)
+
+    def test_reference_then_two_looks(self):
+        red = self.post("/reference", jpeg("red")).json()
+        self.assertEqual(red["faces"], 1)
+        blue = self.post("/reference", jpeg("blue")).json()["ref"]
+        people = {"1": {"refs": [red["ref"]] * 2}, "2": {"refs": [blue]}}
+        r = self.post("/recherche", jpeg("red"), people=people).json()
+        self.assertGreater(r["scores"]["1"]["score"], 0.99)
+        self.assertEqual(len(r["scores"]["1"]["face"]), len(red["ref"]))  # visage sûr : sert à la deuxième lecture
+        self.assertLess(r["scores"]["2"]["score"], 0.1)
+        self.assertIsNone(r["scores"]["2"]["face"])  # jamais l'empreinte de quelqu'un d'autre
+        again = self.post("/recherche", jpeg("red"), people={"1": {"refs": [red["ref"]], "seeds": [blue]}}).json()
+        self.assertAlmostEqual(again["scores"]["1"]["score"], 0.5, 1)
+        self.assertIsNone(again["scores"]["1"]["face"])
+
+    def test_bad_requests(self):
+        self.assertEqual(self.post("/recherche", b"pas une image", people={}).status_code, 422)
+        self.assertEqual(self.post("/recherche", jpeg("red"), people={"1": {"refs": ["AAAA"]}}).status_code, 422)
+        self.assertEqual(self.post("/autre", jpeg("red")).status_code, 404)
+        self.assertEqual(requests.get(self.url + "/sante", timeout=5).status_code, 200)
 
 
 if __name__ == "__main__":

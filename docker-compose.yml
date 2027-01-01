@@ -87,6 +87,40 @@ services:
     healthcheck:
       disable: true
 
+  # « Mes photos » (reconnaissance des visages, docs/mes-photos.md). Facultatif : démarré seulement avec
+  # « visages » dans COMPOSE_PROFILES. Ce conteneur calcule et ne garde rien : pas de réseau vers
+  # l'extérieur, pas de .env, disque en lecture seule. Il laisse la priorité à Kinapp.
+  visages:
+    image: ${KINAPP_IMAGE_VISAGES:-kinapp-visages}:${KINAPP_TAG:-local}
+    build:
+      context: ./visages
+    profiles: ["visages"]
+    entrypoint: ["python", "serveur.py"]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: ${VISAGES_CPUS:-1.5}
+    cpu_shares: 128
+    mem_limit: ${VISAGES_MEMORY:-2500m}
+    networks: [internal]
+    logging: *logging
+
+  # Lit les photos du NAS une à une, les fait analyser, enregistre les résultats (manage.py visages).
+  visages-recherche:
+    <<: *api
+    command: ["python", "manage.py", "visages"]
+    profiles: ["visages"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+      visages:
+        condition: service_started
+    healthcheck:
+      disable: true
+
   web:
     image: ${KINAPP_IMAGE_WEB:-kinapp-web}:${KINAPP_TAG:-local}
     build:

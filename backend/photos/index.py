@@ -96,6 +96,9 @@ def scan(nas: Client, album: Album) -> list[int]:
         p.album, p.name, p.size, p.mtime, p.missing = album, e.name, e.size, e.mtime, False
         if changed:
             p.ready = p.failed = False
+            if p.faces_at:  # le fichier a changé : à relire pour « Mes photos »
+                p.faces_at = None
+                p.face_matches.all().delete()
         p.save()
         if not p.ready and not p.failed:
             todo.append(p.pk)

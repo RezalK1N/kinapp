@@ -19,7 +19,7 @@ class AlbumAdmin(admin.ModelAdmin):
     list_editable = ("visible", "date")
     list_filter = ("visible", "missing", "folder")
     search_fields = ("title", "path")
-    readonly_fields = ("path", "photo_count", "missing", "indexed_at", "last_error", "created_at")
+    readonly_fields = ("path", "face_search", "photo_count", "missing", "indexed_at", "last_error", "created_at")
     raw_id_fields = ("cover",)
     actions = ["publish", "unpublish"]
 
