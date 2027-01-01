@@ -1297,5 +1297,6 @@ Bouton « Prendre une photo » (PR #63) en prod le 2026-12-31 (`KINAPP_TAG=64ddb
 - **Deuxième essai** (même album, 2 volontaires, photos de « Mes photos », trié le 2027-01-01) : `mixte2` au seuil 0,36 montre 30 photos,
   toutes bonnes (9 et 21). Ratées : environ 6 sur 15 pour l'un, au moins 3 sur 24 pour l'autre (profils, photos sombres). 3,1 s par photo sur la VM Kinapp,
   environ 13 h pour 15 000. MagFace ne regarde que les visages proches d'un volontaire selon SFace. Tout effacé de la VM.
-Reste à faire : choix de Rézal pour les non-volontaires ; **accord de Rézal avant de traiter toutes les photos** ; AIPD validée par le
-bureau ; puis coder la fonction.
+**Choix de Rézal (2027-01-01) pour les non-volontaires** : essai limité (fait), puis avis de la CNIL avant l'ouverture à tous.
+Reste à faire : compléter l'AIPD (responsable, suivi, avis d'un DPO et de résidents), signature du bureau, envoi à la CNIL ;
+**accord de Rézal avant de traiter toutes les photos** ; puis coder la fonction.

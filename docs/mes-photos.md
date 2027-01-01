@@ -1,6 +1,6 @@
 # « Mes photos » : retrouver les photos où l'on apparaît
 
-État au 2026-12-31 : **plan, outil et premier essai faits** (voir « Résultats »). Dans Kinapp, seule la liste des PG autorisés
+État au 2027-01-01 : **plan, outil et deux essais faits** (voir « Résultats »). Dans Kinapp, seule la liste des PG autorisés
 et leurs photos de référence existent (voir « Dans Kinapp aujourd'hui ») ; la recherche n'y est pas. Ordre
 fixé par Rézal : essai sur un seul album avec les admins, puis son accord avant de traiter toutes
 les photos, puis AIPD validée avant l'ouverture à tous.
@@ -14,6 +14,9 @@ le sont pas), même si les autres empreintes sont effacées aussitôt. Donc : es
 album où toutes les personnes visibles sont d'accord, et avis de la CNIL (ou autre issue de
 l'AIPD) avant d'aller plus loin. Solution de repli sans biométrie : un bouton « Je suis sur cette
 photo » que chacun utilise pour soi.
+
+**Choix de Rézal (2027-01-01)** : essai limité à un album où tout le monde est d'accord (fait), puis avis de la CNIL avant
+l'ouverture à tous. Tant que cet avis manque, ne pas coder l'ouverture.
 
 ## Modèles et licences (vérifiés le 2026-12-31)
 
