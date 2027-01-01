@@ -1292,4 +1292,7 @@ prêt. Parcours, technique, mesures, licences et mise en route : `docs/mes-photo
 - **Point ouvert** : base légale pour les personnes visibles non inscrites. L'école (pas rattachée à l'asso) est d'accord et la promotion,
   sondée par Rézal, aussi ; les autres prom's et les invités n'ont pas été consultés. AIPD à faire signer et à envoyer à la CNIL.
 Vérifié : essai complet en local avec le vrai calcul et des visages publics (10 photos sur 10, aucune erreur), faux NAS, navigateur.
-Reste à faire : mise en ligne (migration `photos/0006`, `.env`), cocher les albums avec Rézal, notification réelle, essai sur un vrai téléphone.
+En prod le 2027-01-01 (PR #66, `KINAPP_TAG=0a6104a`, sauvegarde `2027-01-01_1509`, `.env` d'avant à côté : `env-avant-visages`), par la
+console Proxmox : services `visages` et `visages-recherche` démarrés, `visages` sans accès à Internet vérifié, première empreinte
+calculée. Aucun album coché ce jour-là ; 8 albums publiés, 4512 photos, donc près de 4 h pour tout lire.
+Reste à faire : cocher les albums (Rézal), notification réelle, essai sur un vrai téléphone.
