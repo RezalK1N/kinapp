@@ -1295,4 +1295,6 @@ Vérifié : essai complet en local avec le vrai calcul et des visages publics (1
 En prod le 2027-01-01 (PR #66, `KINAPP_TAG=0a6104a`, sauvegarde `2027-01-01_1509`, `.env` d'avant à côté : `env-avant-visages`), par la
 console Proxmox : services `visages` et `visages-recherche` démarrés, `visages` sans accès à Internet vérifié, première empreinte
 calculée. Aucun album coché ce jour-là ; 8 albums publiés, 4512 photos, donc près de 4 h pour tout lire.
-Reste à faire : cocher les albums (Rézal), notification réelle, essai sur un vrai téléphone.
+Le soir même, 8 albums cochés par Rézal et première recherche en cours pour 2 PG : environ 1,4 s par photo en vrai. Mise à jour avec la
+PR #67 (`KINAPP_TAG=5bbac06`, sauvegarde `2027-01-01_1621`) : la recherche a repris toute seule après le redémarrage.
+Reste à faire : notification réelle, essai sur un vrai téléphone.
