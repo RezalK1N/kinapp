@@ -298,8 +298,14 @@ def _result(entry: dict | None, stale: bool, reason: str | None = None) -> dict:
     }
 
 
-def get_events(lise_id: str) -> dict:
-    """Cours de l'identifiant Lise : `available`, `reason`, `stale`, `updated_at`, `events`."""
+FORCE_MIN = 60  # secondes : « Actualiser » ne relit pas Lise plus d'une fois par minute et par PG
+
+
+def get_events(lise_id: str, force: bool = False) -> dict:
+    """Cours de l'identifiant Lise : `available`, `reason`, `stale`, `updated_at`, `events`.
+
+    `force` (bouton « Actualiser ») saute le cache frais et le délai après un échec, mais pas
+    plus d'une lecture par minute."""
     conf = settings.LISE
     if not conf["ICAL_URL"]:
         return _result(None, False, "not_configured")
@@ -307,12 +313,13 @@ def get_events(lise_id: str) -> dict:
     key, fail_key = f"lise:{fp}", f"lise:fail:{fp}"
 
     def fresh(entry):
-        return entry and timezone.now() - datetime.fromisoformat(entry["fetched_at"]) < timedelta(seconds=conf["TTL"])
+        ttl = FORCE_MIN if force else conf["TTL"]
+        return entry and timezone.now() - datetime.fromisoformat(entry["fetched_at"]) < timedelta(seconds=ttl)
 
     entry = cache.get(key)
     if fresh(entry):
         return _result(entry, False)
-    if cache.get(fail_key):
+    if cache.get(fail_key) and not force:
         return _result(entry, True, "unreachable")
     # Un seul appel à Lise à la fois par identifiant.
     with _lock(key):

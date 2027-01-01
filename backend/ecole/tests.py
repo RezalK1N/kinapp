@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest import mock
 from zoneinfo import ZoneInfo
 
@@ -205,6 +205,19 @@ class ApiTests(TestCase):
         self.assertEqual((r.data["events"], r.data["has_courses"]), ([], True))
         # Hors fenêtre gardée en mémoire (2029) : écarté.
         self.assertEqual(len(cache.get(f"lise:{lise.fingerprint(LISE_ID)}")["events"]), 2)
+
+    @mock.patch("ecole.lise.requests.get")
+    def test_actualiser_relit_lise_une_fois_par_minute(self, get, _now):
+        get.return_value = resp(ICS)
+        self.set_id()
+        self.week()
+        self.client.get("/api/edt?from=2026-12-07&to=2026-12-13&refresh=1")
+        self.assertEqual(get.call_count, 1)  # lu il y a moins d'une minute
+        later = NOW + timedelta(minutes=2)
+        with mock.patch("ecole.lise.timezone.now", return_value=later):
+            self.client.get("/api/edt?from=2026-12-07&to=2026-12-13&refresh=1")
+            self.client.get("/api/edt?from=2026-12-07&to=2026-12-13&refresh=1")
+        self.assertEqual(get.call_count, 2)
 
     @mock.patch("ecole.lise.requests.get")
     def test_lise_en_panne_copie_de_secours(self, get, _now):
